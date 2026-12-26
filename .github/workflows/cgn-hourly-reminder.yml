@@ -1,0 +1,78 @@
+name: CGN Hourly Continue Reminder
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: cgn-hourly-continue-reminder
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Notify the CGN continuation issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: "3"
+        run: |
+          node <<'NODE'
+          const repository = process.env.REPOSITORY;
+          const issueNumber = process.env.ISSUE_NUMBER;
+          const token = process.env.GH_TOKEN;
+          const base = `https://api.github.com/repos/${repository}`;
+
+          async function api(path, options = {}) {
+            let lastStatus = 0;
+            for (let attempt = 0; attempt < 3; attempt += 1) {
+              const response = await fetch(`${base}${path}`, {
+                ...options,
+                signal: AbortSignal.timeout(15000),
+                headers: {
+                  Accept: "application/vnd.github+json",
+                  Authorization: `Bearer ${token}`,
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json",
+                  ...(options.headers || {}),
+                },
+              });
+              if (response.ok) return response.status === 204 ? null : response.json();
+              lastStatus = response.status;
+              if (response.status !== 429 && response.status < 500) break;
+              await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+            }
+            throw new Error(`GitHub API request failed with status ${lastStatus}`);
+          }
+
+          const issue = await api(`/issues/${issueNumber}`);
+          if (issue.state !== "open") {
+            console.log("Reminder issue is closed; no notification was posted.");
+            process.exit(0);
+          }
+
+          const timestamp = new Date().toISOString();
+          const runUrl = `https://github.com/${repository}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+          const body = [
+            "⏰ **CGNForce AI FinallyCore — continue the next work item**",
+            "",
+            `Scheduled reminder: ${timestamp} (UTC)`,
+            "",
+            "Open the [CGNTeam AI Workbench](https://app.base44.com/apps/6b3001b4f1e3d6988314ff8c/editor/preview), pick the next ready task on Shared Workboard, record evidence or blockers, and keep GitHub CI green.",
+            "",
+            `[This reminder run] ${runUrl}`,
+          ].join("\n");
+
+          await api(`/issues/${issueNumber}/comments`, {
+            method: "POST",
+            body: JSON.stringify({ body }),
+          });
+          console.log("Posted the hourly CGN continuation reminder.");
+          NODE
