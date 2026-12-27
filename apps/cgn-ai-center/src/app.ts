@@ -217,17 +217,23 @@ export function createApp(options: AppOptions): FastifyInstance {
         payload: input.payload,
         callback_url: input.callback_url
       });
-      const response = await fetch(options.n8nWebhookUrl, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-cgn-signature": signPayload(webhookPayload, options.n8nWebhookSecret)
-        },
-        body: webhookPayload
-      });
-      if (!response.ok) {
-        request.log.error({ statusCode: response.status, jobId: job.id }, "n8n dispatch failed");
-        return reply.code(502).send({ error: "Job was queued but n8n dispatch failed; retry with the same idempotency_key" });
+      try {
+        const response = await fetch(options.n8nWebhookUrl, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-cgn-signature": signPayload(webhookPayload, options.n8nWebhookSecret)
+          },
+          body: webhookPayload,
+          signal: AbortSignal.timeout(15000)
+        });
+        if (!response.ok) {
+          request.log.error({ statusCode: response.status, jobId: job.id }, "n8n dispatch failed");
+          return reply.code(502).send({ error: "Job was queued but n8n dispatch failed; retry with the same idempotency_key" });
+        }
+      } catch (error) {
+        request.log.error({ err: error, jobId: job.id }, "n8n dispatch request failed or timed out");
+        return reply.code(502).send({ error: "Job was queued but n8n could not be reached; retry with the same idempotency_key" });
       }
     }
 
