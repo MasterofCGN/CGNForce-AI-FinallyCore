@@ -35,7 +35,9 @@
     currentPage: "overview",
     health: null,
     busy: false,
-    liveRefreshing: false
+    liveRefreshing: false,
+    liveRefreshPending: false,
+    dashboardInitialized: false
   };
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -366,16 +368,21 @@
   }
 
   async function refreshLiveMonitor() {
-    if (state.liveRefreshing || !["overview", "jobs"].includes(state.currentPage)) return;
+    if (document.hidden || state.liveRefreshing || !["overview", "jobs"].includes(state.currentPage)) return;
     state.liveRefreshing = true;
     try {
       await loadHealth();
+      if (document.hidden) return;
       if (token()) await loadJobs();
       $("#live-monitor-updated").textContent = `SYNC ${new Date().toLocaleTimeString("en-GB")}`;
     } catch {
       $("#live-monitor-updated").textContent = "SYNC RETRY";
     } finally {
       state.liveRefreshing = false;
+      if (state.liveRefreshPending && !document.hidden) {
+        state.liveRefreshPending = false;
+        void refreshLiveMonitor();
+      }
     }
   }
 
@@ -608,6 +615,27 @@
   bindEvents();
   updateClock();
   window.setInterval(updateClock, 1000);
+  async function initializeDashboard() {
+    if (document.hidden || state.dashboardInitialized) return;
+    state.dashboardInitialized = true;
+    await loadHealth();
+    if (document.hidden) {
+      state.dashboardInitialized = false;
+      return;
+    }
+    await loadDashboard();
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    if (!state.dashboardInitialized) {
+      void initializeDashboard();
+    } else if (state.liveRefreshing) {
+      state.liveRefreshPending = true;
+    } else {
+      void refreshLiveMonitor();
+    }
+  });
   window.setInterval(refreshLiveMonitor, 5000);
-  loadHealth().then(loadDashboard);
+  void initializeDashboard();
 })();
