@@ -1,0 +1,328 @@
+[
+  {
+    "name": "CGN | 01 | Service health",
+    "active": false,
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "nodes": [
+      {
+        "id": "schedule",
+        "name": "Every 5 minutes",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "minutes",
+                "minutesInterval": 5
+              }
+            ]
+          }
+        },
+        "position": [
+          240,
+          200
+        ]
+      },
+      {
+        "id": "manual",
+        "name": "Manual check",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "parameters": {},
+        "position": [
+          240,
+          400
+        ]
+      },
+      {
+        "id": "http0",
+        "name": "Check n8n",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "parameters": {
+          "url": "http://127.0.0.1:5678/healthz",
+          "options": {
+            "timeout": 8000,
+            "response": {
+              "response": {
+                "fullResponse": true,
+                "neverError": true
+              }
+            }
+          }
+        },
+        "position": [
+          500,
+          100
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "summary0",
+        "name": "Summarize n8n",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "const status = $json.statusCode ?? null; return { json: { service: \"n8n\", checked_at: new Date().toISOString(), http_status: status, reachable: status !== null, ok: status !== null && status >= 200 && status < 300 } };"
+        },
+        "position": [
+          760,
+          100
+        ]
+      },
+      {
+        "id": "http1",
+        "name": "Check AI Center",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "parameters": {
+          "url": "http://cgn-ai-center:3000/health",
+          "options": {
+            "timeout": 8000,
+            "response": {
+              "response": {
+                "fullResponse": true,
+                "neverError": true
+              }
+            }
+          }
+        },
+        "position": [
+          500,
+          300
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "summary1",
+        "name": "Summarize AI Center",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "const status = $json.statusCode ?? null; return { json: { service: \"AI Center\", checked_at: new Date().toISOString(), http_status: status, reachable: status !== null, ok: status !== null && status >= 200 && status < 300 } };"
+        },
+        "position": [
+          760,
+          300
+        ]
+      },
+      {
+        "id": "http2",
+        "name": "Check Artifact Hub",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "parameters": {
+          "url": "http://artifact-hub:3001/api/health",
+          "options": {
+            "timeout": 8000,
+            "response": {
+              "response": {
+                "fullResponse": true,
+                "neverError": true
+              }
+            }
+          }
+        },
+        "position": [
+          500,
+          500
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "summary2",
+        "name": "Summarize Artifact Hub",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "const status = $json.statusCode ?? null; return { json: { service: \"Artifact Hub\", checked_at: new Date().toISOString(), http_status: status, reachable: status !== null, ok: status !== null && status >= 200 && status < 300 } };"
+        },
+        "position": [
+          760,
+          500
+        ]
+      }
+    ],
+    "connections": {
+      "Check n8n": {
+        "main": [
+          [
+            {
+              "node": "Summarize n8n",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check AI Center": {
+        "main": [
+          [
+            {
+              "node": "Summarize AI Center",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Artifact Hub": {
+        "main": [
+          [
+            {
+              "node": "Summarize Artifact Hub",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Every 5 minutes": {
+        "main": [
+          [
+            {
+              "node": "Check n8n",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Check AI Center",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Check Artifact Hub",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Manual check": {
+        "main": [
+          [
+            {
+              "node": "Check n8n",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Check AI Center",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Check Artifact Hub",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "name": "CGN | 02 | Work item routing",
+    "active": false,
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "nodes": [
+      {
+        "id": "input",
+        "name": "Receive work items",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.1,
+        "parameters": {
+          "inputSource": "passthrough"
+        },
+        "position": [
+          240,
+          300
+        ]
+      },
+      {
+        "id": "route",
+        "name": "Validate and route",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const allowed = new Set([\"cgn_architect\",\"cgn_data_security\",\"cgn_automation\",\"cgn_runtime_ops\",\"cgn_release_quality\",\"cgn_frontend_platform\",\"cgn_api_backend\",\"cgn_ai_platform\",\"cgn_cloud_infra\",\"cgn_integrations\",\"cgn_coordination_director\",\"cgn_github_steward\",\"cgn_fullstack_principal\",\"cgn_product_launch\",\"cgn_production_assurance\",\"cgn_ux_ui_designer\",\"cgn_design_system_engineer\",\"cgn_creative_motion_developer\",\"cgn_storage_media_pipeline\",\"cgn_reliability_sre\",\"cgn_qa_automation\",\"cgn_database_engineer\"]); return $input.all().map((item, index) => { const w=item.json; const errors=[]; if(typeof w.title!==\"string\" || !w.title.trim()) errors.push(\"title required\"); if(!allowed.has(w.owner_agent)) errors.push(\"unknown owner_agent\"); if(![\"P0\",\"P1\",\"P2\",\"P3\"].includes(w.priority)) errors.push(\"invalid priority\"); if(![\"backlog\",\"ready\",\"in_progress\",\"blocked\",\"review\",\"done\"].includes(w.status)) errors.push(\"invalid status\"); const ready=errors.length===0 && w.status===\"ready\" && (!Array.isArray(w.dependencies) || w.dependencies.length===0); return {json:{...w, routing:{valid:errors.length===0, dispatch_ready:ready, errors, next:errors.length?\"coordinator\":ready?w.owner_agent:\"wait\"}},pairedItem:{item:index}}; });"
+        },
+        "position": [
+          520,
+          300
+        ]
+      }
+    ],
+    "connections": {
+      "Receive work items": {
+        "main": [
+          [
+            {
+              "node": "Validate and route",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "name": "CGN | 03 | Artifact metadata",
+    "active": false,
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "nodes": [
+      {
+        "id": "input",
+        "name": "Receive metadata",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.1,
+        "parameters": {
+          "inputSource": "passthrough"
+        },
+        "position": [
+          240,
+          300
+        ]
+      },
+      {
+        "id": "normalize",
+        "name": "Normalize metadata",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $input.all().map((item,index)=>{ const x=item.json; const name=typeof x.name===\"string\"?x.name.trim():\"\"; const slug=typeof x.slug===\"string\"?x.slug.trim():\"\"; const errors=[]; if(!name) errors.push(\"name required\"); if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) errors.push(\"invalid slug\"); const tags=Array.isArray(x.tags)?[...new Set(x.tags.filter(t=>typeof t===\"string\").map(t=>t.trim()).filter(Boolean))]:[]; return {json:{...x,name,slug,tags,validation:{valid:errors.length===0,errors}},pairedItem:{item:index}}; });"
+        },
+        "position": [
+          520,
+          300
+        ]
+      }
+    ],
+    "connections": {
+      "Receive metadata": {
+        "main": [
+          [
+            {
+              "node": "Normalize metadata",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    }
+  }
+]
