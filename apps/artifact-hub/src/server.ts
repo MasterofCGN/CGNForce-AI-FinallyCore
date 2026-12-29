@@ -191,6 +191,30 @@ app.post("/api/auth/login", async (req, res) => {
 
 app.get("/api/me", auth, (req: AuthReq, res) => res.json({ user: req.user }));
 
+app.get("/api/workforce/status", auth, async (_req, res) => {
+  const counts = await pool.query(
+    "SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS active FROM ai_agents"
+  );
+  let providerConfigured = false;
+  try {
+    readAgentProviderConfig();
+    providerConfigured = true;
+  } catch {
+    providerConfigured = false;
+  }
+  const workerEnabled = process.env.AI_AGENT_WORKER_ENABLED === "true";
+  const dataApproved = process.env.AI_PROVIDER_DATA_APPROVED === "true";
+  return res.json({
+    registry_ready: true,
+    worker_enabled: workerEnabled,
+    provider_configured: providerConfigured,
+    provider_data_approved: dataApproved,
+    inference_ready: workerEnabled && providerConfigured && dataApproved,
+    total_agents: counts.rows[0].total,
+    active_agents: counts.rows[0].active
+  });
+});
+
 app.get("/api/agents", auth, async (_req, res) => {
   const result = await pool.query(
     "SELECT slug,name,discipline,seniority,status,is_enabled,version,manifest->>'mission' AS mission,manifest->'competencies' AS competencies,manifest->'deliverables' AS deliverables,created_at,updated_at FROM ai_agents ORDER BY discipline,name"
