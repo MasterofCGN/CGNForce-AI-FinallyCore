@@ -58,13 +58,13 @@ jobs:
     steps:
       - name: Post result to engineering audit issue
         env:
-          GH_TOKEN: \${{ github.token }}
-          REPOSITORY: \${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
           ISSUE_NUMBER: "8"
-          VALIDATION_RESULT: \${{ needs.validate.result }}
-          COMMIT_SHA: \${{ github.sha }}
-          RUN_ID: \${{ github.run_id }}
-          SERVER_URL: \${{ github.server_url }}
+          VALIDATION_RESULT: ${{ needs.validate.result }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          SERVER_URL: ${{ github.server_url }}
         run: |
           node <<'NODE'
           const repository = process.env.REPOSITORY;
@@ -107,9 +107,9 @@ jobs:
           const body = [
             passed ? "✅ **Hourly engineering audit passed**" : "❌ **Hourly engineering audit needs attention**",
             "",
-            "- Branch: \`cgn/fullsystem-hardening\`",
-            "- Commit: \`" + shortSha + "\`",
-            "- Validation job: \`" + result + "\`",
+            "- Branch: `cgn/fullsystem-hardening`",
+            "- Commit: `" + shortSha + "`",
+            "- Validation job: `" + result + "`",
             "- Checks: locked dependency install, workspace build, typecheck, tests, Docker Compose config.",
             "- [Open workflow run](" + runUrl + ")",
             "",
