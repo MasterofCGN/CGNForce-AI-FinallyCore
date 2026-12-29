@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { createHash } from "node:crypto";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -7,6 +8,8 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { pool, initDb } from "./db.js";
 import { routeAgentTask } from "./agent-workforce.js";
+import { readAgentProviderConfig, validateAgentContext } from "./agent-runtime.js";
+import { startAgentWorker } from "./agent-worker.js";
 
 const required = ["DATABASE_URL", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"] as const;
 for (const key of required) {
@@ -153,6 +156,152 @@ app.post("/api/agents/route", auth, roles("owner", "admin", "editor"), async (re
 });
 
 
+const agentRunRequestSchema = z.object({
+  task: z.string().trim().min(8).max(20000),
+  context: z.record(z.string(), z.unknown()).default({}),
+  idempotency_key: z.string().min(8).max(160).regex(/^[a-zA-Z0-9._:-]+$/)
+});
+
+app.post("/api/agents/:slug/enable", auth, roles("owner", "admin"), async (req, res) => {
+  if (process.env.AI_AGENT_WORKER_ENABLED !== "true") {
+    return res.status(503).json({ error: "AI agent worker is disabled; configure and restart the service before enabling agents" });
+  }
+  try {
+    readAgentProviderConfig();
+  } catch (error) {
+    return res.status(503).json({ error: error instanceof Error ? error.message : "AI provider is not configured" });
+  }
+  const result = await pool.query(
+    "UPDATE ai_agents SET status='active',is_enabled=true,updated_at=now() WHERE slug=$1 RETURNING slug,name,status,is_enabled,version",
+    [String(req.params.slug)]
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "Agent not found" });
+  await log((req as AuthReq).user!.id, "agent.enabled", "agent", result.rows[0].slug);
+  return res.json({ agent: result.rows[0] });
+});
+
+app.post("/api/agents/:slug/disable", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      "UPDATE ai_agents SET status='ready',is_enabled=false,updated_at=now() WHERE slug=$1 RETURNING slug,name,status,is_enabled,version",
+      [String(req.params.slug)]
+    );
+    if (!result.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Agent not found" });
+    }
+    await client.query(
+      "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='Agent was disabled before execution',updated_at=now() WHERE agent_slug=$1 AND status='queued'",
+      [String(req.params.slug)]
+    );
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'agent.disabled','agent',$2,$3)",
+      [req.user!.id, result.rows[0].slug, { cancelled_queued_runs: true }]
+    );
+    await client.query("COMMIT");
+    return res.json({ agent: result.rows[0] });
+  } catch {
+    await client.query("ROLLBACK");
+    return res.status(500).json({ error: "Could not disable agent" });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/agents/:slug/runs", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const parsed = agentRunRequestSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  let context: Record<string, unknown>;
+  try {
+    context = validateAgentContext(parsed.data.context);
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid agent context" });
+  }
+
+  const slug = String(req.params.slug);
+  const agent = await pool.query(
+    "SELECT slug FROM ai_agents WHERE slug=$1 AND status='active' AND is_enabled=true",
+    [slug]
+  );
+  if (!agent.rowCount) return res.status(409).json({ error: "Agent is not active or enabled" });
+
+  const requestHash = createHash("sha256")
+    .update(JSON.stringify({ agent_slug: slug, task: parsed.data.task, context }))
+    .digest("hex");
+  const client = await pool.connect();
+  let transactionOpen = false;
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [req.user!.id]);
+
+    const existing = await client.query(
+      "SELECT id,agent_slug,request_hash,status FROM ai_agent_runs WHERE requested_by=$1 AND idempotency_key=$2",
+      [req.user!.id, parsed.data.idempotency_key]
+    );
+    if (existing.rowCount) {
+      await client.query("COMMIT");
+      transactionOpen = false;
+      if (existing.rows[0].request_hash !== requestHash) {
+        return res.status(409).json({ error: "idempotency_key was already used for a different request" });
+      }
+      return res.status(200).json({
+        run_id: existing.rows[0].id,
+        agent_slug: existing.rows[0].agent_slug,
+        status: existing.rows[0].status,
+        idempotent_replay: true
+      });
+    }
+
+    const activeCount = await client.query(
+      "SELECT count(*)::integer AS count FROM ai_agent_runs WHERE requested_by=$1 AND status IN ('queued','running')",
+      [req.user!.id]
+    );
+    if (activeCount.rows[0].count >= 5) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(429).json({ error: "At most five queued or running agent jobs are allowed per user" });
+    }
+
+    const inserted = await client.query(
+      "INSERT INTO ai_agent_runs(agent_slug,requested_by,idempotency_key,request_hash,task,context,status,max_attempts) VALUES($1,$2,$3,$4,$5,$6::jsonb,'queued',3) RETURNING id,status,agent_slug",
+      [slug, req.user!.id, parsed.data.idempotency_key, requestHash, parsed.data.task, JSON.stringify(context)]
+    );
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'agent.run.queued','agent_run',$2,$3)",
+      [req.user!.id, inserted.rows[0].id, { agent_slug: slug, idempotency_key: parsed.data.idempotency_key }]
+    );
+    await client.query("COMMIT");
+    transactionOpen = false;
+    return res.status(202).json({
+      run_id: inserted.rows[0].id,
+      agent_slug: inserted.rows[0].agent_slug,
+      status: inserted.rows[0].status,
+      idempotent_replay: false
+    });
+  } catch {
+    if (transactionOpen) await client.query("ROLLBACK");
+    return res.status(500).json({ error: "Could not enqueue agent run" });
+  } finally {
+    client.release();
+  }
+});
+
+app.get("/api/agent-runs/:id", auth, async (req: AuthReq, res) => {
+  const result = await pool.query(
+    "SELECT id,agent_slug,requested_by,idempotency_key,status,attempts,max_attempts,result,provider_model,prompt_tokens,completion_tokens,error_message,created_at,started_at,completed_at,updated_at FROM ai_agent_runs WHERE id=$1",
+    [String(req.params.id)]
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "Agent run not found" });
+  const run = result.rows[0];
+  if (!["owner", "admin"].includes(req.user!.role) && run.requested_by !== req.user!.id) {
+    return res.status(403).json({ error: "You cannot view this agent run" });
+  }
+  return res.json({ run });
+});
+
 app.get("/api/artifacts", auth, async (req: AuthReq, res) => {
   const parsed = z.object({
     type: z.string().optional(),
@@ -269,7 +418,16 @@ app.post("/api/n8n/dispatch", auth, roles("owner", "admin", "editor"), async (re
 app.get("/", (_req, res) => res.redirect(process.env.CGN_COMMAND_DECK_URL ?? "http://localhost:3002/"));
 
 const port = Number(process.env.ARTIFACT_PORT ?? 3001);
-initDb().then(() => app.listen(port, "0.0.0.0", () => console.log(`CGN Artifact Hub listening on ${port}`))).catch((error: unknown) => {
+initDb().then(() => {
+  const stopAgentWorker = startAgentWorker();
+  const server = app.listen(port, "0.0.0.0", () => console.log(`CGN Artifact Hub listening on ${port}`));
+  const shutdown = (): void => {
+    stopAgentWorker();
+    server.close(() => { void pool.end(); });
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+}).catch((error: unknown) => {
   console.error("CGN Artifact Hub startup failed", error);
   process.exit(1);
 });
