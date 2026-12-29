@@ -5,7 +5,7 @@ const databaseUrl = process.env.DATABASE_URL;
 const integrationSuite = describe.skipIf(!databaseUrl);
 
 integrationSuite("Artifact Hub workforce PostgreSQL schema", () => {
-  let database: typeof import("../src/db.js");
+  let database: typeof import("../src/db.js") | undefined;
   let ownerId = "";
   const createdWorkflowIds: string[] = [];
 
@@ -29,6 +29,13 @@ integrationSuite("Artifact Hub workforce PostgreSQL schema", () => {
       }
       await database.pool.end();
     }
+  });
+
+  it("creates the one-time nonce store for internal HMAC replay prevention", async () => {
+    const result = await database!.pool.query(
+      "SELECT to_regclass('public.internal_auth_nonces') AS relation"
+    );
+    expect(result.rows[0].relation).toBe("internal_auth_nonces");
   });
 
   it("seeds all sixteen Distinguished specialists disabled by default", async () => {
