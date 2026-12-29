@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { pool, initDb } from "./db.js";
+import { routeAgentTask } from "./agent-workforce.js";
 
 const required = ["DATABASE_URL", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"] as const;
 for (const key of required) {
@@ -94,6 +95,63 @@ app.post("/api/auth/login", async (req, res) => {
 });
 
 app.get("/api/me", auth, (req: AuthReq, res) => res.json({ user: req.user }));
+
+app.get("/api/agents", auth, async (_req, res) => {
+  const result = await pool.query(
+    "SELECT slug,name,discipline,seniority,status,is_enabled,version,created_at,updated_at FROM ai_agents ORDER BY discipline,name"
+  );
+  return res.json({ items: result.rows, total: result.rowCount ?? result.rows.length });
+});
+
+app.get("/api/agents/:slug", auth, async (req, res) => {
+  const slug = String(req.params.slug);
+  const result = await pool.query(
+    "SELECT slug,name,discipline,seniority,status,is_enabled,version,manifest,created_at,updated_at FROM ai_agents WHERE slug=$1",
+    [slug]
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "Agent not found" });
+  return res.json({ agent: result.rows[0] });
+});
+
+const agentRouteRequestSchema = z.object({
+  task: z.string().trim().min(8).max(20000),
+  tags: z.array(z.string().trim().min(1).max(80)).max(24).optional(),
+  max_agents: z.number().int().min(1).max(8).optional()
+});
+
+app.post("/api/agents/route", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const parsed = agentRouteRequestSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  let plan;
+  try {
+    plan = routeAgentTask({
+      task: parsed.data.task,
+      tags: parsed.data.tags,
+      maxAgents: parsed.data.max_agents
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid routing request" });
+  }
+  await log(req.user!.id, "agent.route.planned", "agent_route", undefined, {
+    policy: plan.policy,
+    candidate_slugs: plan.candidates.map((candidate) => candidate.agent.slug),
+    candidate_count: plan.candidates.length,
+    requires_human_triage: plan.requiresHumanTriage
+  });
+  return res.json({
+    ...plan,
+    candidates: plan.candidates.map((candidate) => ({
+      slug: candidate.agent.slug,
+      name: candidate.agent.name,
+      discipline: candidate.agent.discipline,
+      score: candidate.score,
+      reasons: candidate.reasons,
+      deliverables: candidate.agent.deliverables,
+      handoff_to: candidate.agent.handoffTo
+    }))
+  });
+});
+
 
 app.get("/api/artifacts", auth, async (req: AuthReq, res) => {
   const parsed = z.object({
