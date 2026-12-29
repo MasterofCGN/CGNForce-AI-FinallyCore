@@ -8,7 +8,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { pool, initDb } from "./db.js";
 import { routeAgentTask } from "./agent-workforce.js";
-import { readAgentProviderConfig, validateAgentContext } from "./agent-runtime.js";
+import { readAgentProviderConfig, validateAgentContext, validateAgentTask } from "./agent-runtime.js";
 import { startAgentWorker } from "./agent-worker.js";
 
 const required = ["DATABASE_URL", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"] as const;
@@ -214,10 +214,12 @@ app.post("/api/agents/:slug/runs", auth, roles("owner", "admin", "editor"), asyn
   const parsed = agentRunRequestSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
   let context: Record<string, unknown>;
+  let task: string;
   try {
+    task = validateAgentTask(parsed.data.task);
     context = validateAgentContext(parsed.data.context);
   } catch (error) {
-    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid agent context" });
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid agent input" });
   }
 
   const slug = String(req.params.slug);
@@ -228,7 +230,7 @@ app.post("/api/agents/:slug/runs", auth, roles("owner", "admin", "editor"), asyn
   if (!agent.rowCount) return res.status(409).json({ error: "Agent is not active or enabled" });
 
   const requestHash = createHash("sha256")
-    .update(JSON.stringify({ agent_slug: slug, task: parsed.data.task, context }))
+    .update(JSON.stringify({ agent_slug: slug, task, context }))
     .digest("hex");
   const client = await pool.connect();
   let transactionOpen = false;
@@ -267,7 +269,7 @@ app.post("/api/agents/:slug/runs", auth, roles("owner", "admin", "editor"), asyn
 
     const inserted = await client.query(
       "INSERT INTO ai_agent_runs(agent_slug,requested_by,idempotency_key,request_hash,task,context,status,max_attempts) VALUES($1,$2,$3,$4,$5,$6::jsonb,'queued',3) RETURNING id,status,agent_slug",
-      [slug, req.user!.id, parsed.data.idempotency_key, requestHash, parsed.data.task, JSON.stringify(context)]
+      [slug, req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context)]
     );
     await client.query(
       "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'agent.run.queued','agent_run',$2,$3)",
