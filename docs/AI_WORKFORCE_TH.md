@@ -1,12 +1,12 @@
 # CGNForce Modular AI Workforce
 
-## เป้าหมาย
+## เป้าหมายและรูปแบบการทำงาน
 
-เพิ่ม Specialist AI Workforce ให้ CGNForce เป็นระบบ Modular: แต่ละ Agent มีขอบเขตความเชี่ยวชาญ, system instruction, สิทธิ์ที่อนุญาต, ข้อห้าม, input/output contract, quality gate และ handoff target เป็นของตนเอง ไม่มี Agent ใดเป็นผู้บังคับบัญชาของทุกงาน และไม่มีการบังคับให้ทุกคำสั่งต้องผ่าน Chief Agent ตัวเดียว
+CGNForce มี Specialist AI Workforce แบบ Modular แต่ละ Agent มีขอบเขตความเชี่ยวชาญ, system instruction, competencies, input/output contract, quality gate, autonomy boundary และ handoff targets เป็นของตนเอง ไม่มี Agent ใดเป็นผู้บังคับบัญชาของทุกงาน และไม่มีการบังคับให้ทุกคำสั่งต้องผ่าน Chief Agent ตัวเดียว
 
 ## สายงานผู้เชี่ยวชาญ 16 บทบาท
 
-ทุกบทบาทกำหนดระดับ Distinguished และ Principal-practitioner standard โดยมี autonomy เริ่มต้นเป็น advisory-and-draft เท่านั้น
+ทุกบทบาทกำหนดระดับ Distinguished และ Principal-practitioner standard
 
 1. Product & Systems Architecture — ข้อกำหนด, domain boundary, architecture decision และ acceptance criteria
 2. Application Security & Identity — threat model, authentication, authorization, secrets และ secure SDLC
@@ -27,34 +27,25 @@
 
 ## Architecture
 
-- apps/artifact-hub/src/agent-workforce.ts เป็น domain catalog และ deterministic capability router
-- apps/artifact-hub/src/db.ts สร้างตาราง ai_agents และ upsert manifest ของ Specialist ทั้ง 16 บทบาทตอน Artifact Hub เริ่มทำงาน
-- apps/artifact-hub/src/server.ts เปิด secured registry และ route-planning API
-- apps/artifact-hub/tests/agent-workforce.test.ts ตรวจ catalog, autonomy boundary และ routing behavior
+- apps/artifact-hub/src/agent-workforce.ts: Specialist manifest catalog, prompt instructions, task capabilities and deterministic routing.
+- apps/artifact-hub/src/agent-runtime.ts: OpenAI-compatible provider adapter, server-side credential handling, timeout, response validation and input safeguards.
+- apps/artifact-hub/src/agent-worker.ts: durable PostgreSQL queue consumer, lease recovery, retry policy and run lifecycle.
+- apps/artifact-hub/src/db.ts: creates ai_agents and ai_agent_runs tables, then idempotently seeds all specialist manifests.
+- apps/artifact-hub/src/server.ts: authenticated registry, route planning, activation, enqueue and run-status APIs.
+- apps/artifact-hub/tests: registry, routing and provider-boundary unit tests.
 
-Catalog ใช้ artifact/registry model ของ CGNForce โดยไม่สร้าง service hierarchy ใหม่ ข้อมูล manifest ถูกเก็บเป็น JSONB และ version จะเพิ่มเมื่อเนื้อหา manifest เปลี่ยน ขณะ seed จะไม่เปลี่ยนสถานะ status หรือ is_enabled ที่ผู้ดูแลตั้งไว้ก่อนหน้า
+Manifest updates increment version only when profile content changes. Seed operations preserve admin-controlled status and is_enabled values.
 
-## API
+## APIs
 
-ทุก API ด้านล่างต้องส่ง Authorization: Bearer <Artifact Hub JWT> และทุก request จะถูกตรวจสอบโดย middleware เดิมของ Artifact Hub
+ทุก endpoint ใช้ Authorization: Bearer <Artifact Hub JWT>
 
-### List specialists
+### Registry
+- GET /api/agents — list specialist roles, version, state and enable status.
+- GET /api/agents/:slug — read the full profile and system instruction.
+- POST /api/agents/route — plan a non-hierarchical specialist team. Requires owner/admin/editor.
 
-GET /api/agents
-
-คืนรายการ slug, ชื่อ, discipline, seniority, status, enabled state และ version
-
-### Read specialist manifest
-
-GET /api/agents/:slug
-
-คืน manifest ฉบับเต็มรวม system instruction, responsibility, competencies, inputs, deliverables, quality gates และ handoff targets
-
-### Plan a specialist team
-
-POST /api/agents/route
-
-Request:
+Example routing request:
 
     {
       "task": "Review JWT authentication, RBAC and API secret rotation",
@@ -62,31 +53,73 @@ Request:
       "max_agents": 4
     }
 
-task ยาว 8–20,000 ตัวอักษร, tags สูงสุด 24 รายการ, max_agents อยู่ระหว่าง 1–8 และ endpoint นี้ต้องใช้ role owner, admin หรือ editor
+Routing returns capability-scored candidates and reasons. If no specialist matches, requiresHumanTriage is true. The routing API itself does not invoke a model.
 
-Response ใช้ capability-scoring-v1 คืนผู้เชี่ยวชาญที่ตรงกับ task พร้อม score, เหตุผล, deliverables และ handoff targets หากไม่มีความสามารถตรง ระบบจะระบุ requiresHumanTriage=true ไม่เลือก Agent แบบสุ่ม
+### Activation and execution
+- POST /api/agents/:slug/enable — owner/admin only. Requires AI_AGENT_WORKER_ENABLED=true and valid provider settings.
+- POST /api/agents/:slug/disable — owner/admin only. Disables future runs and cancels queued runs. Already-running inference is allowed to finish.
+- POST /api/agents/:slug/runs — owner/admin/editor. Queues a text-only specialist inference.
+- GET /api/agent-runs/:id — reads run state; owner/admin can inspect all runs, other roles can inspect only their own.
 
-## Safety and activation boundary
+Run request:
 
-- Agent ทุกตัวถูก seed เป็น status=ready และ is_enabled=false
-- Router ทำเพียงวางแผนการมอบหมายงาน ไม่เรียก LLM, ไม่เรียก tools, ไม่แก้ Source, ไม่ deploy และไม่ publish
-- Agent ไม่มีสิทธิ์เข้าถึง secrets โดยตรง และไม่มี production side-effect permission
-- การเปิดใช้งาน inference ต้องมี runtime service แยกต่างหากที่ผ่าน Security, QA และ SRE gates พร้อม provider credentials ใน secret manager; ห้ามใส่ key ใน manifest, DB content หรือ browser
-- การเปิด agent ต้องเป็น explicit admin action หลัง runtime contract, per-agent tool allowlist, quota, timeout, audit, human approval และ rollback ถูกทดสอบแล้ว
-- เนื้อหาจาก repository, artifact, uploaded file, retrieval และ model output เป็น untrusted input เสมอ
+    {
+      "task": "Review the API error handling and propose a safe improvement",
+      "context": {
+        "repository": "CGNForce-AI-FinallyCore",
+        "scope": ["Artifact Hub", "API validation"]
+      },
+      "idempotency_key": "review-api-errors-2026-12-30-001"
+    }
 
-## Run and verify
+A new run returns HTTP 202 with run_id. Repeating the same user idempotency key and request returns the existing run; reusing that key for different content returns HTTP 409.
 
-จาก root repository:
+### Run states
+
+queued → running → succeeded
+
+Retryable provider/network failures return to queued with bounded backoff. Permanent failures become failed. Exhausting the configured attempt count becomes dead_letter. Disabling an agent cancels queued runs. Run metadata records model, token usage, attempts and timestamps.
+
+## Provider configuration
+
+The provider endpoint and key are server-side only. Add these to the private .env file; never commit real credentials:
+
+    AI_AGENT_WORKER_ENABLED=true
+    AI_PROVIDER_BASE_URL=https://api.openai.com/v1
+    AI_PROVIDER_API_KEY=YOUR_PRIVATE_PROVIDER_KEY
+    AI_PROVIDER_MODEL=YOUR_APPROVED_MODEL
+    AI_AGENT_TIMEOUT_MS=90000
+    AI_AGENT_MAX_OUTPUT_TOKENS=3000
+    AI_AGENT_POLL_MS=1500
+
+Then rebuild/restart Artifact Hub. The default in .env.example is AI_AGENT_WORKER_ENABLED=false and blank provider key/model, so the runtime stays off until deliberately configured. Production provider URLs must use HTTPS. The configured provider must implement the OpenAI-compatible chat/completions endpoint.
+
+## Runtime and safety controls
+
+- Queue persistence: PostgreSQL ai_agent_runs; multiple workers may claim work safely with FOR UPDATE SKIP LOCKED.
+- Idempotency: unique (requested_by, idempotency_key) plus a SHA-256 request fingerprint.
+- Fair-use bound: maximum five queued/running runs per user.
+- Retry: three total attempts; retryable HTTP/network errors use bounded exponential backoff.
+- Timeout: default 90 seconds; worker lease: two minutes.
+- Input bounds: task 8–20,000 characters; context at most 50,000 serialized characters, 8 nesting levels, and 100 items per array.
+- Secret safeguards: credential-like context keys and common API/private-key patterns in task text are rejected.
+- Tools: no function-calling or tool definitions are sent to the provider. Agents return text recommendations/drafts only; they cannot edit repository files, deploy, publish, purchase or mutate production systems.
+- Audit: activation, deactivation, queue, completion, retries and failures are recorded in activity_logs.
+- Provider privacy: task/context are sent to the configured external model endpoint. Do not submit personal data, customer secrets or regulated material unless that provider has been approved for the data classification.
+
+## Rollout and verification
+
+From the repository root:
 
     npm ci
     npm run build
     npm run typecheck
     npm test
+    docker compose config --quiet
     docker compose up -d --build
 
-Artifact Hub ใช้ PostgreSQL schema bootstrap ใน initDb(); การเริ่ม Artifact Hub หลัง deploy migration code จะสร้าง ai_agents และ seed specialist manifests แบบ idempotent โดยไม่ต้องใช้ SQL manual script แยก
+Artifact Hub bootstraps the new tables and seeds manifests within its existing initDb transaction. After the service is healthy, authenticate and call GET /api/agents. Enable only the roles approved for the configured provider and data classification.
 
 ## Current completion boundary
 
-Phase นี้ส่งมอบ specialist catalog, persistence, secured read API, deterministic routing planner และ unit tests. ยังไม่ใช่ autonomous multi-agent execution runtime. ยังต้องทำ provider adapter, durable run queue/worker, tool sandbox, per-agent permissions, human approval workflow, token/cost limits, evaluation gates และ end-to-end integration กับ n8n ก่อนอนุญาตให้ Agent ทำงานจริงหรือเปลี่ยนข้อมูลภายนอก.
+This phase provides 16 specialist definitions, persistent registry, routing planner, secured run APIs, durable queue, OpenAI-compatible text inference, retries, audit logging and tests. It is not yet a general-purpose autonomous multi-agent tool system: there is no tool sandbox, automatic agent-to-agent delegation, browser/repository executor, human approval workflow for external side effects, per-tenant cost budget or production publishing connector. Those require separate design, credentials, security review and end-to-end release gates.
