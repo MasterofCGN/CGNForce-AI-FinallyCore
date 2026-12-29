@@ -68,7 +68,8 @@ const schema = z.object({
   description: z.string().max(5000).optional(),
   content: z.record(z.string(), z.unknown()).optional(),
   tags: z.array(z.string().max(80)).max(50).optional(),
-  status: z.enum(["draft", "ready", "active", "archived"]).optional()
+  status: z.enum(["draft", "ready", "active", "archived"]).optional(),
+  is_enabled: z.boolean().optional()
 });
 
 app.get("/api/health", async (_req, res) => {
@@ -99,15 +100,17 @@ app.get("/api/artifacts", auth, async (req: AuthReq, res) => {
     type: z.string().optional(),
     q: z.string().max(200).optional(),
     status: z.enum(["draft", "ready", "active", "archived"]).optional(),
+    is_enabled: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
     limit: z.coerce.number().int().min(1).max(250).default(100),
     offset: z.coerce.number().int().min(0).max(100000).default(0)
   }).safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  const { type, q, status, limit, offset } = parsed.data;
+  const { type, q, status, is_enabled, limit, offset } = parsed.data;
   const values: unknown[] = [];
   let where = " WHERE 1=1";
   if (type) { values.push(type); where += ` AND type=$${values.length}`; }
-  if (status) { values.push(status); where += ` AND status=$${values.length}`; }
+  if (status) { values.push(status); where += ` AND status=${values.length}`; }
+  if (is_enabled !== undefined) { values.push(is_enabled); where += ` AND is_enabled=${values.length}`; }
   if (q) { values.push(`%${q}%`); where += ` AND (name ILIKE $${values.length} OR description ILIKE $${values.length} OR slug ILIKE $${values.length})`; }
   values.push(limit, offset);
   const result = await pool.query(`SELECT * FROM artifacts ${where} ORDER BY updated_at DESC LIMIT $${values.length - 1} OFFSET $${values.length}`, values);
@@ -120,8 +123,8 @@ app.post("/api/artifacts", auth, roles("owner", "admin", "editor"), async (req: 
   try {
     const artifact = parsed.data;
     const result = await pool.query(
-      "INSERT INTO artifacts(name,slug,type,description,content,tags,status,owner_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",
-      [artifact.name, artifact.slug, artifact.type, artifact.description ?? "", artifact.content ?? {}, artifact.tags ?? [], artifact.status ?? "draft", req.user!.id]
+      "INSERT INTO artifacts(name,slug,type,description,content,tags,status,is_enabled,owner_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",
+      [artifact.name, artifact.slug, artifact.type, artifact.description ?? "", artifact.content ?? {}, artifact.tags ?? [], artifact.status ?? "draft", artifact.is_enabled ?? true, req.user!.id]
     );
     await pool.query("INSERT INTO artifact_versions(artifact_id,version,snapshot,created_by) VALUES($1,1,$2,$3)", [result.rows[0].id, result.rows[0], req.user!.id]);
     await log(req.user!.id, "artifact.created", "artifact", result.rows[0].id);
@@ -146,8 +149,8 @@ app.put("/api/artifacts/:id", auth, roles("owner", "admin", "editor"), async (re
   const artifact = { ...old.rows[0], ...parsed.data };
   const version = old.rows[0].version + 1;
   const result = await pool.query(
-    "UPDATE artifacts SET name=$1,slug=$2,type=$3,description=$4,content=$5,tags=$6,status=$7,version=$8,updated_at=now() WHERE id=$9 RETURNING *",
-    [artifact.name, artifact.slug, artifact.type, artifact.description, artifact.content, artifact.tags, artifact.status, version, String(req.params.id)]
+    "UPDATE artifacts SET name=$1,slug=$2,type=$3,description=$4,content=$5,tags=$6,status=$7,is_enabled=$8,version=$9,updated_at=now() WHERE id=$10 RETURNING *",
+    [artifact.name, artifact.slug, artifact.type, artifact.description, artifact.content, artifact.tags, artifact.status, artifact.is_enabled ?? true, version, String(req.params.id)]
   );
   await pool.query("INSERT INTO artifact_versions(artifact_id,version,snapshot,created_by) VALUES($1,$2,$3,$4)", [String(req.params.id), version, result.rows[0], req.user!.id]);
   await log(req.user!.id, "artifact.updated", "artifact", String(req.params.id), { version });
@@ -172,7 +175,7 @@ app.get("/api/activity", auth, roles("owner", "admin"), async (_req, res) => {
 });
 
 app.get("/api/n8n/catalog", auth, async (_req, res) => {
-  const result = await pool.query("SELECT id,name,slug,type,description,content,version,status,updated_at FROM artifacts WHERE status IN ('ready','active') ORDER BY type,name");
+  const result = await pool.query("SELECT id,name,slug,type,description,content,version,status,updated_at FROM artifacts WHERE status IN ('ready','active') AND is_enabled=true ORDER BY type,name");
   return res.json({ items: result.rows });
 });
 
