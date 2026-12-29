@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   AgentProviderError,
   invokeAgent,
+  readAgentDailyRunLimit,
   readAgentProviderConfig,
   validateAgentContext,
   validateAgentTask
@@ -12,6 +13,13 @@ const profile = {
 };
 
 describe("AI agent runtime boundary", () => {
+  it("validates the rolling daily run budget", () => {
+    expect(readAgentDailyRunLimit({ AI_AGENT_DAILY_RUN_LIMIT: "75" })).toBe(75);
+    expect(readAgentDailyRunLimit({})).toBe(50);
+    expect(() => readAgentDailyRunLimit({ AI_AGENT_DAILY_RUN_LIMIT: "0" })).toThrow("integer from 1 to 500");
+    expect(() => readAgentDailyRunLimit({ AI_AGENT_DAILY_RUN_LIMIT: "501" })).toThrow("integer from 1 to 500");
+  });
+
   it("requires server-side provider credentials", () => {
     expect(() => readAgentProviderConfig({
       NODE_ENV: "production",
