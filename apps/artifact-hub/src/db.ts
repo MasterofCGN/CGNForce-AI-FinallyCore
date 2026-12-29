@@ -109,7 +109,135 @@ export async function initDb(): Promise<void> {
         agent_slug TEXT NOT NULL REFERENCES ai_agents(slug) ON DELETE RESTRICT,
         requested_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
         idempotency_key TEXT NOT NULL CHECK (length(idempotency_key) BETWEEN 8 AND 160),
-        request_hash TEXT NOT NULL CHECK (request_hash ~ '^[a-f0-9]{64} CHECK (length(task) BETWEEN 8 AND 20000),
+        request_hash TEXT NOT NULL CHECK (request_hash ~ '^[a-f0-9]{64}
+        context JSONB NOT NULL DEFAULT '{}'::jsonb,
+        status TEXT NOT NULL DEFAULT 'queued'
+          CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'dead_letter', 'cancelled')),
+        attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+        max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 5),
+        next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        lease_until TIMESTAMPTZ,
+        started_at TIMESTAMPTZ,
+        completed_at TIMESTAMPTZ,
+        result JSONB,
+        provider_model TEXT,
+        prompt_tokens INTEGER CHECK (prompt_tokens IS NULL OR prompt_tokens >= 0),
+        completion_tokens INTEGER CHECK (completion_tokens IS NULL OR completion_tokens >= 0),
+        error_message TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        UNIQUE (requested_by, idempotency_key)
+      );
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_queue_idx
+        ON ai_agent_runs(status, next_attempt_at, created_at);
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_agent_created_idx
+        ON ai_agent_runs(agent_slug, created_at DESC);
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_owner_created_idx
+        ON ai_agent_runs(requested_by, created_at DESC);
+    `);
+
+    const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    const password = process.env.ADMIN_PASSWORD;
+    if (!email || !password || password.length < 12) {
+      throw new Error("ADMIN_EMAIL and ADMIN_PASSWORD (at least 12 characters) are required");
+    }
+    const passwordHash = await bcrypt.hash(password, 12);
+    await client.query(
+      "INSERT INTO users(email, password_hash, role) VALUES($1, $2, 'owner') ON CONFLICT (email) DO NOTHING",
+      [email, passwordHash]
+    );
+
+    for (const agent of AGENT_CATALOG) {
+      await client.query(
+        `INSERT INTO ai_agents(slug,name,discipline,seniority,manifest,status,is_enabled,version)
+         VALUES($1,$2,$3,$4,$5::jsonb,'ready',false,1)
+         ON CONFLICT(slug) DO UPDATE SET
+           name=EXCLUDED.name,
+           discipline=EXCLUDED.discipline,
+           seniority=EXCLUDED.seniority,
+           version=CASE
+             WHEN ai_agents.manifest IS DISTINCT FROM EXCLUDED.manifest THEN ai_agents.version + 1
+             ELSE ai_agents.version
+           END,
+           manifest=EXCLUDED.manifest,
+           updated_at=now()`,
+        [agent.slug, agent.name, agent.discipline, agent.seniority, JSON.stringify(agent)]
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+),
+        task TEXT NOT NULL CHECK (length(task) BETWEEN 8 AND 20000),
+        context JSONB NOT NULL DEFAULT '{}'::jsonb,
+        status TEXT NOT NULL DEFAULT 'queued'
+          CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'dead_letter', 'cancelled')),
+        attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+        max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 5),
+        next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        lease_until TIMESTAMPTZ,
+        started_at TIMESTAMPTZ,
+        completed_at TIMESTAMPTZ,
+        result JSONB,
+        provider_model TEXT,
+        prompt_tokens INTEGER CHECK (prompt_tokens IS NULL OR prompt_tokens >= 0),
+        completion_tokens INTEGER CHECK (completion_tokens IS NULL OR completion_tokens >= 0),
+        error_message TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        UNIQUE (requested_by, idempotency_key)
+      );
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_queue_idx
+        ON ai_agent_runs(status, next_attempt_at, created_at);
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_agent_created_idx
+        ON ai_agent_runs(agent_slug, created_at DESC);
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_owner_created_idx
+        ON ai_agent_runs(requested_by, created_at DESC);
+    `);
+
+    const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    const password = process.env.ADMIN_PASSWORD;
+    if (!email || !password || password.length < 12) {
+      throw new Error("ADMIN_EMAIL and ADMIN_PASSWORD (at least 12 characters) are required");
+    }
+    const passwordHash = await bcrypt.hash(password, 12);
+    await client.query(
+      "INSERT INTO users(email, password_hash, role) VALUES($1, $2, 'owner') ON CONFLICT (email) DO NOTHING",
+      [email, passwordHash]
+    );
+
+    for (const agent of AGENT_CATALOG) {
+      await client.query(
+        `INSERT INTO ai_agents(slug,name,discipline,seniority,manifest,status,is_enabled,version)
+         VALUES($1,$2,$3,$4,$5::jsonb,'ready',false,1)
+         ON CONFLICT(slug) DO UPDATE SET
+           name=EXCLUDED.name,
+           discipline=EXCLUDED.discipline,
+           seniority=EXCLUDED.seniority,
+           version=CASE
+             WHEN ai_agents.manifest IS DISTINCT FROM EXCLUDED.manifest THEN ai_agents.version + 1
+             ELSE ai_agents.version
+           END,
+           manifest=EXCLUDED.manifest,
+           updated_at=now()`,
+        [agent.slug, agent.name, agent.discipline, agent.seniority, JSON.stringify(agent)]
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+),
+        task TEXT NOT NULL CHECK (length(task) BETWEEN 8 AND 20000),
         context JSONB NOT NULL DEFAULT '{}'::jsonb,
         status TEXT NOT NULL DEFAULT 'queued'
           CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'dead_letter', 'cancelled')),
