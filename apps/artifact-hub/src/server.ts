@@ -272,10 +272,14 @@ app.post("/api/agents/:slug/enable", auth, roles("owner", "admin"), async (req, 
     return res.status(503).json({ error: error instanceof Error ? error.message : "AI provider is not configured" });
   }
   const result = await pool.query(
-    "UPDATE ai_agents SET status='active',is_enabled=true,updated_at=now() WHERE slug=$1 RETURNING slug,name,status,is_enabled,version",
+    "UPDATE ai_agents SET status='active',is_enabled=true,updated_at=now() WHERE slug=$1 AND status <> 'archived' RETURNING slug,name,status,is_enabled,version",
     [String(req.params.slug)]
   );
-  if (!result.rowCount) return res.status(404).json({ error: "Agent not found" });
+  if (!result.rowCount) {
+    const existing = await pool.query("SELECT status FROM ai_agents WHERE slug=$1", [String(req.params.slug)]);
+    if (existing.rowCount) return res.status(409).json({ error: "Archived specialists cannot be activated" });
+    return res.status(404).json({ error: "Agent not found" });
+  }
   await log((req as AuthReq).user!.id, "agent.enabled", "agent", result.rows[0].slug);
   return res.json({ agent: result.rows[0] });
 });
@@ -550,7 +554,6 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
       [req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context), parsed.data.tags, sequentialPlan.length]
     );
     const workforceRunId = parent.rows[0].id as string;
-    const insertedSteps: Array<{ id: string; agent_slug: string; step_index: number; depends_on_run_id: string | null }> = [];
     let previousRunId: string | null = null;
 
     for (const step of sequentialPlan) {
@@ -569,7 +572,6 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
           specialist_count: sequentialPlan.length
         })]
       );
-      insertedSteps.push(child.rows[0]);
       previousRunId = child.rows[0].id as string;
     }
 
