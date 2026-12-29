@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AGENT_CATALOG,
+  buildSequentialAgentPlan,
   getAgentProfile,
   routeAgentTask,
   validateAgentCatalog
@@ -62,5 +63,33 @@ describe("distinguished AI workforce catalog", () => {
   it("supports direct lookup by stable specialist slug", () => {
     expect(getAgentProfile("qa-sdet")?.title).toContain("Distinguished");
     expect(getAgentProfile("not-a-real-agent")).toBeUndefined();
+  });
+
+  it("builds a deterministic sequential handoff chain", () => {
+    const plan = buildSequentialAgentPlan([
+      "product-systems-architecture",
+      "backend-data-engineering",
+      "qa-sdet"
+    ]);
+    expect(plan.map((step) => step.stepIndex)).toEqual([0, 1, 2]);
+    expect(plan.map((step) => step.dependsOnStepIndex)).toEqual([null, 0, 1]);
+    expect(plan.map((step) => step.agent.slug)).toEqual([
+      "product-systems-architecture",
+      "backend-data-engineering",
+      "qa-sdet"
+    ]);
+  });
+
+  it("rejects duplicate, unknown and oversized sequential plans", () => {
+    expect(() => buildSequentialAgentPlan(["qa-sdet", "qa-sdet"])).toThrow("cannot appear twice");
+    expect(() => buildSequentialAgentPlan(["not-a-specialist"])).toThrow("Unknown specialist");
+    expect(() => buildSequentialAgentPlan([
+      "qa-sdet",
+      "security-iam",
+      "sre-observability",
+      "devops-release",
+      "backend-data-engineering",
+      "data-governance-privacy"
+    ])).toThrow("between 1 and 5");
   });
 });
