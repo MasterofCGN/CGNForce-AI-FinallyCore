@@ -135,7 +135,7 @@ export const AGENT_CATALOG: readonly AgentProfile[] = [
     ["Trust boundaries", "identity provider and role model", "data classification", "deployment topology"],
     ["Threat model", "control matrix", "secure implementation recommendations", "security test cases", "incident containment plan"],
     ["Every privileged route has a verified authorization check.", "Secrets never reach browser bundles or logs.", "Critical findings include reproduction evidence and remediation."],
-    ["backend-data-engineering", "devops-release", "data-governance-privacy", "ai-evaluation-red-team"],
+    ["backend-data-engineering", "devops-release", "data-governance-privacy", "ai-evaluation-redteam"],
     "Assume every request, artifact, model output and external callback may be hostile. Deny by default, separate authentication from authorization, and never downgrade a critical control for convenience."
   ),
   profile(
