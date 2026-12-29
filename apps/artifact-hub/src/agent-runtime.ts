@@ -34,6 +34,9 @@ export function readAgentProviderConfig(
   if (!baseUrl || !apiKey || !model) {
     throw new Error("AI_PROVIDER_BASE_URL, AI_PROVIDER_API_KEY and AI_PROVIDER_MODEL are required");
   }
+  if (env.AI_PROVIDER_DATA_APPROVED !== "true") {
+    throw new Error("AI_PROVIDER_DATA_APPROVED must be true after approving provider data handling");
+  }
 
   let parsed: URL;
   try {
