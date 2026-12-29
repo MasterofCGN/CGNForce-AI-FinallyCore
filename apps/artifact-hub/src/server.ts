@@ -359,6 +359,9 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
   try {
     task = validateAgentTask(parsed.data.task);
     context = validateAgentContext(parsed.data.context);
+    if (JSON.stringify(context).length > 35000) {
+      return res.status(400).json({ error: "Team context may contain at most 35000 characters to reserve capacity for specialist handoffs" });
+    }
   } catch (error) {
     return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid workforce input" });
   }
@@ -366,7 +369,7 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
   const routing = routeAgentTask({
     task,
     tags: parsed.data.tags,
-    maxAgents: 8
+    maxAgents: 16
   });
   if (!routing.candidates.length) {
     return res.status(422).json({
