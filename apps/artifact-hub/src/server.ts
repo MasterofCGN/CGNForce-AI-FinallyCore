@@ -182,28 +182,32 @@ app.post("/api/agents/:slug/enable", auth, roles("owner", "admin"), async (req, 
 
 app.post("/api/agents/:slug/disable", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
   const client = await pool.connect();
+  let transactionOpen = false;
   try {
     await client.query("BEGIN");
+    transactionOpen = true;
     const result = await client.query(
       "UPDATE ai_agents SET status='ready',is_enabled=false,updated_at=now() WHERE slug=$1 RETURNING slug,name,status,is_enabled,version",
       [String(req.params.slug)]
     );
     if (!result.rowCount) {
       await client.query("ROLLBACK");
+      transactionOpen = false;
       return res.status(404).json({ error: "Agent not found" });
     }
-    await client.query(
+    const cancelled = await client.query(
       "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='Agent was disabled before execution',updated_at=now() WHERE agent_slug=$1 AND status='queued'",
       [String(req.params.slug)]
     );
     await client.query(
       "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'agent.disabled','agent',$2,$3)",
-      [req.user!.id, result.rows[0].slug, { cancelled_queued_runs: true }]
+      [req.user!.id, result.rows[0].slug, { cancelled_queued_runs: cancelled.rowCount ?? 0 }]
     );
     await client.query("COMMIT");
-    return res.json({ agent: result.rows[0] });
+    transactionOpen = false;
+    return res.json({ agent: result.rows[0], cancelled_queued_runs: cancelled.rowCount ?? 0 });
   } catch {
-    await client.query("ROLLBACK");
+    if (transactionOpen) await client.query("ROLLBACK");
     return res.status(500).json({ error: "Could not disable agent" });
   } finally {
     client.release();
