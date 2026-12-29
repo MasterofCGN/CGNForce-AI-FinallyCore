@@ -21,12 +21,22 @@ describe("AI agent runtime boundary", () => {
     })).toThrow("AI_PROVIDER_BASE_URL, AI_PROVIDER_API_KEY and AI_PROVIDER_MODEL are required");
   });
 
+  it("requires explicit approval for sending task data to the configured provider", () => {
+    expect(() => readAgentProviderConfig({
+      NODE_ENV: "production",
+      AI_PROVIDER_BASE_URL: "https://provider.example.test/v1",
+      AI_PROVIDER_API_KEY: "123456789012345678901234",
+      AI_PROVIDER_MODEL: "model-x"
+    })).toThrow("AI_PROVIDER_DATA_APPROVED must be true");
+  });
+
   it("rejects non-HTTPS provider endpoints in production", () => {
     expect(() => readAgentProviderConfig({
       NODE_ENV: "production",
       AI_PROVIDER_BASE_URL: "http://provider.example.test/v1",
       AI_PROVIDER_API_KEY: "123456789012345678901234",
-      AI_PROVIDER_MODEL: "model-x"
+      AI_PROVIDER_MODEL: "model-x",
+      AI_PROVIDER_DATA_APPROVED: "true"
     })).toThrow("must use HTTPS");
   });
 
@@ -36,6 +46,7 @@ describe("AI agent runtime boundary", () => {
       AI_PROVIDER_BASE_URL: "https://provider.example.test/v1/",
       AI_PROVIDER_API_KEY: "123456789012345678901234",
       AI_PROVIDER_MODEL: "model-x",
+      AI_PROVIDER_DATA_APPROVED: "true",
       AI_AGENT_TIMEOUT_MS: "90000",
       AI_AGENT_MAX_OUTPUT_TOKENS: "2048"
     });
