@@ -119,7 +119,7 @@ app.get("/api/agents/:slug", auth, async (req, res) => {
 const agentRouteRequestSchema = z.object({
   task: z.string().trim().min(8).max(20000),
   tags: z.array(z.string().trim().min(1).max(80)).max(24).optional(),
-  max_agents: z.number().int().min(1).max(8).optional()
+  max_agents: z.number().int().min(1).max(16).optional()
 });
 
 app.post("/api/agents/route", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
