@@ -142,6 +142,42 @@ export function validateAgentContext(context: unknown): Record<string, unknown> 
   return context as Record<string, unknown>;
 }
 
+async function readBoundedResponseText(response: Response, maximumBytes: number): Promise<string> {
+  const advertisedLength = Number(response.headers.get("content-length") ?? 0);
+  if (advertisedLength > maximumBytes) {
+    throw new AgentProviderError("AI provider response exceeded the 1 MB response limit", false, response.status);
+  }
+  const reader = response.body?.getReader();
+  if (!reader) throw new AgentProviderError("AI provider response body is empty", false, response.status);
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      totalBytes += part.value.byteLength;
+      if (totalBytes > maximumBytes) {
+        await reader.cancel();
+        throw new AgentProviderError("AI provider response exceeded the 1 MB response limit", false, response.status);
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(merged);
+  } catch {
+    throw new AgentProviderError("AI provider response is not valid UTF-8", false, response.status);
+  }
+}
+
 export async function invokeAgent(
   profile: { systemInstruction: string },
   task: string,
@@ -198,8 +234,10 @@ export async function invokeAgent(
     usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
   };
   try {
-    payload = await response.json() as typeof payload;
-  } catch {
+    const responseText = await readBoundedResponseText(response, 1_000_000);
+    payload = JSON.parse(responseText) as typeof payload;
+  } catch (error) {
+    if (error instanceof AgentProviderError) throw error;
     throw new AgentProviderError("AI provider returned invalid JSON", false, response.status);
   }
 
