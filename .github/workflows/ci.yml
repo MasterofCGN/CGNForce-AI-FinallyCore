@@ -30,6 +30,7 @@ jobs:
       DATABASE_URL: postgres://cgn:cgn-ci-password@127.0.0.1:5432/cgn_artifacts
       ADMIN_EMAIL: cgn-workforce-ci@example.test
       ADMIN_PASSWORD: cgn-workforce-ci-password-12
+      CGN_INTERNAL_AUTH_SECRET: cgn-ci-internal-auth-secret-0123456789-abcdef
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
