@@ -433,14 +433,23 @@
     try {
       const results = await Promise.all([
         api("/api/v1/workforce/me"),
-        api("/api/v1/agents")
+        api("/api/v1/agents"),
+        api("/api/v1/workforce/status")
       ]);
       state.workforceIdentity = results[0];
       state.workforceAgents = Array.isArray(results[1].items) ? results[1].items : [];
+      const runtime = results[2];
       $("#workforce-role").textContent = "ROLE · " + String(state.workforceIdentity.role || "viewer").toUpperCase();
-      $("#workforce-runtime-title").textContent = "เชื่อมต่อ Specialist Registry แล้ว";
-      $("#workforce-runtime-note").textContent = state.workforceAgents.length + " Specialists · Provider execution เปิดโดยผู้ดูแลระบบเท่านั้น";
-      $("#workforce-agent-count").textContent = state.workforceAgents.length + " / 16 SPECIALISTS";
+      $("#workforce-runtime-title").textContent = runtime.inference_ready
+        ? "AI Runtime พร้อมประมวลผล"
+        : "Registry เชื่อมต่อแล้ว · AI Runtime ยังไม่พร้อม";
+      $("#workforce-runtime-note").textContent =
+        "Worker " + (runtime.worker_enabled ? "ON" : "OFF") +
+        " · Provider " + (runtime.provider_configured ? "CONFIGURED" : "MISSING") +
+        " · Data approval " + (runtime.provider_data_approved ? "APPROVED" : "PENDING") +
+        " · Active agents " + runtime.active_agents + "/" + runtime.total_agents;
+      $("#workforce-agent-count").textContent = runtime.active_agents + " ACTIVE · " +
+        state.workforceAgents.length + " / 16 SPECIALISTS";
       $("#workforce-submit").disabled = !state.workforceIdentity.can_run;
       $("#workforce-form-message").textContent = state.workforceIdentity.can_run
         ? ""
