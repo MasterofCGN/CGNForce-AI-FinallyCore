@@ -27,7 +27,7 @@ Modular monorepo for the CGN AI Center, Artifact Hub, job orchestration, workflo
    - n8n: http://localhost:5678
 
 Read [คู่มือติดตั้งภาษาไทย](docs/LOCAL_RUN_TH.md) for the exact environment variables, health checks, backup and security notes.
-Read [AI Workforce Architecture](docs/AI_WORKFORCE_TH.md) for the 16 specialist agents, registry APIs, governance boundaries and current execution limitations.
+Read [AI Workforce Architecture](docs/AI_WORKFORCE_TH.md) for the 16 specialist agents, registry APIs, governance boundaries and current execution limitations. AI agent definitions are versioned in GitHub and stored operationally in Artifact Hub PostgreSQL; Base44 is not used to create or host agents. See [Free-tier AI Runtime](docs/AI_RUNTIME_FREE_TIER_TH.md) for Cloudflare Workers AI and Supabase options.
 
 ## Developer setup
 
