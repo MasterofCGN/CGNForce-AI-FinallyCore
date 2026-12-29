@@ -13,6 +13,10 @@ const required = [
 for (const name of required) {
   if (!process.env[name]) throw new Error(`Missing required environment variable: ${name}`);
 }
+const internalAuthSecret = process.env.CGN_INTERNAL_AUTH_SECRET ?? "";
+if (internalAuthSecret && (internalAuthSecret.length < 32 || internalAuthSecret.startsWith("CHANGE_ME"))) {
+  throw new Error("CGN_INTERNAL_AUTH_SECRET must be a private random value of at least 32 characters");
+}
 
 const supabaseUrl = process.env.SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
