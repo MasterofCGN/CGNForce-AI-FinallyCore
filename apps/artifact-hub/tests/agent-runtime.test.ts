@@ -3,7 +3,8 @@ import {
   AgentProviderError,
   invokeAgent,
   readAgentProviderConfig,
-  validateAgentContext
+  validateAgentContext,
+  validateAgentTask
 } from "../src/agent-runtime.js";
 
 const profile = {
@@ -45,6 +46,12 @@ describe("AI agent runtime boundary", () => {
   it("rejects credential-like context keys and excessive nesting", () => {
     expect(() => validateAgentContext({ nested: { api_key: "secret" } })).toThrow("credential-like");
     expect(() => validateAgentContext({ values: "x".repeat(20001) })).toThrow("20000 characters");
+  });
+
+  it("rejects common credential patterns in task text", () => {
+    expect(() => validateAgentTask("Please debug api_key=abcdef1234567890abcdef")).toThrow("credential material");
+    expect(() => validateAgentTask("-----BEGIN PRIVATE KEY-----\nnot-a-real-key")).toThrow("credential material");
+    expect(validateAgentTask("Review the API architecture and failure boundaries")).toContain("API architecture");
   });
 
   it("sends a text-only request and returns provider usage", async () => {
