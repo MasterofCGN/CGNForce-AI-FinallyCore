@@ -425,7 +425,6 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
     const selected = routing.candidates
       .filter((candidate) => activeSlugs.has(candidate.agent.slug))
       .slice(0, parsed.data.max_agents);
-    const sequentialPlan = buildSequentialAgentPlan(selected.map((candidate) => candidate.agent.slug));
     if (!selected.length) {
       await client.query("ROLLBACK");
       transactionOpen = false;
@@ -434,6 +433,7 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
         matched_but_disabled: routing.candidates.map((candidate) => candidate.agent.slug)
       });
     }
+    const sequentialPlan = buildSequentialAgentPlan(selected.map((candidate) => candidate.agent.slug));
 
     const usage = await client.query(
       "SELECT count(*) FILTER (WHERE status IN ('queued','running'))::integer AS active_count,count(*) FILTER (WHERE created_at >= now() - interval '24 hours')::integer AS daily_count FROM ai_agent_runs WHERE requested_by=$1",
