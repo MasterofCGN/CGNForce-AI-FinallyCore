@@ -36,6 +36,10 @@ export async function initDb(): Promise<void> {
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
 
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS supabase_subject UUID;
+      CREATE UNIQUE INDEX IF NOT EXISTS users_supabase_subject_idx
+        ON users(supabase_subject) WHERE supabase_subject IS NOT NULL;
+
       CREATE TABLE IF NOT EXISTS artifacts (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         name TEXT NOT NULL,
