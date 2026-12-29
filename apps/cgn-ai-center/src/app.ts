@@ -189,6 +189,18 @@ export function createApp(options: AppOptions): FastifyInstance {
     };
   };
 
+  app.get("/api/v1/workforce/me", { preHandler: requireBearerAuth }, async (request, reply) => {
+    const identity = request.cgnUser;
+    if (!identity) return reply.code(403).send({ error: "A verified Supabase identity is required" });
+    return {
+      id: identity.id,
+      email: identity.email,
+      role: identity.role,
+      can_run: ["owner", "admin", "editor"].includes(identity.role),
+      can_manage: ["owner", "admin"].includes(identity.role)
+    };
+  });
+
   app.get("/api/v1/agents", { preHandler: requireBearerAuth }, async (request, reply) =>
     proxyArtifactHub(request, reply, "/api/agents")
   );
