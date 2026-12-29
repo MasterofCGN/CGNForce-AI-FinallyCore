@@ -103,6 +103,37 @@ export async function initDb(): Promise<void> {
         ON ai_agents(status, is_enabled);
       CREATE INDEX IF NOT EXISTS ai_agents_discipline_idx
         ON ai_agents(discipline);
+
+      CREATE TABLE IF NOT EXISTS ai_agent_runs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        agent_slug TEXT NOT NULL REFERENCES ai_agents(slug) ON DELETE RESTRICT,
+        requested_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+        idempotency_key TEXT NOT NULL CHECK (length(idempotency_key) BETWEEN 8 AND 160),
+        task TEXT NOT NULL CHECK (length(task) BETWEEN 8 AND 20000),
+        context JSONB NOT NULL DEFAULT '{}'::jsonb,
+        status TEXT NOT NULL DEFAULT 'queued'
+          CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'dead_letter', 'cancelled')),
+        attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+        max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 5),
+        next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        lease_until TIMESTAMPTZ,
+        started_at TIMESTAMPTZ,
+        completed_at TIMESTAMPTZ,
+        result JSONB,
+        provider_model TEXT,
+        prompt_tokens INTEGER CHECK (prompt_tokens IS NULL OR prompt_tokens >= 0),
+        completion_tokens INTEGER CHECK (completion_tokens IS NULL OR completion_tokens >= 0),
+        error_message TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        UNIQUE (requested_by, idempotency_key)
+      );
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_queue_idx
+        ON ai_agent_runs(status, next_attempt_at, created_at);
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_agent_created_idx
+        ON ai_agent_runs(agent_slug, created_at DESC);
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_owner_created_idx
+        ON ai_agent_runs(requested_by, created_at DESC);
     `);
 
     const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
