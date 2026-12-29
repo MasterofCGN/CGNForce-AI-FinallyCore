@@ -56,9 +56,10 @@ async function authenticateInternalIdentity(req: AuthReq): Promise<AuthReq["user
   const timestamp = String(req.headers["x-cgn-internal-timestamp"] ?? "");
   const bodyHash = String(req.headers["x-cgn-internal-body-sha256"] ?? "");
   const signature = String(req.headers["x-cgn-internal-signature"] ?? "");
+  const nonce = String(req.headers["x-cgn-internal-nonce"] ?? "");
   const timeValue = Number(timestamp);
   if (!/^[0-9a-f-]{36}$/i.test(subject) || !z.string().email().safeParse(email).success ||
-      !allowedRoles.has(role) || !Number.isSafeInteger(timeValue) ||
+      !allowedRoles.has(role) || !/^[0-9a-f-]{36}$/i.test(nonce) || !Number.isSafeInteger(timeValue) ||
       Math.abs(Date.now() - timeValue) > 60000) return null;
 
   const actualBodyHash = createHash("sha256").update(req.rawBody ?? Buffer.alloc(0)).digest("hex");
@@ -74,6 +75,13 @@ async function authenticateInternalIdentity(req: AuthReq): Promise<AuthReq["user
   ].join("\n");
   const expectedSignature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
   if (!constantTimeHexEqual(signature, expectedSignature)) return null;
+
+  await pool.query("DELETE FROM internal_auth_nonces WHERE expires_at < now()");
+  const nonceResult = await pool.query(
+    "INSERT INTO internal_auth_nonces(nonce,expires_at) VALUES($1,now() + interval '2 minutes') ON CONFLICT(nonce) DO NOTHING RETURNING nonce",
+    [nonce]
+  );
+  if (!nonceResult.rowCount) return null;
 
   const existing = await pool.query(
     "SELECT id,email,role FROM users WHERE supabase_subject=$1",
