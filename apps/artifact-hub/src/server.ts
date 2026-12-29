@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -29,22 +29,98 @@ const app = express();
 const allowedOrigins = (process.env.CORS_ORIGIN ?? "").split(",").map((value) => value.trim()).filter(Boolean);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : false }));
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "2mb", verify: (req, _res, body) => { (req as AuthReq).rawBody = Buffer.from(body); } }));
 
-type AuthReq = Request & { user?: { id: string; role: string; email: string } };
+type AuthReq = Request & { user?: { id: string; role: string; email: string }; rawBody?: Buffer };
 const secret = process.env.JWT_SECRET!;
 
-function auth(req: AuthReq, res: Response, next: NextFunction): void {
-  const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
+const allowedRoles = new Set(["owner", "admin", "editor", "viewer"]);
+
+function constantTimeHexEqual(supplied: string, expected: string): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(supplied) || !/^[a-f0-9]{64}$/i.test(expected)) return false;
+  const suppliedBytes = Buffer.from(supplied, "hex");
+  const expectedBytes = Buffer.from(expected, "hex");
+  return suppliedBytes.length === expectedBytes.length && timingSafeEqual(suppliedBytes, expectedBytes);
+}
+
+async function authenticateInternalIdentity(req: AuthReq): Promise<AuthReq["user"] | null> {
+  const internalSecret = process.env.CGN_INTERNAL_AUTH_SECRET ?? "";
+  if (internalSecret.length < 32) return null;
+  const subject = String(req.headers["x-cgn-internal-subject"] ?? "");
+  const email = String(req.headers["x-cgn-internal-email"] ?? "").trim().toLowerCase();
+  const role = String(req.headers["x-cgn-internal-role"] ?? "viewer");
+  const timestamp = String(req.headers["x-cgn-internal-timestamp"] ?? "");
+  const bodyHash = String(req.headers["x-cgn-internal-body-sha256"] ?? "");
+  const signature = String(req.headers["x-cgn-internal-signature"] ?? "");
+  const timeValue = Number(timestamp);
+  if (!/^[0-9a-f-]{36}$/i.test(subject) || !z.string().email().safeParse(email).success ||
+      !allowedRoles.has(role) || !Number.isSafeInteger(timeValue) ||
+      Math.abs(Date.now() - timeValue) > 60000) return null;
+
+  const actualBodyHash = createHash("sha256").update(req.rawBody ?? Buffer.alloc(0)).digest("hex");
+  if (!constantTimeHexEqual(bodyHash, actualBodyHash)) return null;
+  const signedPayload = [
+    timestamp,
+    req.method.toUpperCase(),
+    req.originalUrl,
+    bodyHash,
+    subject,
+    email,
+    role
+  ].join("\n");
+  const expectedSignature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
+  if (!constantTimeHexEqual(signature, expectedSignature)) return null;
+
+  const existing = await pool.query(
+    "SELECT id,email,role FROM users WHERE supabase_subject=$1",
+    [subject]
+  );
+  if (existing.rowCount) {
+    return {
+      id: existing.rows[0].id,
+      email: existing.rows[0].email,
+      role: existing.rows[0].role
+    };
   }
+
+  const provisioned = await pool.query(
+    "INSERT INTO users(email,password_hash,role,supabase_subject) VALUES($1,$2,$3,$4) ON CONFLICT(email) DO UPDATE SET supabase_subject=COALESCE(users.supabase_subject,EXCLUDED.supabase_subject) WHERE users.supabase_subject IS NULL OR users.supabase_subject=EXCLUDED.supabase_subject RETURNING id,email,role",
+    [email, "supabase-sso:" + subject, role, subject]
+  );
+  if (!provisioned.rowCount) return null;
+  return {
+    id: provisioned.rows[0].id,
+    email: provisioned.rows[0].email,
+    role: provisioned.rows[0].role
+  };
+}
+
+async function auth(req: AuthReq, res: Response, next: NextFunction): Promise<void> {
+  const header = req.headers.authorization;
+  if (header?.startsWith("Bearer ")) {
+    try {
+      const decoded = jwt.verify(header.slice(7), secret) as { id?: unknown; role?: unknown; email?: unknown };
+      if (typeof decoded.id === "string" && typeof decoded.email === "string" &&
+          typeof decoded.role === "string" && allowedRoles.has(decoded.role)) {
+        req.user = { id: decoded.id, email: decoded.email, role: decoded.role };
+        next();
+        return;
+      }
+    } catch {
+      // Try the signed internal identity path below.
+    }
+  }
+
   try {
-    req.user = jwt.verify(header.slice(7), secret) as AuthReq["user"];
+    const internalUser = await authenticateInternalIdentity(req);
+    if (!internalUser) {
+      res.status(401).json({ error: header ? "Invalid, expired or untrusted identity" : "Authentication required" });
+      return;
+    }
+    req.user = internalUser;
     next();
   } catch {
-    res.status(401).json({ error: "Invalid or expired token" });
+    res.status(401).json({ error: "Internal identity could not be mapped" });
   }
 }
 
@@ -89,7 +165,10 @@ app.post("/api/auth/login", async (req, res) => {
   const parsed = z.object({ email: z.string().email(), password: z.string().min(1) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid login data" });
   const result = await pool.query("SELECT * FROM users WHERE email=$1", [parsed.data.email]);
-  if (!result.rowCount || !(await bcrypt.compare(parsed.data.password, result.rows[0].password_hash))) {
+  const passwordMatches = result.rowCount
+    ? await bcrypt.compare(parsed.data.password, result.rows[0].password_hash).catch(() => false)
+    : false;
+  if (!passwordMatches) {
     return res.status(401).json({ error: "Email or password incorrect" });
   }
   const user = result.rows[0];
