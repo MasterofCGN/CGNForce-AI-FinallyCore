@@ -24,6 +24,10 @@ if ((process.env.ADMIN_PASSWORD ?? "").length < 12) {
 if (!process.env.N8N_WEBHOOK_SECRET || process.env.N8N_WEBHOOK_SECRET.length < 32) {
   throw new Error("N8N_WEBHOOK_SECRET must contain at least 32 characters");
 }
+const internalAuthSecret = process.env.CGN_INTERNAL_AUTH_SECRET ?? "";
+if (internalAuthSecret && (internalAuthSecret.length < 32 || internalAuthSecret.startsWith("CHANGE_ME"))) {
+  throw new Error("CGN_INTERNAL_AUTH_SECRET must be a private random value of at least 32 characters");
+}
 
 const app = express();
 const allowedOrigins = (process.env.CORS_ORIGIN ?? "").split(",").map((value) => value.trim()).filter(Boolean);
