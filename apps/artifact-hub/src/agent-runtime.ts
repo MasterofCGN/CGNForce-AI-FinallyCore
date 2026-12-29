@@ -1,9 +1,11 @@
+import { AGENT_CATALOG } from "./agent-workforce.js";
 export interface AgentProviderConfig {
   baseUrl: string;
   apiKey: string;
   model: string;
   timeoutMs: number;
   maxOutputTokens: number;
+  modelOverrides?: Record<string, string>;
 }
 
 export interface AgentInvocationResult {
@@ -64,12 +66,35 @@ export function readAgentProviderConfig(
     throw new Error("AI_AGENT_MAX_OUTPUT_TOKENS must be an integer from 128 to 8192");
   }
 
+  let modelOverrides: Record<string, string> = {};
+  const rawModelOverrides = env.AI_AGENT_MODEL_OVERRIDES_JSON?.trim();
+  if (rawModelOverrides) {
+    let parsedOverrides: unknown;
+    try {
+      parsedOverrides = JSON.parse(rawModelOverrides);
+    } catch {
+      throw new Error("AI_AGENT_MODEL_OVERRIDES_JSON must be valid JSON");
+    }
+    if (typeof parsedOverrides !== "object" || parsedOverrides === null || Array.isArray(parsedOverrides)) {
+      throw new Error("AI_AGENT_MODEL_OVERRIDES_JSON must be a JSON object");
+    }
+    const knownSlugs = new Set(AGENT_CATALOG.map((agent) => agent.slug));
+    for (const [slug, overrideModel] of Object.entries(parsedOverrides)) {
+      if (!knownSlugs.has(slug)) throw new Error("AI model override references an unknown specialist: " + slug);
+      if (typeof overrideModel !== "string" || !overrideModel.trim() || overrideModel.length > 160) {
+        throw new Error("AI model override values must be non-empty model identifiers up to 160 characters");
+      }
+      modelOverrides[slug] = overrideModel.trim();
+    }
+  }
+
   return {
     baseUrl: parsed.toString().replace(/\/+$/, ""),
     apiKey,
     model,
     timeoutMs,
-    maxOutputTokens
+    maxOutputTokens,
+    modelOverrides
   };
 }
 
@@ -179,7 +204,7 @@ async function readBoundedResponseText(response: Response, maximumBytes: number)
 }
 
 export async function invokeAgent(
-  profile: { systemInstruction: string },
+  profile: { slug?: string; systemInstruction: string },
   task: string,
   context: Record<string, unknown>,
   config: AgentProviderConfig,
@@ -199,7 +224,7 @@ export async function invokeAgent(
         "content-type": "application/json"
       },
       body: JSON.stringify({
-        model: config.model,
+        model: (profile.slug ? config.modelOverrides?.[profile.slug] : undefined) ?? config.model,
         temperature: 0.2,
         max_tokens: config.maxOutputTokens,
         messages: [
@@ -256,7 +281,7 @@ export async function invokeAgent(
 
   return {
     content,
-    model: typeof payload.model === "string" ? payload.model : config.model,
+    model: typeof payload.model === "string" ? payload.model : ((profile.slug ? config.modelOverrides?.[profile.slug] : undefined) ?? config.model),
     promptTokens,
     completionTokens
   };
