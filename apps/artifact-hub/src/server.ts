@@ -122,7 +122,7 @@ const agentRouteRequestSchema = z.object({
 app.post("/api/agents/route", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
   const parsed = agentRouteRequestSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  let plan;
+  let plan: ReturnType<typeof routeAgentTask>;
   try {
     plan = routeAgentTask({
       task: parsed.data.task,
