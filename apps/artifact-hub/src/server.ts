@@ -71,7 +71,8 @@ async function authenticateInternalIdentity(req: AuthReq): Promise<AuthReq["user
     bodyHash,
     subject,
     email,
-    role
+    role,
+    nonce
   ].join("\n");
   const expectedSignature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
   if (!constantTimeHexEqual(signature, expectedSignature)) return null;
