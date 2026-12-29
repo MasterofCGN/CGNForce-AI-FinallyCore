@@ -81,17 +81,24 @@ export function readAgentDailyRunLimit(env: NodeJS.ProcessEnv = process.env): nu
   return limit;
 }
 
+const credentialPatterns = [
+  /-----BEGIN (?:RSA|EC|OPENSSH|PRIVATE) KEY-----/i,
+  /\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{20,})\b/,
+  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
+  /\b(?:api[_-]?key|password|passwd|secret|authorization|bearer)\s*[:= ]\s*["']?[A-Za-z0-9._~+\/-]{12,}/i
+];
+
+function containsCredentialMaterial(value: string): boolean {
+  return credentialPatterns.some((pattern) => pattern.test(value));
+}
+
 export function validateAgentTask(task: string): string {
   const normalized = task.trim();
   if (normalized.length < 8 || normalized.length > 20000) {
     throw new Error("task must contain between 8 and 20000 characters");
   }
-  const sensitivePatterns = [
-    /-----BEGIN (?:RSA|EC|OPENSSH|PRIVATE) KEY-----/i,
-    /\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{20,})\b/,
-    /\b(?:api[_-]?key|password|passwd|secret|authorization)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{12,}/i
-  ];
-  if (sensitivePatterns.some((pattern) => pattern.test(normalized))) {
+  if (containsCredentialMaterial(normalized)) {
     throw new Error("task appears to contain credential material; remove it before submission");
   }
   return normalized;
@@ -117,8 +124,13 @@ export function validateAgentContext(context: unknown): Record<string, unknown> 
       }
       return;
     }
-    if (typeof value === "string" && value.length > 20000) {
-      throw new Error("context string values may contain at most 20000 characters");
+    if (typeof value === "string") {
+      if (value.length > 20000) {
+        throw new Error("context string values may contain at most 20000 characters");
+      }
+      if (containsCredentialMaterial(value)) {
+        throw new Error("context appears to contain credential material; remove it before submission");
+      }
     }
     if (typeof value === "number" && !Number.isFinite(value)) {
       throw new Error("context numbers must be finite");
