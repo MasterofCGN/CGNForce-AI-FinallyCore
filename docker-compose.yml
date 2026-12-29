@@ -24,6 +24,7 @@ services:
       CGN_COMMAND_DECK_URL: ${CGN_COMMAND_DECK_URL:-http://localhost:3000/}
       DATABASE_URL: postgres://${ARTIFACT_DB_USER:-cgn}:${ARTIFACT_DB_PASSWORD}@artifact-db:5432/${ARTIFACT_DB_NAME:-cgn_artifacts}
       JWT_SECRET: ${ARTIFACT_JWT_SECRET:?Set ARTIFACT_JWT_SECRET in .env}
+      CGN_INTERNAL_AUTH_SECRET: ${CGN_INTERNAL_AUTH_SECRET:-}
       ADMIN_EMAIL: ${ARTIFACT_ADMIN_EMAIL:?Set ARTIFACT_ADMIN_EMAIL in .env}
       ADMIN_PASSWORD: ${ARTIFACT_ADMIN_PASSWORD:?Set ARTIFACT_ADMIN_PASSWORD in .env}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?Set N8N_WEBHOOK_SECRET in .env}
@@ -60,10 +61,15 @@ services:
       - .env
     environment:
       N8N_WEBHOOK_URL: http://n8n:5678/webhook/cgn-job
+      ARTIFACT_HUB_URL: http://artifact-hub:3001
+      CGN_INTERNAL_AUTH_SECRET: ${CGN_INTERNAL_AUTH_SECRET:-}
     ports:
       - "${CGN_AI_CENTER_PORT:-3000}:3000"
     depends_on:
-      - n8n
+      n8n:
+        condition: service_started
+      artifact-hub:
+        condition: service_healthy
     restart: unless-stopped
 
   n8n:
