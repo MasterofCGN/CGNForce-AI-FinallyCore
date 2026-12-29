@@ -7,7 +7,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { pool, initDb } from "./db.js";
-import { routeAgentTask } from "./agent-workforce.js";
+import { buildSequentialAgentPlan, routeAgentTask } from "./agent-workforce.js";
 import { readAgentDailyRunLimit, readAgentProviderConfig, validateAgentContext, validateAgentTask } from "./agent-runtime.js";
 import { startAgentWorker } from "./agent-worker.js";
 
@@ -425,6 +425,7 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
     const selected = routing.candidates
       .filter((candidate) => activeSlugs.has(candidate.agent.slug))
       .slice(0, parsed.data.max_agents);
+    const sequentialPlan = buildSequentialAgentPlan(selected.map((candidate) => candidate.agent.slug));
     if (!selected.length) {
       await client.query("ROLLBACK");
       transactionOpen = false;
@@ -438,12 +439,12 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
       "SELECT count(*) FILTER (WHERE status IN ('queued','running'))::integer AS active_count,count(*) FILTER (WHERE created_at >= now() - interval '24 hours')::integer AS daily_count FROM ai_agent_runs WHERE requested_by=$1",
       [req.user!.id]
     );
-    if (usage.rows[0].active_count + selected.length > 5) {
+    if (usage.rows[0].active_count + sequentialPlan.length > 5) {
       await client.query("ROLLBACK");
       transactionOpen = false;
       return res.status(429).json({ error: "The request would exceed the five active agent-run limit" });
     }
-    if (usage.rows[0].daily_count + selected.length > readAgentDailyRunLimit()) {
+    if (usage.rows[0].daily_count + sequentialPlan.length > readAgentDailyRunLimit()) {
       await client.query("ROLLBACK");
       transactionOpen = false;
       return res.status(429).json({ error: "The request would exceed the per-user 24-hour AI run budget" });
@@ -451,26 +452,26 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
 
     const parent = await client.query(
       "INSERT INTO ai_workforce_runs(requested_by,idempotency_key,request_hash,task,context,requested_tags,planned_agents,status) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,'queued') RETURNING id,status,planned_agents",
-      [req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context), parsed.data.tags, selected.length]
+      [req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context), parsed.data.tags, sequentialPlan.length]
     );
     const workforceRunId = parent.rows[0].id as string;
     const insertedSteps: Array<{ id: string; agent_slug: string; step_index: number; depends_on_run_id: string | null }> = [];
     let previousRunId: string | null = null;
 
-    for (let stepIndex = 0; stepIndex < selected.length; stepIndex += 1) {
-      const specialist = selected[stepIndex].agent;
-      const stepKey = "wf:" + workforceRunId + ":" + stepIndex;
+    for (const step of sequentialPlan) {
+      const specialist = step.agent;
+      const stepKey = "wf:" + workforceRunId + ":" + step.stepIndex;
       const stepHash = createHash("sha256")
-        .update(JSON.stringify({ workforce_run_id: workforceRunId, agent_slug: specialist.slug, step_index: stepIndex, task }))
+        .update(JSON.stringify({ workforce_run_id: workforceRunId, agent_slug: specialist.slug, step_index: step.stepIndex, task }))
         .digest("hex");
       const child = await client.query(
         "INSERT INTO ai_agent_runs(workforce_run_id,step_index,depends_on_run_id,agent_slug,requested_by,idempotency_key,request_hash,task,context,status,max_attempts) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,'queued',3) RETURNING id,agent_slug,step_index,depends_on_run_id",
-        [workforceRunId, stepIndex, previousRunId, specialist.slug, req.user!.id, stepKey, stepHash, task, JSON.stringify({
+        [workforceRunId, step.stepIndex, previousRunId, specialist.slug, req.user!.id, stepKey, stepHash, task, JSON.stringify({
           ...context,
           workforce_run_id: workforceRunId,
           requested_tags: parsed.data.tags,
-          specialist_step: stepIndex + 1,
-          specialist_count: selected.length
+          specialist_step: step.stepIndex + 1,
+          specialist_count: sequentialPlan.length
         })]
       );
       insertedSteps.push(child.rows[0]);
@@ -482,7 +483,7 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
       [req.user!.id, workforceRunId, {
         task_length: task.length,
         specialist_slugs: selected.map((candidate) => candidate.agent.slug),
-        specialist_count: selected.length,
+        specialist_count: sequentialPlan.length,
         sequential: true
       }]
     );
@@ -491,14 +492,14 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
     return res.status(202).json({
       workforce_run_id: workforceRunId,
       status: "queued",
-      planned_agents: selected.length,
+      planned_agents: sequentialPlan.length,
       sequential: true,
-      steps: selected.map((candidate, index) => ({
-        step_index: index,
-        agent_slug: candidate.agent.slug,
-        name: candidate.agent.name,
-        discipline: candidate.agent.discipline,
-        depends_on_step: index === 0 ? null : index - 1
+      steps: sequentialPlan.map((step) => ({
+        step_index: step.stepIndex,
+        agent_slug: step.agent.slug,
+        name: step.agent.name,
+        discipline: step.agent.discipline,
+        depends_on_step: step.dependsOnStepIndex
       })),
       idempotent_replay: false
     });
