@@ -20,10 +20,10 @@
 | 1 · 1–2 วัน | ทำฐานข้อมูลกลางให้พร้อม | ตรวจ Supabase URL/สิทธิ์, ใช้ migration และ seed ที่มี, ทำ `/health` และ sign-in ให้ผ่าน | API health เป็น `ok`, อ่าน project/job ได้ |
 | 2 · 2–4 วัน | ปิด Artifact MVP | ผูก search, version, upload metadata, roles และ activity เข้ากับแหล่งข้อมูลเดียว | สร้าง/ค้น/ดู version ได้จาก UI |
 | 3 · 2–3 วัน | เปิด automation runtime | import n8n starter, กำหนด worker URL และ signature, เพิ่ม retries และ callback, ทดสอบ workflow ก่อน activate | job ผ่าน queued → worker → callback |
-| 4 · 2–4 วัน | ต่อบริการภายนอก | ทำ Google Drive OAuth ใน n8n, ทดลองเก็บไฟล์, ต่อ Base44 ผ่าน OpenAPI | ทดลองอ่าน/เขียนไฟล์และเรียก API ได้ |
+| 4 · 2–4 วัน | ต่อบริการภายนอก | ทำ Google Drive OAuth ใน n8n, ทดลองเก็บไฟล์, ทำ Google Drive OAuth ผ่าน n8n และทดสอบ Cloudflare Workers AI ผ่าน Artifact Hub | ทดลองอ่าน/เขียนไฟล์และเรียก API ได้ |
 | 5 · 1–2 วัน | เตรียมเปิดใช้ | เปลี่ยน polling เป็น event push เมื่อฐานข้อมูลพร้อม, ตรวจ backup/logs, ทดสอบเส้นทางหลักและเปิด MVP | dashboard และงาน async ตรวจสอบย้อนหลังได้ |
 
-**เป้าหมายเชิงรุก:** 10–15 วันทำงานหลังสิทธิ์ Supabase, Google OAuth และ Base44 พร้อม ตัวเลขนี้เป็นเป้าหมายจากโค้ดที่มีอยู่ ไม่ใช่การประเมินจากเริ่มศูนย์; การอนุมัติบัญชีภายนอกและปัญหา database อาจเพิ่มเวลา
+**เป้าหมายเชิงรุก:** 10–15 วันทำงานหลังสิทธิ์ Supabase, Google OAuth และ Cloudflare API Token พร้อม ตัวเลขนี้เป็นเป้าหมายจากโค้ดที่มีอยู่ ไม่ใช่การประเมินจากเริ่มศูนย์; การอนุมัติบัญชีภายนอกและปัญหา database อาจเพิ่มเวลา
 
 ## AI, automation และ realtime
 
@@ -34,9 +34,9 @@
 
 ## สิ่งที่ต้องทำฝั่งบัญชี
 
-1. กดติดตั้ง/เชื่อม Supabase, Base44 และ Gmail จากการ์ดที่แสดงในแชต
-2. ส่ง URL ของ Base44 workspace/project ที่จะใช้เป็น operator UI
-3. เพิ่ม Google OAuth client และ AI provider credential ใน n8n Credential UI; ไม่ต้องส่ง secret ในแชต
+1. สร้าง/เลือก Supabase Free project สำหรับ Postgres/Auth/Storage (คำนึงถึงการ pause หลังไม่มี activity)
+2. สร้าง Cloudflare API Token ที่อนุญาต Workers AI invocation; เก็บใน GitHub Actions Secrets หรือ runtime secret store
+3. เพิ่ม Google OAuth client ใน n8n Credential UI; ไม่ต้องส่ง secret ในแชต
 
 Google Drive plugin ในไดเรกทอรีถูกปิดโดย admin; ใช้ Google Drive node ใน n8n หลัง OAuth แทน
 
@@ -44,4 +44,4 @@ Google Drive plugin ในไดเรกทอรีถูกปิดโดย
 
 - เลือก Supabase เป็นข้อมูลกลางจะลดงานทำ auth/API ซ้ำ แต่ต้องแก้ health/database blocker ก่อน
 - ใช้ 5-second polling เปิด demo ได้เร็ว; event push ลด latency และคำขอซ้ำ แต่ต้องเพิ่ม subscription/server stream และทดสอบ reconnect
-- Base44 เป็น operator UI แยกได้ แต่การทำสำเนาฟีเจอร์จาก Command Deck จะเพิ่ม maintenance; ช่วง MVP ควรให้เรียก API contract เดียวกัน
+- ใช้ Command Deck ที่อยู่ใน repository เป็น operator UI เดียว ลดระบบซ้ำซ้อนและไม่ผูก Agent registry กับ Base44
