@@ -36,9 +36,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm run typecheck
+      - name: Check Command Deck JavaScript syntax
+        run: node --check apps/control-panel/public/control-panel.js
       - run: npm test
       - name: Validate Docker Compose configuration
         run: |
