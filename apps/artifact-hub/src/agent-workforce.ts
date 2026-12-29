@@ -394,8 +394,8 @@ export function routeAgentTask(request: AgentRouteRequest): AgentRoutePlan {
   }
   const tags = (request.tags ?? []).map((tag) => tag.trim().toLowerCase()).filter(Boolean);
   const maxAgents = request.maxAgents ?? 4;
-  if (!Number.isInteger(maxAgents) || maxAgents < 1 || maxAgents > 8) {
-    throw new Error("maxAgents must be an integer from 1 to 8");
+  if (!Number.isInteger(maxAgents) || maxAgents < 1 || maxAgents > 16) {
+    throw new Error("maxAgents must be an integer from 1 to 16");
   }
   const normalized = (task + " " + tags.join(" ")).toLowerCase();
   const candidates = AGENT_CATALOG.map((agent) => {
