@@ -8,7 +8,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { pool, initDb } from "./db.js";
 import { routeAgentTask } from "./agent-workforce.js";
-import { readAgentProviderConfig, validateAgentContext, validateAgentTask } from "./agent-runtime.js";
+import { readAgentDailyRunLimit, readAgentProviderConfig, validateAgentContext, validateAgentTask } from "./agent-runtime.js";
 import { startAgentWorker } from "./agent-worker.js";
 
 const required = ["DATABASE_URL", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"] as const;
@@ -261,14 +261,23 @@ app.post("/api/agents/:slug/runs", auth, roles("owner", "admin", "editor"), asyn
       });
     }
 
-    const activeCount = await client.query(
-      "SELECT count(*)::integer AS count FROM ai_agent_runs WHERE requested_by=$1 AND status IN ('queued','running')",
+    const usage = await client.query(
+      `SELECT
+         count(*) FILTER (WHERE status IN ('queued','running'))::integer AS active_count,
+         count(*) FILTER (WHERE created_at >= now() - interval '24 hours')::integer AS daily_count
+       FROM ai_agent_runs
+       WHERE requested_by=$1`,
       [req.user!.id]
     );
-    if (activeCount.rows[0].count >= 5) {
+    if (usage.rows[0].active_count >= 5) {
       await client.query("ROLLBACK");
       transactionOpen = false;
       return res.status(429).json({ error: "At most five queued or running agent jobs are allowed per user" });
+    }
+    if (usage.rows[0].daily_count >= readAgentDailyRunLimit()) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(429).json({ error: "The per-user 24-hour AI run budget has been reached" });
     }
 
     const inserted = await client.query(
