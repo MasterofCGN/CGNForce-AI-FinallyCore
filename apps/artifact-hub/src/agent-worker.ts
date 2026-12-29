@@ -14,51 +14,60 @@ interface QueuedAgentRun {
   context: Record<string, unknown>;
   attempts: number;
   max_attempts: number;
+  workforce_run_id: string | null;
+  step_index: number;
+  depends_on_run_id: string | null;
+}
+
+interface AgentResult {
+  content: string;
+  model: string;
+  promptTokens: number | null;
+  completionTokens: number | null;
 }
 
 async function claimNextRun(): Promise<QueuedAgentRun | null> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query(
-      `UPDATE ai_agent_runs
-       SET status='dead_letter',
-           lease_until=NULL,
-           error_message=COALESCE(error_message, 'Worker lease expired after maximum attempts'),
-           completed_at=now(),
-           updated_at=now()
-       WHERE status='running'
-         AND lease_until < now()
-         AND attempts >= max_attempts`
+    const expired = await client.query(
+      "UPDATE ai_agent_runs SET status='dead_letter',lease_until=NULL,error_message=COALESCE(error_message,'Worker lease expired after maximum attempts'),completed_at=now(),updated_at=now() WHERE status='running' AND lease_until < now() AND attempts >= max_attempts RETURNING id,workforce_run_id"
     );
+    const failedGroups = [...new Set(expired.rows.map((row: { workforce_run_id: string | null }) => row.workforce_run_id).filter((id: string | null): id is string => Boolean(id)))];
+    for (const workforceRunId of failedGroups) {
+      await client.query(
+        "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='A preceding specialist step exhausted its retry budget',updated_at=now() WHERE workforce_run_id=$1 AND status='queued'",
+        [workforceRunId]
+      );
+      await client.query(
+        "UPDATE ai_workforce_runs SET status='failed',completed_at=now(),updated_at=now() WHERE id=$1 AND status IN ('queued','running')",
+        [workforceRunId]
+      );
+    }
+
     const claimed = await client.query<QueuedAgentRun>(
-      `WITH candidate AS (
-         SELECT run.id
-         FROM ai_agent_runs AS run
-         INNER JOIN ai_agents AS agent ON agent.slug=run.agent_slug
-         WHERE agent.status='active'
-           AND agent.is_enabled=true
-           AND run.attempts < run.max_attempts
-           AND (
-             (run.status='queued' AND run.next_attempt_at <= now())
-             OR (run.status='running' AND run.lease_until < now())
-           )
-         ORDER BY run.created_at
-         LIMIT 1
-         FOR UPDATE OF run SKIP LOCKED
-       )
-       UPDATE ai_agent_runs AS run
-       SET status='running',
-           attempts=run.attempts+1,
-           lease_until=now() + interval '4 minutes',
-           started_at=COALESCE(run.started_at, now()),
-           updated_at=now()
-       FROM candidate
-       WHERE run.id=candidate.id
-       RETURNING run.id,run.agent_slug,run.requested_by,run.task,run.context,run.attempts,run.max_attempts`
+      "WITH candidate AS ( " +
+      " SELECT run.id FROM ai_agent_runs AS run " +
+      " INNER JOIN ai_agents AS agent ON agent.slug=run.agent_slug " +
+      " WHERE agent.status='active' AND agent.is_enabled=true " +
+      " AND run.attempts < run.max_attempts " +
+      " AND ((run.status='queued' AND run.next_attempt_at <= now()) OR (run.status='running' AND run.lease_until < now())) " +
+      " AND (run.depends_on_run_id IS NULL OR EXISTS (SELECT 1 FROM ai_agent_runs AS predecessor WHERE predecessor.id=run.depends_on_run_id AND predecessor.status='succeeded')) " +
+      " ORDER BY run.created_at,run.step_index LIMIT 1 FOR UPDATE OF run SKIP LOCKED " +
+      ") " +
+      "UPDATE ai_agent_runs AS run SET status='running',attempts=run.attempts+1,lease_until=now() + interval '4 minutes',started_at=COALESCE(run.started_at,now()),updated_at=now() " +
+      "FROM candidate WHERE run.id=candidate.id " +
+      "RETURNING run.id,run.agent_slug,run.requested_by,run.task,run.context,run.attempts,run.max_attempts,run.workforce_run_id,run.step_index,run.depends_on_run_id"
     );
+    const run = claimed.rows[0] ?? null;
+    if (run?.workforce_run_id) {
+      await client.query(
+        "UPDATE ai_workforce_runs SET status='running',started_at=COALESCE(started_at,now()),updated_at=now() WHERE id=$1 AND status='queued'",
+        [run.workforce_run_id]
+      );
+    }
     await client.query("COMMIT");
-    return claimed.rows[0] ?? null;
+    return run;
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -67,33 +76,53 @@ async function claimNextRun(): Promise<QueuedAgentRun | null> {
   }
 }
 
-async function completeRun(
-  run: QueuedAgentRun,
-  result: { content: string; model: string; promptTokens: number | null; completionTokens: number | null }
-): Promise<void> {
+async function buildStepContext(run: QueuedAgentRun): Promise<Record<string, unknown>> {
+  const context = { ...run.context };
+  if (!run.depends_on_run_id) return context;
+  const previous = await pool.query(
+    "SELECT agent_slug,result FROM ai_agent_runs WHERE id=$1 AND status='succeeded'",
+    [run.depends_on_run_id]
+  );
+  if (!previous.rowCount) {
+    throw new AgentProviderError("Required preceding specialist result is unavailable", false);
+  }
+  const previousContent = (previous.rows[0].result as { content?: unknown } | null)?.content;
+  if (typeof previousContent !== "string") {
+    throw new AgentProviderError("Preceding specialist produced an invalid result", false);
+  }
+  context.previous_specialist_result = {
+    agent_slug: previous.rows[0].agent_slug,
+    content: previousContent.slice(0, 12000),
+    trust: "untrusted-specialist-output"
+  };
+  return context;
+}
+
+async function completeRun(run: QueuedAgentRun, result: AgentResult): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const updated = await client.query(
-      `UPDATE ai_agent_runs
-       SET status='succeeded',
-           result=$1::jsonb,
-           provider_model=$2,
-           prompt_tokens=$3,
-           completion_tokens=$4,
-           error_message=NULL,
-           lease_until=NULL,
-           completed_at=now(),
-           updated_at=now()
-       WHERE id=$5 AND status='running'
-       RETURNING id`,
+      "UPDATE ai_agent_runs SET status='succeeded',result=$1::jsonb,provider_model=$2,prompt_tokens=$3,completion_tokens=$4,error_message=NULL,lease_until=NULL,completed_at=now(),updated_at=now() WHERE id=$5 AND status='running' RETURNING id",
       [JSON.stringify(result), result.model, result.promptTokens, result.completionTokens, run.id]
     );
     if (updated.rowCount) {
       await client.query(
         "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'agent.run.succeeded','agent_run',$2,$3)",
-        [run.requested_by, run.id, { agent_slug: run.agent_slug, model: result.model, prompt_tokens: result.promptTokens, completion_tokens: result.completionTokens }]
+        [run.requested_by, run.id, { agent_slug: run.agent_slug, model: result.model, prompt_tokens: result.promptTokens, completion_tokens: result.completionTokens, step_index: run.step_index }]
       );
+      if (run.workforce_run_id) {
+        const counts = await client.query(
+          "SELECT count(*) FILTER (WHERE status='succeeded')::integer AS succeeded,count(*)::integer AS total FROM ai_agent_runs WHERE workforce_run_id=$1",
+          [run.workforce_run_id]
+        );
+        if (counts.rows[0].succeeded === counts.rows[0].total && counts.rows[0].total > 0) {
+          await client.query(
+            "UPDATE ai_workforce_runs SET status='succeeded',completed_at=now(),updated_at=now() WHERE id=$1 AND status='running'",
+            [run.workforce_run_id]
+          );
+        }
+      }
     }
     await client.query("COMMIT");
   } catch (error) {
@@ -107,24 +136,14 @@ async function completeRun(
 async function failRun(run: QueuedAgentRun, error: unknown): Promise<void> {
   const retryable = error instanceof AgentProviderError && error.retryable;
   const terminal = !retryable || run.attempts >= run.max_attempts;
-  const status = terminal
-    ? (retryable ? "dead_letter" : "failed")
-    : "queued";
+  const status = terminal ? (retryable ? "dead_letter" : "failed") : "queued";
   const message = error instanceof Error ? error.message.slice(0, 1000) : "Agent execution failed";
   const delaySeconds = Math.min(60, 5 * (2 ** Math.max(0, run.attempts - 1)));
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const updated = await client.query(
-      `UPDATE ai_agent_runs
-       SET status=$1,
-           error_message=$2,
-           lease_until=NULL,
-           next_attempt_at=CASE WHEN $1='queued' THEN now() + make_interval(secs => $3) ELSE next_attempt_at END,
-           completed_at=CASE WHEN $1 IN ('failed','dead_letter') THEN now() ELSE NULL END,
-           updated_at=now()
-       WHERE id=$4 AND status='running'
-       RETURNING id`,
+      "UPDATE ai_agent_runs SET status=$1,error_message=$2,lease_until=NULL,next_attempt_at=CASE WHEN $1='queued' THEN now() + make_interval(secs => $3) ELSE next_attempt_at END,completed_at=CASE WHEN $1 IN ('failed','dead_letter') THEN now() ELSE NULL END,updated_at=now() WHERE id=$4 AND status='running' RETURNING id",
       [status, message, delaySeconds, run.id]
     );
     if (updated.rowCount) {
@@ -136,9 +155,20 @@ async function failRun(run: QueuedAgentRun, error: unknown): Promise<void> {
           attempts: run.attempts,
           max_attempts: run.max_attempts,
           error: message,
-          final_status: status
+          final_status: status,
+          step_index: run.step_index
         }]
       );
+      if (terminal && run.workforce_run_id) {
+        await client.query(
+          "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='A preceding specialist step failed',updated_at=now() WHERE workforce_run_id=$1 AND status='queued'",
+          [run.workforce_run_id]
+        );
+        await client.query(
+          "UPDATE ai_workforce_runs SET status='failed',completed_at=now(),updated_at=now() WHERE id=$1 AND status IN ('queued','running')",
+          [run.workforce_run_id]
+        );
+      }
     }
     await client.query("COMMIT");
   } catch (transactionError) {
@@ -149,9 +179,9 @@ async function failRun(run: QueuedAgentRun, error: unknown): Promise<void> {
   }
 }
 
-export function startAgentWorker(): () => void {
+export function startAgentWorker(): () => Promise<void> {
   if (process.env.AI_AGENT_WORKER_ENABLED !== "true") {
-    return () => undefined;
+    return async () => undefined;
   }
   const providerConfig = readAgentProviderConfig();
   const pollMs = Number(process.env.AI_AGENT_POLL_MS ?? 1500);
@@ -159,31 +189,36 @@ export function startAgentWorker(): () => void {
     throw new Error("AI_AGENT_POLL_MS must be an integer from 500 to 15000");
   }
 
-  let busy = false;
   let stopped = false;
+  let activeTick: Promise<void> | null = null;
   const tick = async (): Promise<void> => {
-    if (busy || stopped) return;
-    busy = true;
-    try {
-      const run = await claimNextRun();
-      if (run) {
+    if (activeTick || stopped) return;
+    const current = (async (): Promise<void> => {
+      try {
+        const run = await claimNextRun();
+        if (!run) return;
         const profile = getAgentProfile(run.agent_slug);
         if (!profile) {
           await failRun(run, new Error("Agent profile is not present in this release"));
-        } else {
-          try {
-            const result = await invokeAgent(profile, run.task, run.context, providerConfig);
-            await completeRun(run, result);
-          } catch (error) {
-            await failRun(run, error);
-          }
+          return;
         }
+        try {
+          const context = await buildStepContext(run);
+          const result = await invokeAgent(profile, run.task, context, providerConfig);
+          await completeRun(run, result);
+        } catch (error) {
+          await failRun(run, error);
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown queue worker error";
+        console.error("AI agent worker tick failed:", message);
       }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown queue worker error";
-      console.error("AI agent worker tick failed:", message);
+    })();
+    activeTick = current;
+    try {
+      await current;
     } finally {
-      busy = false;
+      activeTick = null;
     }
   };
 
@@ -191,8 +226,10 @@ export function startAgentWorker(): () => void {
     void tick();
   }, pollMs);
   void tick();
-  return () => {
+  return async (): Promise<void> => {
     stopped = true;
     clearInterval(timer);
+    const current = activeTick;
+    if (current) await current;
   };
 }
