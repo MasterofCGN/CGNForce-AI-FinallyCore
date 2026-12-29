@@ -104,8 +104,33 @@ export async function initDb(): Promise<void> {
       CREATE INDEX IF NOT EXISTS ai_agents_discipline_idx
         ON ai_agents(discipline);
 
+      CREATE TABLE IF NOT EXISTS ai_workforce_runs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        requested_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+        idempotency_key TEXT NOT NULL CHECK (length(idempotency_key) BETWEEN 8 AND 160),
+        request_hash TEXT NOT NULL CHECK (length(request_hash) = 64),
+        task TEXT NOT NULL CHECK (length(task) BETWEEN 8 AND 20000),
+        context JSONB NOT NULL DEFAULT '{}'::jsonb,
+        requested_tags TEXT[] NOT NULL DEFAULT '{}',
+        planned_agents INTEGER NOT NULL CHECK (planned_agents BETWEEN 1 AND 5),
+        status TEXT NOT NULL DEFAULT 'queued'
+          CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        started_at TIMESTAMPTZ,
+        completed_at TIMESTAMPTZ,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        UNIQUE (requested_by, idempotency_key)
+      );
+      CREATE INDEX IF NOT EXISTS ai_workforce_runs_owner_created_idx
+        ON ai_workforce_runs(requested_by, created_at DESC);
+      CREATE INDEX IF NOT EXISTS ai_workforce_runs_status_created_idx
+        ON ai_workforce_runs(status, created_at);
+
       CREATE TABLE IF NOT EXISTS ai_agent_runs (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        workforce_run_id UUID REFERENCES ai_workforce_runs(id) ON DELETE CASCADE,
+        step_index INTEGER NOT NULL DEFAULT 0 CHECK (step_index >= 0),
+        depends_on_run_id UUID REFERENCES ai_agent_runs(id) ON DELETE SET NULL,
         agent_slug TEXT NOT NULL REFERENCES ai_agents(slug) ON DELETE RESTRICT,
         requested_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
         idempotency_key TEXT NOT NULL CHECK (length(idempotency_key) BETWEEN 8 AND 160),
@@ -135,6 +160,8 @@ export async function initDb(): Promise<void> {
         ON ai_agent_runs(agent_slug, created_at DESC);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_owner_created_idx
         ON ai_agent_runs(requested_by, created_at DESC);
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_workforce_order_idx
+        ON ai_agent_runs(workforce_run_id, step_index);
     `);
 
     const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
