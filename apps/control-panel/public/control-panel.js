@@ -40,7 +40,7 @@
     dashboardInitialized: false,
     workforceAgents: [],
     workforceIdentity: null,
-    workforceRunId: null,
+    workforceRunId: sessionStorage.getItem("cgn.workforceRunId") || null,
     workforceRun: null,
     workforcePollTimer: null,
     workforceLoading: false
@@ -446,6 +446,7 @@
         ? ""
         : "บัญชีนี้ดูสถานะได้ แต่ไม่มีสิทธิ์ส่งงาน (ต้องเป็น owner/admin/editor)";
       renderWorkforceAgents();
+      if (state.workforceRunId && !state.workforceRun) void refreshWorkforceRun(state.workforceRunId);
     } catch (error) {
       $("#workforce-runtime-title").textContent = "โหลด AI Workforce ไม่สำเร็จ";
       $("#workforce-runtime-note").textContent = error.message;
@@ -591,6 +592,7 @@
         })
       });
       state.workforceRunId = response.workforce_run_id;
+      sessionStorage.setItem("cgn.workforceRunId", state.workforceRunId);
       if (state.workforcePollTimer) window.clearTimeout(state.workforcePollTimer);
       $("#workforce-form-message").textContent = "จัดคิว Workflow แล้ว · " + response.workforce_run_id;
       renderWorkforceRun(
@@ -804,6 +806,16 @@
       setConnected(false);
       state.projects = [];
       state.jobs = [];
+      state.workforceIdentity = null;
+      state.workforceAgents = [];
+      if (state.workforcePollTimer) window.clearTimeout(state.workforcePollTimer);
+      state.workforcePollTimer = null;
+      sessionStorage.removeItem("cgn.workforceRunId");
+      state.workforceRunId = null;
+      state.workforceRun = null;
+      $("#workforce-agents").textContent = "เชื่อมต่อ Supabase เพื่อดู Specialist Registry";
+      $("#workforce-role").textContent = "ยังไม่ยืนยันสิทธิ์";
+      $("#workforce-submit").disabled = true;
       renderProjects();
       renderJobs();
       showToast("ล้าง access token จาก session แล้ว");
