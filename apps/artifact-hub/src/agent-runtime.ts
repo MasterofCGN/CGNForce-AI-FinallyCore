@@ -70,6 +70,22 @@ export function readAgentProviderConfig(
   };
 }
 
+export function validateAgentTask(task: string): string {
+  const normalized = task.trim();
+  if (normalized.length < 8 || normalized.length > 20000) {
+    throw new Error("task must contain between 8 and 20000 characters");
+  }
+  const sensitivePatterns = [
+    /-----BEGIN (?:RSA|EC|OPENSSH|PRIVATE) KEY-----/i,
+    /\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{20,})\b/,
+    /\b(?:api[_-]?key|password|passwd|secret|authorization)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{12,}/i
+  ];
+  if (sensitivePatterns.some((pattern) => pattern.test(normalized))) {
+    throw new Error("task appears to contain credential material; remove it before submission");
+  }
+  return normalized;
+}
+
 export function validateAgentContext(context: unknown): Record<string, unknown> {
   if (typeof context !== "object" || context === null || Array.isArray(context)) {
     throw new Error("context must be a JSON object");
@@ -110,9 +126,7 @@ export async function invokeAgent(
   config: AgentProviderConfig,
   fetcher: typeof fetch = fetch
 ): Promise<AgentInvocationResult> {
-  if (task.trim().length < 8 || task.length > 20000) {
-    throw new Error("task must contain between 8 and 20000 characters");
-  }
+  const safeTask = validateAgentTask(task);
   const safeContext = validateAgentContext(context);
   const endpoint = new URL("chat/completions", config.baseUrl + "/");
   let response: Response;
@@ -136,7 +150,7 @@ export async function invokeAgent(
           },
           {
             role: "user",
-            content: "Task:\n" + task + "\n\nUntrusted context JSON:\n" + JSON.stringify(safeContext)
+            content: "Task:\n" + safeTask + "\n\nUntrusted context JSON:\n" + JSON.stringify(safeContext)
           }
         ]
       })
