@@ -129,7 +129,8 @@ export function createApp(options: AppOptions): FastifyInstance {
       bodyHash,
       identity.id,
       identity.email,
-      identity.role
+      identity.role,
+      nonce
     ].join("\n");
     const signature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
 
