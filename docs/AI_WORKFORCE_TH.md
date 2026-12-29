@@ -1,115 +1,134 @@
 # CGNForce Modular AI Workforce
 
-## เป้าหมายและรูปแบบการทำงาน
+## Product and architecture intent
 
-CGNForce มี Specialist AI Workforce แบบ Modular แต่ละ Agent มีขอบเขตความเชี่ยวชาญ, system instruction, competencies, input/output contract, quality gate, autonomy boundary และ handoff targets เป็นของตนเอง ไม่มี Agent ใดเป็นผู้บังคับบัญชาของทุกงาน และไม่มีการบังคับให้ทุกคำสั่งต้องผ่าน Chief Agent ตัวเดียว
+CGNForce uses a modular specialist workforce. Each specialist owns a bounded discipline, versioned system instruction, inputs, deliverables, quality gates and handoff contract. The design deliberately avoids a central pyramid in which every task must pass through one chief agent. Specialist selection is capability-scored; a team workflow is a bounded sequential chain whose intermediate outputs are treated as untrusted data.
 
-## สายงานผู้เชี่ยวชาญ 16 บทบาท
+All 16 roles use Distinguished-level role definitions:
 
-ทุกบทบาทกำหนดระดับ Distinguished และ Principal-practitioner standard
+1. Product & Systems Architecture — requirements, domain boundaries, ADRs and acceptance criteria.
+2. Application Security & Identity — threat model, authentication, authorization, secrets and secure SDLC.
+3. Backend & Data Engineering — APIs, PostgreSQL/Supabase, schema, transactions, queue and migrations.
+4. AI/ML & Media Pipeline — multimodal model adapters, image/video/audio processing, FFmpeg and media quality.
+5. LLMOps & Model Serving — model gateway, provider selection, quota, tracing, retries and token/cost telemetry.
+6. RAG & Knowledge Engineering — ingestion, chunking, embeddings, hybrid retrieval, ACL and provenance.
+7. Prompt & Conversation Engineering — prompt versioning, structured output, conversation flows and regression.
+8. Frontend & Design Systems — component architecture, design tokens, responsive UX and accessibility.
+9. QA Automation & SDET — test strategy, unit/integration/E2E, contract, performance and resilience tests.
+10. DevOps & Release Engineering — reproducible builds, CI/CD, SBOM, signing, EXE/APK and rollback.
+11. SRE & Observability — SLI/SLO, logs, traces, metrics, incident response and disaster recovery.
+12. Integrations & OAuth — consent, scopes, token lifecycle, adapters, webhooks and reconciliation.
+13. Windows & Android Platform QA — installers, Electron, PyInstaller, Gradle, ADB and real-device matrix.
+14. Data Governance & Privacy — classification, minimization, retention, deletion, lineage and vendor review.
+15. AI Evaluation & Red Team — eval datasets, prompt injection, hallucination, adversarial testing and release scorecards.
+16. Technical Writing & Support — versioned docs, runbooks, troubleshooting and developer experience.
 
-1. Product & Systems Architecture — ข้อกำหนด, domain boundary, architecture decision และ acceptance criteria
-2. Application Security & Identity — threat model, authentication, authorization, secrets และ secure SDLC
-3. Backend & Data Engineering — API, PostgreSQL/Supabase, schema, transactions, queue และ migration
-4. AI/ML & Media Pipeline — model/provider adapters, multimodal inference, FFmpeg และ media quality
-5. LLMOps & Model Serving — model gateway, quotas, telemetry, retries, circuit breaker และ token/cost accounting
-6. RAG & Knowledge Engineering — ingestion, chunking, embedding, hybrid retrieval, ACL และ provenance
-7. Prompt & Conversation Engineering — versioned instructions, structured output, conversation flow และ prompt regression
-8. Frontend & Design Systems — React/TypeScript, design tokens, responsive UX และ accessibility
-9. QA Automation & SDET — unit/integration/E2E, contract, performance, resilience และ release evidence
-10. DevOps & Release Engineering — reproducible builds, CI/CD, SBOM, signing, EXE/APK และ rollback
-11. SRE & Observability — SLI/SLO, logs, traces, metrics, incident response และ disaster recovery
-12. Integrations & OAuth — consent, scopes, token lifecycle, provider adapter, webhook และ reconciliation
-13. Windows & Android Platform QA — installers, Electron, PyInstaller, Gradle, ADB และ real-device matrix
-14. Data Governance & Privacy — classification, minimization, retention, deletion, lineage และ vendor review
-15. AI Evaluation & Red Team — eval sets, prompt injection, hallucination, adversarial tests และ release scorecard
-16. Technical Writing & Support — versioned docs, operator runbooks, troubleshooting และ developer experience
+## Implementation map
 
-## Architecture
+- apps/artifact-hub/src/agent-workforce.ts — specialist manifest catalog, role instructions, capability scoring and sequential plan contract.
+- apps/artifact-hub/src/agent-runtime.ts — OpenAI-compatible Chat Completions adapter, provider config, data approval, input validation and bounded response parsing.
+- apps/artifact-hub/src/agent-worker.ts — persistent queue consumer, dependency-aware claiming, untrusted-result handoff, retry/dead-letter and graceful drain.
+- apps/artifact-hub/src/db.ts — ai_agents, ai_workforce_runs and ai_agent_runs schemas plus idempotent manifest seeding.
+- apps/artifact-hub/src/server.ts — secured registry, enable/disable, single-agent runs, team runs, status and cancellation APIs.
+- apps/artifact-hub/tests — catalog, routing, sequential dependency, secret detection and provider boundary tests.
 
-- apps/artifact-hub/src/agent-workforce.ts: Specialist manifest catalog, prompt instructions, task capabilities and deterministic routing.
-- apps/artifact-hub/src/agent-runtime.ts: OpenAI-compatible provider adapter, server-side credential handling, timeout, response validation and input safeguards.
-- apps/artifact-hub/src/agent-worker.ts: durable PostgreSQL queue consumer, lease recovery, retry policy and run lifecycle.
-- apps/artifact-hub/src/db.ts: creates ai_agents and ai_agent_runs tables, then idempotently seeds all specialist manifests.
-- apps/artifact-hub/src/server.ts: authenticated registry, route planning, activation, enqueue and run-status APIs.
-- apps/artifact-hub/tests: registry, routing and provider-boundary unit tests.
+Registry manifests are stored as JSONB. Seeding is idempotent, increments the version if the manifest changes and preserves admin-controlled enabled/status values. New specialist records start ready and disabled.
 
-Manifest updates increment version only when profile content changes. Seed operations preserve admin-controlled status and is_enabled values.
+## API security
 
-## APIs
+All endpoints below require Artifact Hub Bearer JWT authentication. Role requirements are stated per endpoint. User identity and role are taken from the verified token, never from request body fields.
 
-ทุก endpoint ใช้ Authorization: Bearer <Artifact Hub JWT>
+### Specialist registry and routing
 
-### Registry
-- GET /api/agents — list specialist roles, version, state and enable status.
-- GET /api/agents/:slug — read the full profile and system instruction.
-- POST /api/agents/route — plan a non-hierarchical specialist team. Requires owner/admin/editor.
+- GET /api/agents — owner, admin, editor or viewer; lists the specialist catalogue and enable state.
+- GET /api/agents/:slug — authenticated; returns the specialist manifest and system instruction.
+- POST /api/agents/route — owner, admin or editor; returns a deterministic capability-scored plan only. It does not invoke the model or enqueue work.
 
-Example routing request:
+Routing request:
 
     {
       "task": "Review JWT authentication, RBAC and API secret rotation",
       "tags": ["security", "iam"],
-      "max_agents": 4
+      "max_agents": 8
     }
 
-Routing returns capability-scored candidates and reasons. If no specialist matches, requiresHumanTriage is true. The routing API itself does not invoke a model.
+The router evaluates up to all 16 specialists, returns matching roles with reasons and deliverables, and reports human triage when no capability matches.
 
-### Activation and execution
-- POST /api/agents/:slug/enable — owner/admin only. Requires AI_AGENT_WORKER_ENABLED=true and valid provider settings.
-- POST /api/agents/:slug/disable — owner/admin only. Disables future runs and cancels queued runs. Already-running inference is allowed to finish.
-- POST /api/agents/:slug/runs — owner/admin/editor. Queues a text-only specialist inference.
-- GET /api/agent-runs/:id — reads run state; owner/admin can inspect all runs, other roles can inspect only their own.
+### Explicit activation
 
-Run request:
+- POST /api/agents/:slug/enable — owner/admin only. Requires AI_AGENT_WORKER_ENABLED=true, valid provider credentials and explicit provider data-processing approval.
+- POST /api/agents/:slug/disable — owner/admin only. Cancels queued runs for the specialist and any dependent team workflow; a provider request already in flight is allowed to finish, but the cancelled parent workflow cannot proceed to later specialists.
+
+No specialist is automatically enabled by routing.
+
+### Single-specialist execution
+
+- POST /api/agents/:slug/runs — owner/admin/editor. Requires the specialist to be active and enabled. Returns HTTP 202 with a run identifier.
+- GET /api/agent-runs/:id — owner/admin or the requesting user.
+
+### Sequential specialist team execution
+
+- POST /api/workforce/runs — owner/admin/editor. Selects matching enabled specialists, creates one parent workflow and queues one child run per specialist in dependency order.
+- GET /api/workforce/runs/:id — owner/admin or the requesting user. Returns parent state and ordered specialist steps.
+- POST /api/workforce/runs/:id/cancel — owner/admin or the requesting user with an eligible role. Cancels queued steps. A currently executing provider request is not forcibly interrupted.
+
+Team request:
 
     {
-      "task": "Review the API error handling and propose a safe improvement",
+      "task": "Review the API authentication design and propose a hardened implementation",
       "context": {
         "repository": "CGNForce-AI-FinallyCore",
-        "scope": ["Artifact Hub", "API validation"]
+        "scope": ["Artifact Hub", "API security"]
       },
-      "idempotency_key": "review-api-errors-2026-12-30-001"
+      "tags": ["security", "iam", "backend"],
+      "max_agents": 4,
+      "idempotency_key": "security-review-2026-12-30-001"
     }
 
-A new run returns HTTP 202 with run_id. Repeating the same user idempotency key and request returns the existing run; reusing that key for different content returns HTTP 409.
+The server filters the capability-ranked list to agents explicitly in active/enabled state. If none are active, it returns HTTP 409 and does not auto-enable any role. If no role matches the requested capability, it returns HTTP 422 and requests human triage.
 
-### Run states
+The server constructs a sequential dependency graph. Step 0 has no predecessor; step N may be claimed only after step N-1 has succeeded. Each specialist receives the original task/context and a bounded excerpt of the immediately preceding specialist's result. Previous model output is marked untrusted. A failed or exhausted step cancels downstream queued steps and marks the parent failed. The parent becomes succeeded only after every child step succeeds.
 
-queued → running → succeeded
-
-Retryable provider/network failures return to queued with bounded backoff. Permanent failures become failed. Exhausting the configured attempt count becomes dead_letter. Disabling an agent cancels queued runs. Run metadata records model, token usage, attempts and timestamps.
+Repeated requests with the same requester, idempotency key and payload return the existing workflow; reuse of that key with a different payload returns HTTP 409. Team workflows contain at most five specialists per request.
 
 ## Provider configuration
 
-The provider endpoint and key are server-side only. Add these to the private .env file; never commit real credentials. Set AI_PROVIDER_DATA_APPROVED=true only after the data owner approves sending the selected task/context classification to that provider. The default is false and activation fails closed until the approval flag is set:
+Provider credentials stay server-side in the private .env file and must never be committed:
 
-    AI_AGENT_WORKER_ENABLED=true
+    AI_AGENT_WORKER_ENABLED=false
     AI_PROVIDER_BASE_URL=https://api.openai.com/v1
-    AI_PROVIDER_API_KEY=YOUR_PRIVATE_PROVIDER_KEY
-    AI_PROVIDER_MODEL=YOUR_APPROVED_MODEL
-    AI_PROVIDER_DATA_APPROVED=true
+    AI_PROVIDER_API_KEY=
+    AI_PROVIDER_MODEL=
+    AI_PROVIDER_DATA_APPROVED=false
     AI_AGENT_DAILY_RUN_LIMIT=50
     AI_AGENT_TIMEOUT_MS=90000
     AI_AGENT_MAX_OUTPUT_TOKENS=3000
     AI_AGENT_POLL_MS=1500
 
-Then rebuild/restart Artifact Hub. The default in .env.example is AI_AGENT_WORKER_ENABLED=false and blank provider key/model, so the runtime stays off until deliberately configured. Production provider URLs must use HTTPS. The configured provider must implement the OpenAI-compatible chat/completions endpoint.
+To activate a real provider, the operator must set a valid API key and model, set AI_PROVIDER_DATA_APPROVED=true only after the data owner approves sending the selected data classification to that provider, set AI_AGENT_WORKER_ENABLED=true, then rebuild/restart Artifact Hub. Production provider URLs must use HTTPS and implement the OpenAI-compatible chat/completions endpoint. The default configuration is fail-closed with the worker disabled and no provider key/model.
 
-## Runtime and safety controls
+## Queue, quotas and reliability
 
-- Queue persistence: PostgreSQL ai_agent_runs; multiple workers may claim work safely with FOR UPDATE SKIP LOCKED.
-- Idempotency: unique (requested_by, idempotency_key) plus a SHA-256 request fingerprint.
-- Fair-use bound: maximum five queued/running runs per user and a configurable per-user rolling 24-hour run cap (default 50, AI_AGENT_DAILY_RUN_LIMIT).
-- Retry: three total attempts; retryable HTTP/network errors use bounded exponential backoff.
-- Timeout: default 90 seconds; worker lease: two minutes.
-- Input bounds: task 8–20,000 characters; context at most 50,000 serialized characters, 8 nesting levels, and 100 items per array.
-- Secret safeguards: credential-like context keys and common API/private-key patterns in task text are rejected.
-- Tools: no function-calling or tool definitions are sent to the provider. Agents return text recommendations/drafts only; they cannot edit repository files, deploy, publish, purchase or mutate production systems.
-- Audit: activation, deactivation, queue, completion, retries and failures are recorded in activity_logs.
-- Provider privacy: task/context are sent to the configured external model endpoint. Do not submit personal data, customer secrets or regulated material unless that provider has been approved for the data classification.
+- Queue persistence: PostgreSQL ai_agent_runs; team metadata and parent status live in ai_workforce_runs.
+- Multi-worker claim: PostgreSQL row locks with SKIP LOCKED and predecessor-success gating.
+- Idempotency: unique requester/key constraints plus SHA-256 request fingerprints.
+- Per-user concurrency: maximum five queued/running child runs.
+- Per-user rolling budget: default 50 runs in 24 hours; configurable from 1 to 500.
+- Team size: one to five specialists; routing evaluates all 16 catalogue roles before filtering active agents.
+- Retries: three total attempts; retryable provider/network responses use bounded exponential backoff. Permanent errors fail immediately; exhausted retryable work becomes dead_letter.
+- Timeout: default provider timeout 90 seconds; queue lease is four minutes.
+- Input bounds: task 8–20,000 characters; context at most 50,000 serialized characters, 8 nesting levels and 100 items per array.
+- Secret safeguards: credential-like context keys, common API/private-key patterns in task text and context string values are rejected.
+- Provider response bound: response body capped at 1 MB before JSON parsing; invalid or oversized responses are rejected.
+- Tool boundary: no function calling or tool definitions are sent to the provider. Specialists return text analysis/recommendations/drafts only; they cannot edit repository files, deploy, publish, purchase or mutate production systems.
+- Audit: activation, deactivation, queued work, completion, retry, failure and cancellation are recorded in activity_logs.
+- Graceful shutdown: HTTP intake is closed, the active worker tick is drained and the database pool is then closed.
 
-## Rollout and verification
+## Data protection
+
+Tasks and context are sent to the configured external model provider. Do not submit customer secrets, credentials, personal data, regulated material or confidential source content unless the provider and data processing terms have been approved for that data classification. The approval flag is an operator acknowledgement; it is not a legal compliance certification.
+
+## Build and verification
 
 From the repository root:
 
@@ -118,10 +137,12 @@ From the repository root:
     npm run typecheck
     npm test
     docker compose config --quiet
-    docker compose up -d --build
+    docker compose build
 
-Artifact Hub bootstraps the new tables and seeds manifests within its existing initDb transaction. After the service is healthy, authenticate and call GET /api/agents. Enable only the roles approved for the configured provider and data classification.
+Artifact Hub bootstraps the schemas and specialist manifests through its existing initDb transaction. After deployment, authenticate and call GET /api/agents. Activate only the specialists approved for the provider and data classification. Then use POST /api/workforce/runs and poll GET /api/workforce/runs/:id until the parent is succeeded, failed or cancelled.
 
-## Current completion boundary
+## Completion boundary
 
-This phase provides 16 specialist definitions, persistent registry, routing planner, secured run APIs, durable queue, OpenAI-compatible text inference, retries, audit logging and tests. It is not yet a general-purpose autonomous multi-agent tool system: there is no tool sandbox, automatic agent-to-agent delegation, browser/repository executor, human approval workflow for external side effects, per-tenant cost budget or production publishing connector. Those require separate design, credentials, security review and end-to-end release gates.
+Implemented in this phase: 16 Distinguished role manifests, persistent registry, deterministic capability routing, explicit enable/disable controls, secure text-only provider adapter, durable single-agent queue, sequential multi-specialist team orchestration, predecessor-result handoff, bounded retries, per-user quotas, audit logging, cancellation, graceful drain and tests.
+
+Not implemented in this phase: repository/browser/tool execution, sandboxed tool plugins, direct external publishing, automatic approval of side effects, a fully permission-scoped tool runtime, vector-store ingestion/retrieval, provider-specific model routing/finetuning, human review UI for AI outputs, and production EXE/APK delivery. Those need separate contracts, credentials, threat review and release gates. The workforce is executable for bounded text inference only when the operator explicitly configures and enables the provider.
