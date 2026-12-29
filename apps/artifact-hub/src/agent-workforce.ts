@@ -419,6 +419,30 @@ export function routeAgentTask(request: AgentRouteRequest): AgentRoutePlan {
   };
 }
 
+export interface SequentialWorkforceStep {
+  stepIndex: number;
+  agent: AgentProfile;
+  dependsOnStepIndex: number | null;
+}
+
+export function buildSequentialAgentPlan(agentSlugs: string[]): SequentialWorkforceStep[] {
+  if (agentSlugs.length < 1 || agentSlugs.length > 5) {
+    throw new Error("A sequential workforce plan must contain between 1 and 5 specialists");
+  }
+  const seen = new Set<string>();
+  return agentSlugs.map((slug, index) => {
+    if (seen.has(slug)) throw new Error("A specialist cannot appear twice in one sequential plan: " + slug);
+    seen.add(slug);
+    const agent = AGENT_CATALOG.find((candidate) => candidate.slug === slug);
+    if (!agent) throw new Error("Unknown specialist in sequential plan: " + slug);
+    return {
+      stepIndex: index,
+      agent,
+      dependsOnStepIndex: index === 0 ? null : index - 1
+    };
+  });
+}
+
 export function getAgentProfile(slug: string): AgentProfile | undefined {
   return AGENT_CATALOG.find((agent) => agent.slug === slug);
 }
