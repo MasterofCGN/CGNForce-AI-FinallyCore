@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -13,6 +13,7 @@ import { verifyWebhookSignature } from "./security.js";
 declare module "fastify" {
   interface FastifyRequest {
     rawBody: Buffer;
+    cgnUser?: { id: string; email: string; role: string };
   }
 }
 
@@ -24,6 +25,8 @@ interface AppOptions {
   lineChannelAccessToken?: string;
   lineUserId?: string;
   bearerToken?: string;
+  artifactHubUrl?: string;
+  internalAuthSecret?: string;
 }
 
 function isEqualSecret(supplied: string, expected: string): boolean {
@@ -96,6 +99,73 @@ export function createApp(options: AppOptions): FastifyInstance {
     return reply.type("text/markdown; charset=utf-8").send(guide);
   });
 
+  const proxyArtifactHub = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    artifactPath: string
+  ): Promise<unknown> => {
+    const internalSecret = options.internalAuthSecret ?? "";
+    const artifactHubUrl = options.artifactHubUrl ?? "";
+    if (internalSecret.length < 32 || !artifactHubUrl) {
+      return reply.code(503).send({ error: "Artifact Hub internal bridge is not configured" });
+    }
+    const identity = request.cgnUser;
+    if (!identity) {
+      return reply.code(403).send({ error: "A verified Supabase user identity is required for AI Workforce access" });
+    }
+
+    const queryStart = request.url.indexOf("?");
+    const query = queryStart >= 0 ? request.url.slice(queryStart) : "";
+    const target = new URL(artifactPath + query, artifactHubUrl);
+    const hasBody = request.method !== "GET" && request.method !== "HEAD";
+    const bodyText = hasBody ? JSON.stringify(request.body ?? {}) : "";
+    const bodyHash = createHash("sha256").update(bodyText).digest("hex");
+    const timestamp = String(Date.now());
+    const signedPayload = [
+      timestamp,
+      request.method.toUpperCase(),
+      target.pathname + target.search,
+      bodyHash,
+      identity.id,
+      identity.email,
+      identity.role
+    ].join("\n");
+    const signature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
+
+    try {
+      const upstream = await fetch(target, {
+        method: request.method,
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+        headers: {
+          "content-type": "application/json",
+          "x-cgn-internal-subject": identity.id,
+          "x-cgn-internal-email": identity.email,
+          "x-cgn-internal-role": identity.role,
+          "x-cgn-internal-timestamp": timestamp,
+          "x-cgn-internal-body-sha256": bodyHash,
+          "x-cgn-internal-signature": signature
+        },
+        body: hasBody ? bodyText : undefined
+      });
+      const responseText = await upstream.text();
+      const contentType = upstream.headers.get("content-type") ?? "";
+      if (responseText.length > 2_000_000) {
+        return reply.code(502).send({ error: "Artifact Hub response exceeded the proxy limit" });
+      }
+      if (contentType.includes("application/json")) {
+        try {
+          return reply.code(upstream.status).send(JSON.parse(responseText) as unknown);
+        } catch {
+          return reply.code(502).send({ error: "Artifact Hub returned invalid JSON" });
+        }
+      }
+      return reply.code(upstream.status).type(contentType || "text/plain").send(responseText);
+    } catch {
+      return reply.code(502).send({ error: "Artifact Hub is unavailable or timed out" });
+    }
+  };
+
   const requireBearerAuth = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
     const authorization = request.headers.authorization;
     const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -106,10 +176,49 @@ export function createApp(options: AppOptions): FastifyInstance {
 
     if (options.bearerToken && isEqualSecret(token, options.bearerToken)) return;
     const { data, error } = await options.supabase.auth.getUser(token);
-    if (error || !data.user) {
+    if (error || !data.user || !data.user.email) {
       await reply.code(401).send({ error: "Invalid bearer token" });
+      return;
     }
+    const requestedRole = data.user.app_metadata?.role;
+    const allowedRoles = new Set(["owner", "admin", "editor", "viewer"]);
+    request.cgnUser = {
+      id: data.user.id,
+      email: data.user.email.toLowerCase(),
+      role: typeof requestedRole === "string" && allowedRoles.has(requestedRole) ? requestedRole : "viewer"
+    };
   };
+
+  app.get("/api/v1/agents", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents")
+  );
+  app.get<{ Params: { slug: string } }>("/api/v1/agents/:slug", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/" + encodeURIComponent(request.params.slug))
+  );
+  app.post("/api/v1/agents/route", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/route")
+  );
+  app.post<{ Params: { slug: string } }>("/api/v1/agents/:slug/enable", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/" + encodeURIComponent(request.params.slug) + "/enable")
+  );
+  app.post<{ Params: { slug: string } }>("/api/v1/agents/:slug/disable", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/" + encodeURIComponent(request.params.slug) + "/disable")
+  );
+  app.post<{ Params: { slug: string } }>("/api/v1/agents/:slug/runs", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/" + encodeURIComponent(request.params.slug) + "/runs")
+  );
+  app.get<{ Params: { id: string } }>("/api/v1/agent-runs/:id", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agent-runs/" + encodeURIComponent(request.params.id))
+  );
+  app.post("/api/v1/workforce/runs", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/workforce/runs")
+  );
+  app.get<{ Params: { id: string } }>("/api/v1/workforce/runs/:id", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/workforce/runs/" + encodeURIComponent(request.params.id))
+  );
+  app.post<{ Params: { id: string } }>("/api/v1/workforce/runs/:id/cancel", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/workforce/runs/" + encodeURIComponent(request.params.id) + "/cancel")
+  );
 
   app.get("/health", async (_request, reply) => {
     const { error } = await options.supabase.from("projects").select("id").limit(1);
