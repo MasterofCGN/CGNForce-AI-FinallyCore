@@ -197,7 +197,7 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
   );
   let providerConfigured = false;
   try {
-    readAgentProviderConfig();
+    readAgentProviderConfig(process.env, false);
     providerConfigured = true;
   } catch {
     providerConfigured = false;
