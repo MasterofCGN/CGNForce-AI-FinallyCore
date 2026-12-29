@@ -65,6 +65,12 @@ services:
       CGN_INTERNAL_AUTH_SECRET: ${CGN_INTERNAL_AUTH_SECRET:-}
     ports:
       - "${CGN_AI_CENTER_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/live').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
     depends_on:
       n8n:
         condition: service_started
