@@ -1,6 +1,10 @@
 name: Node.js CI
 
 on:
+  push:
+    branches: [main, cgn/fullsystem-hardening]
+  pull_request:
+    branches: [main, cgn/fullsystem-hardening]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +20,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
