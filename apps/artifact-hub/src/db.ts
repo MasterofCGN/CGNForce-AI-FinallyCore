@@ -162,6 +162,13 @@ export async function initDb(): Promise<void> {
         ON ai_agent_runs(requested_by, created_at DESC);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_workforce_order_idx
         ON ai_agent_runs(workforce_run_id, step_index);
+
+      ALTER TABLE ai_agent_runs
+        ADD COLUMN IF NOT EXISTS workforce_run_id UUID REFERENCES ai_workforce_runs(id) ON DELETE CASCADE;
+      ALTER TABLE ai_agent_runs
+        ADD COLUMN IF NOT EXISTS step_index INTEGER NOT NULL DEFAULT 0 CHECK (step_index >= 0);
+      ALTER TABLE ai_agent_runs
+        ADD COLUMN IF NOT EXISTS depends_on_run_id UUID REFERENCES ai_agent_runs(id) ON DELETE SET NULL;
     `);
 
     const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
