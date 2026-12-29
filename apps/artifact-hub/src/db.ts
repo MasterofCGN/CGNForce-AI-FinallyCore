@@ -109,7 +109,8 @@ export async function initDb(): Promise<void> {
         agent_slug TEXT NOT NULL REFERENCES ai_agents(slug) ON DELETE RESTRICT,
         requested_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
         idempotency_key TEXT NOT NULL CHECK (length(idempotency_key) BETWEEN 8 AND 160),
-        request_hash TEXT NOT NULL CHECK (request_hash ~ '^[a-f0-9]{64}
+        request_hash TEXT NOT NULL CHECK (length(request_hash) = 64),
+        task TEXT NOT NULL CHECK (length(task) BETWEEN 8 AND 20000),
         context JSONB NOT NULL DEFAULT '{}'::jsonb,
         status TEXT NOT NULL DEFAULT 'queued'
           CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'dead_letter', 'cancelled')),
