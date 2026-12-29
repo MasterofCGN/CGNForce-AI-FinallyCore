@@ -4,13 +4,6 @@ on:
   push:
     branches:
       - cgn/ai-specialist-workforce
-    paths:
-      - package.json
-      - package-lock.json
-      - apps/**/package.json
-      - packages/**/package.json
-      - workers/**/package.json
-      - .github/workflows/cgn-lockfile-sync.yml
 
 permissions:
   contents: write
