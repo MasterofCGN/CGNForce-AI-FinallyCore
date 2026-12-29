@@ -184,7 +184,7 @@ app.get("/api/me", auth, (req: AuthReq, res) => res.json({ user: req.user }));
 
 app.get("/api/agents", auth, async (_req, res) => {
   const result = await pool.query(
-    "SELECT slug,name,discipline,seniority,status,is_enabled,version,created_at,updated_at FROM ai_agents ORDER BY discipline,name"
+    "SELECT slug,name,discipline,seniority,status,is_enabled,version,manifest->>'mission' AS mission,manifest->'competencies' AS competencies,manifest->'deliverables' AS deliverables,created_at,updated_at FROM ai_agents ORDER BY discipline,name"
   );
   return res.json({ items: result.rows, total: result.rowCount ?? result.rows.length });
 });
