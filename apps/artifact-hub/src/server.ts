@@ -696,8 +696,8 @@ initDb().then(() => {
     if (shuttingDown) return;
     shuttingDown = true;
     void (async () => {
-      await stopAgentWorker();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      await stopAgentWorker();
       await pool.end();
     })().catch((error: unknown) => {
       console.error("Artifact Hub shutdown failed", error);
