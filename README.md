@@ -51,6 +51,8 @@ Run Artifact Hub separately with `npm run dev:artifact`. Apply `db/supabase/migr
 - `packages/shared-types`: shared Zod contracts.
 - `packages/worker-runtime`: signed worker callback helper.
 - `apps/artifact-hub/src/agent-workforce.ts`: distinguished modular AI specialist catalog and deterministic task router (16 roles).
+- `apps/artifact-hub/src/agent-worker.ts`: persistent single-agent and sequential specialist team execution with bounded retry, handoff and audit.
+- `apps/control-panel/public/`: AI Workforce Command Deck for registry status, operator controls and team execution monitoring.
 - `workers/*`: worker adapters for CGNFlow, CGNMeta, CGNReel and Feline Universe.
 - `workflows/n8n`: starter workflow definitions.
 
