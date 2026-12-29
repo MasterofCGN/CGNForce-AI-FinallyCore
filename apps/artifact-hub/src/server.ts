@@ -204,12 +204,28 @@ app.post("/api/agents/:slug/disable", auth, roles("owner", "admin"), async (req:
       return res.status(404).json({ error: "Agent not found" });
     }
     const cancelled = await client.query(
-      "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='Agent was disabled before execution',updated_at=now() WHERE agent_slug=$1 AND status='queued'",
+      "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='Agent was disabled before execution',updated_at=now() WHERE agent_slug=$1 AND status='queued' RETURNING workforce_run_id",
       [String(req.params.slug)]
     );
+    const affectedWorkforceRuns = [...new Set(
+      cancelled.rows.map((row: { workforce_run_id: string | null }) => row.workforce_run_id).filter((id: string | null): id is string => Boolean(id))
+    )];
+    if (affectedWorkforceRuns.length) {
+      await client.query(
+        "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='A required specialist was disabled',updated_at=now() WHERE workforce_run_id=ANY($1::uuid[]) AND status='queued'",
+        [affectedWorkforceRuns]
+      );
+      await client.query(
+        "UPDATE ai_workforce_runs SET status='cancelled',completed_at=now(),updated_at=now() WHERE id=ANY($1::uuid[]) AND status IN ('queued','running')",
+        [affectedWorkforceRuns]
+      );
+    }
     await client.query(
       "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'agent.disabled','agent',$2,$3)",
-      [req.user!.id, result.rows[0].slug, { cancelled_queued_runs: cancelled.rowCount ?? 0 }]
+      [req.user!.id, result.rows[0].slug, {
+        cancelled_queued_runs: cancelled.rowCount ?? 0,
+        cancelled_workforce_runs: affectedWorkforceRuns.length
+      }]
     );
     await client.query("COMMIT");
     transactionOpen = false;
