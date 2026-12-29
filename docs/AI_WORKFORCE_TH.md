@@ -40,6 +40,7 @@ All endpoints below require Artifact Hub Bearer JWT authentication. Role require
 
 ### Specialist registry and routing
 
+- GET /api/workforce/status — authenticated; reports registry readiness, worker state, provider configuration, provider data approval and active specialist counts.
 - GET /api/agents — owner, admin, editor or viewer; lists the specialist catalogue and enable state.
 - GET /api/agents/:slug — authenticated; returns the specialist manifest and system instruction.
 - POST /api/agents/route — owner, admin or editor; returns a deterministic capability-scored plan only. It does not invoke the model or enqueue work.
