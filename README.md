@@ -27,6 +27,7 @@ Modular monorepo for the CGN AI Center, Artifact Hub, job orchestration, workflo
    - n8n: http://localhost:5678
 
 Read [คู่มือติดตั้งภาษาไทย](docs/LOCAL_RUN_TH.md) for the exact environment variables, health checks, backup and security notes.
+Read [AI Workforce Architecture](docs/AI_WORKFORCE_TH.md) for the 16 specialist agents, registry APIs, governance boundaries and current execution limitations.
 
 ## Developer setup
 
@@ -49,6 +50,7 @@ Run Artifact Hub separately with `npm run dev:artifact`. Apply `db/supabase/migr
 - `apps/artifact-hub`: Express API/UI, PostgreSQL-backed artifact catalog, version history and role-gated operations.
 - `packages/shared-types`: shared Zod contracts.
 - `packages/worker-runtime`: signed worker callback helper.
+- `apps/artifact-hub/src/agent-workforce.ts`: distinguished modular AI specialist catalog and deterministic task router (16 roles).
 - `workers/*`: worker adapters for CGNFlow, CGNMeta, CGNReel and Feline Universe.
 - `workflows/n8n`: starter workflow definitions.
 
