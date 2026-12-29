@@ -93,6 +93,14 @@ Repeated requests with the same requester, idempotency key and payload return th
 
 ## Provider configuration
 
+The browser Command Deck uses its existing Supabase user access token. CGN AI Center validates that token with Supabase, then signs the internal request to Artifact Hub with a shared HMAC-SHA256 secret, body hash, timestamp and one-time nonce. Artifact Hub verifies the signature, enforces a 60-second clock window, stores nonce IDs for replay prevention and maps the verified Supabase subject to its RBAC user record. The shared secret is server-to-server only and must never be placed in browser configuration.
+
+Generate the shared internal secret once on the deployment host:
+
+    openssl rand -hex 32
+
+Copy that value into CGN_INTERNAL_AUTH_SECRET in the private .env file used by both cgn-ai-center and artifact-hub. Do not commit the generated value. The initial Artifact Hub owner account is mapped to Supabase when the email matches the seeded ARTIFACT_ADMIN_EMAIL; existing database roles are preserved. Other new Supabase users default to viewer unless a trusted administrator assigns a valid role in Supabase app_metadata.role or promotes the corresponding Artifact Hub user through the approved admin process. Never use user_metadata for authorization roles.
+
 Provider credentials stay server-side in the private .env file and must never be committed:
 
     AI_AGENT_WORKER_ENABLED=false
