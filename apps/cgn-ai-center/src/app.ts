@@ -47,6 +47,8 @@ function parseMetadataFilter(value: string | undefined): Record<string, unknown>
 }
 
 const controlPanelRoot = new URL("../../control-panel/public/", import.meta.url);
+const baemooRoot = new URL("../../baemoo-ai/public/", import.meta.url);
+
 
 export function createApp(options: AppOptions): FastifyInstance {
   const app = Fastify({
@@ -91,6 +93,23 @@ export function createApp(options: AppOptions): FastifyInstance {
     const image = await readFile(new URL("workflow-architecture.jpg", controlPanelRoot));
     return reply.type("image/jpeg").send(image);
   });
+  app.get("/baemoo-ai", async (_request, reply) => {
+    const html = await readFile(new URL("index.html", baemooRoot));
+    return reply.type("text/html; charset=utf-8").send(html);
+  });
+  app.get("/baemoo-assets/baemoo.css", async (_request, reply) => {
+    const css = await readFile(new URL("baemoo.css", baemooRoot));
+    return reply.type("text/css; charset=utf-8").send(css);
+  });
+  app.get("/baemoo-assets/baemoo.js", async (_request, reply) => {
+    const javascript = await readFile(new URL("baemoo.js", baemooRoot));
+    return reply.type("application/javascript; charset=utf-8").send(javascript);
+  });
+  app.get("/baemoo-assets/paw-core.js", async (_request, reply) => {
+    const javascript = await readFile(new URL("paw-core.js", baemooRoot));
+    return reply.type("application/javascript; charset=utf-8").send(javascript);
+  });
+
   app.get("/docs/UPLOAD_GUIDE_TH.md", async (_request, reply) => {
     const guide = await readFile(new URL("../../../docs/UPLOAD_GUIDE_TH.md", import.meta.url));
     return reply.type("text/markdown; charset=utf-8").send(guide);

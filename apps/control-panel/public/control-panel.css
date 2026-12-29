@@ -1,4 +1,19 @@
 :root {
+  --cgn-bg: #050611;
+  --cgn-panel: #090b1d;
+  --cgn-cyan: #57dff7;
+  --cgn-pink: #ff61c8;
+  --cgn-violet: #9f82ff;
+  --cgn-blue: #7298ff;
+  --cgn-radius-control: 8px;
+  --cgn-radius-panel: 10px;
+  --cgn-radius-feature: 14px;
+  --cgn-space-1: 4px;
+  --cgn-space-2: 8px;
+  --cgn-space-3: 12px;
+  --cgn-space-4: 16px;
+  --cgn-motion-fast: .2s;
+  --cgn-font-mono: "IBM Plex Mono", monospace;
   color-scheme: dark;
   --bg: #07111d;
   --panel: rgba(11, 25, 40, .9);
@@ -350,4 +365,13 @@ select.form-input { appearance: auto; }
   .form-two { grid-template-columns: 1fr; gap: 0; }
   .modal-card { padding: 21px 17px; }
   .modal-actions { flex-wrap: wrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
