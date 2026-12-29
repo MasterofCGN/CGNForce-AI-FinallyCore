@@ -82,12 +82,14 @@ Retryable provider/network failures return to queued with bounded backoff. Perma
 
 ## Provider configuration
 
-The provider endpoint and key are server-side only. Add these to the private .env file; never commit real credentials:
+The provider endpoint and key are server-side only. Add these to the private .env file; never commit real credentials. Set AI_PROVIDER_DATA_APPROVED=true only after the data owner approves sending the selected task/context classification to that provider. The default is false and activation fails closed until the approval flag is set:
 
     AI_AGENT_WORKER_ENABLED=true
     AI_PROVIDER_BASE_URL=https://api.openai.com/v1
     AI_PROVIDER_API_KEY=YOUR_PRIVATE_PROVIDER_KEY
     AI_PROVIDER_MODEL=YOUR_APPROVED_MODEL
+    AI_PROVIDER_DATA_APPROVED=true
+    AI_AGENT_DAILY_RUN_LIMIT=50
     AI_AGENT_TIMEOUT_MS=90000
     AI_AGENT_MAX_OUTPUT_TOKENS=3000
     AI_AGENT_POLL_MS=1500
@@ -98,7 +100,7 @@ Then rebuild/restart Artifact Hub. The default in .env.example is AI_AGENT_WORKE
 
 - Queue persistence: PostgreSQL ai_agent_runs; multiple workers may claim work safely with FOR UPDATE SKIP LOCKED.
 - Idempotency: unique (requested_by, idempotency_key) plus a SHA-256 request fingerprint.
-- Fair-use bound: maximum five queued/running runs per user.
+- Fair-use bound: maximum five queued/running runs per user and a configurable per-user rolling 24-hour run cap (default 50, AI_AGENT_DAILY_RUN_LIMIT).
 - Retry: three total attempts; retryable HTTP/network errors use bounded exponential backoff.
 - Timeout: default 90 seconds; worker lease: two minutes.
 - Input bounds: task 8–20,000 characters; context at most 50,000 serialized characters, 8 nesting levels, and 100 items per array.
