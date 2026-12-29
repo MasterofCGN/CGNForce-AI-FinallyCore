@@ -62,8 +62,9 @@ describe("AI agent runtime boundary", () => {
     expect(config.maxOutputTokens).toBe(2048);
   });
 
-  it("rejects credential-like context keys and excessive nesting", () => {
+  it("rejects credential-like context keys, secret values and excessive nesting", () => {
     expect(() => validateAgentContext({ nested: { api_key: "secret" } })).toThrow("credential-like");
+    expect(() => validateAgentContext({ notes: "ghp_123456789012345678901234567890" })).toThrow("credential material");
     expect(() => validateAgentContext({ values: "x".repeat(20001) })).toThrow("20000 characters");
   });
 
@@ -106,6 +107,27 @@ describe("AI agent runtime boundary", () => {
     expect(body.messages[0].content).toContain("no tools");
     expect(call[1]?.headers).toMatchObject({ authorization: "Bearer 123456789012345678901234" });
     expect(JSON.stringify(body)).not.toContain("123456789012345678901234");
+  });
+
+  it("rejects oversized provider responses before parsing", async () => {
+    const fetcher = async () => new Response("x".repeat(1_000_001), { status: 200 });
+    await expect(invokeAgent(
+      profile,
+      "Review the bounded response reader behavior",
+      {},
+      {
+        baseUrl: "https://provider.example.test/v1",
+        apiKey: "123456789012345678901234",
+        model: "model-x",
+        timeoutMs: 90000,
+        maxOutputTokens: 2048
+      },
+      fetcher
+    )).rejects.toMatchObject<Partial<AgentProviderError>>({
+      name: "AgentProviderError",
+      retryable: false,
+      statusCode: 200
+    });
   });
 
   it("marks rate limits as retryable without exposing provider response text", async () => {
