@@ -40,6 +40,13 @@ export async function initDb(): Promise<void> {
       CREATE UNIQUE INDEX IF NOT EXISTS users_supabase_subject_idx
         ON users(supabase_subject) WHERE supabase_subject IS NOT NULL;
 
+      CREATE TABLE IF NOT EXISTS internal_auth_nonces (
+        nonce UUID PRIMARY KEY,
+        expires_at TIMESTAMPTZ NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS internal_auth_nonces_expiry_idx
+        ON internal_auth_nonces(expires_at);
+
       CREATE TABLE IF NOT EXISTS artifacts (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         name TEXT NOT NULL,
