@@ -23,6 +23,15 @@ All 16 roles use Distinguished-level role definitions:
 15. AI Evaluation & Red Team — eval datasets, prompt injection, hallucination, adversarial testing and release scorecards.
 16. Technical Writing & Support — versioned docs, runbooks, troubleshooting and developer experience.
 
+## Source of truth and free-tier runtime
+
+- GitHub repository is the versioned source of truth for specialist manifests, system instructions, routing metadata, tests and release history. Do not create or maintain AI agents in Base44.
+- Artifact Hub PostgreSQL is the operational registry and durable run ledger; idempotent seed keeps the database aligned with versioned manifests while preserving operator enable/disable state.
+- The current catalog contains 16 specialist roles in `apps/artifact-hub/src/agent-workforce.ts`. It is not a Base44-hosted agent fleet. All roles remain disabled until an administrator explicitly enables them.
+- Cloudflare Workers AI is the preferred no-cost inference entry point for low-volume evaluation: it provides 10,000 Neurons/day on the Free plan, subject to model eligibility and per-model limits. The existing OpenAI-compatible adapter can call it by setting `AI_PROVIDER_BASE_URL` to `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1`, `AI_PROVIDER_API_KEY` to a server-side API token, and `AI_PROVIDER_MODEL` to an available model ID. No Cloudflare credential belongs in Git or browser code.
+- Supabase Free is the optional managed Postgres/Auth/Object Storage tier: currently 500 MB database, 1 GB file storage and 5 GB egress; free projects can pause after a week of low activity. It is not a guaranteed always-on production tier. The existing Artifact Hub schema uses PostgreSQL and can be pointed to a managed Postgres connection only after migration/connection tests.
+- Cloudflare Workers + D1 are an alternative for a future edge-native gateway/registry, but this repository's current Express/PostgreSQL runtime is not a Cloudflare Worker deployment. Do not claim it is deployed there without a separate adapter and E2E verification.
+
 ## Implementation map
 
 - apps/artifact-hub/src/agent-workforce.ts — specialist manifest catalog, role instructions, capability scoring and sequential plan contract.
@@ -105,7 +114,7 @@ Copy that value into CGN_INTERNAL_AUTH_SECRET in the private .env file used by b
 Provider credentials stay server-side in the private .env file and must never be committed:
 
     AI_AGENT_WORKER_ENABLED=false
-    AI_PROVIDER_BASE_URL=https://api.openai.com/v1
+    AI_PROVIDER_BASE_URL=https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1
     AI_PROVIDER_API_KEY=
     AI_PROVIDER_MODEL=
     AI_AGENT_MODEL_OVERRIDES_JSON={}
@@ -115,7 +124,7 @@ Provider credentials stay server-side in the private .env file and must never be
     AI_AGENT_MAX_OUTPUT_TOKENS=3000
     AI_AGENT_POLL_MS=1500
 
-To activate a real provider, the operator must set a valid API key and model, set AI_PROVIDER_DATA_APPROVED=true only after the data owner approves sending the selected data classification to that provider, set AI_AGENT_WORKER_ENABLED=true, then rebuild/restart Artifact Hub. Production provider URLs must use HTTPS and implement the OpenAI-compatible chat/completions endpoint. Optional AI_AGENT_MODEL_OVERRIDES_JSON maps known specialist slugs to provider model identifiers; all overrides use the same server-side provider endpoint and credential. The default configuration is fail-closed with the worker disabled and no provider key/model.
+To activate Cloudflare Workers AI, the operator must set the Cloudflare account-scoped AI API base URL, a token with Workers AI invocation permission, and an available model ID. The existing OpenAI-compatible adapter appends `/chat/completions` to this base URL. The operator must set a valid API key and model, set AI_PROVIDER_DATA_APPROVED=true only after the data owner approves sending the selected data classification to that provider, set AI_AGENT_WORKER_ENABLED=true, then rebuild/restart Artifact Hub. Production provider URLs must use HTTPS and implement the OpenAI-compatible chat/completions endpoint. Optional AI_AGENT_MODEL_OVERRIDES_JSON maps known specialist slugs to provider model identifiers; all overrides use the same server-side provider endpoint and credential. The default configuration is fail-closed with the worker disabled and no provider key/model.
 
 ## Queue, quotas and reliability
 
