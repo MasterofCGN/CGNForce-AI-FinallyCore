@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -121,6 +121,7 @@ export function createApp(options: AppOptions): FastifyInstance {
     const bodyText = hasBody ? JSON.stringify(request.body ?? {}) : "";
     const bodyHash = createHash("sha256").update(bodyText).digest("hex");
     const timestamp = String(Date.now());
+    const nonce = randomUUID();
     const signedPayload = [
       timestamp,
       request.method.toUpperCase(),
@@ -144,7 +145,8 @@ export function createApp(options: AppOptions): FastifyInstance {
           "x-cgn-internal-role": identity.role,
           "x-cgn-internal-timestamp": timestamp,
           "x-cgn-internal-body-sha256": bodyHash,
-          "x-cgn-internal-signature": signature
+          "x-cgn-internal-signature": signature,
+          "x-cgn-internal-nonce": nonce
         },
         body: hasBody ? bodyText : undefined
       });
