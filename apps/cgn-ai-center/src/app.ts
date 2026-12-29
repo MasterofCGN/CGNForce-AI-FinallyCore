@@ -204,6 +204,10 @@ export function createApp(options: AppOptions): FastifyInstance {
     };
   });
 
+  app.get("/api/v1/workforce/status", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/workforce/status")
+  );
+
   app.get("/api/v1/agents", { preHandler: requireBearerAuth }, async (request, reply) =>
     proxyArtifactHub(request, reply, "/api/agents")
   );
