@@ -73,6 +73,14 @@ export function readAgentProviderConfig(
   };
 }
 
+export function readAgentDailyRunLimit(env: NodeJS.ProcessEnv = process.env): number {
+  const limit = Number(env.AI_AGENT_DAILY_RUN_LIMIT ?? 50);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+    throw new Error("AI_AGENT_DAILY_RUN_LIMIT must be an integer from 1 to 500");
+  }
+  return limit;
+}
+
 export function validateAgentTask(task: string): string {
   const normalized = task.trim();
   if (normalized.length < 8 || normalized.length > 20000) {
