@@ -1,0 +1,126 @@
+name: CGN Hourly Engineering Audit
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: cgn-hourly-engineering-audit
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate development branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: cgn/fullsystem-hardening
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build workspaces
+        run: npm run build
+
+      - name: Type-check workspaces
+        run: npm run typecheck
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Validate Docker Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+  report:
+    name: Publish audit report
+    runs-on: ubuntu-latest
+    needs: validate
+    if: always()
+    timeout-minutes: 3
+    steps:
+      - name: Post result to engineering audit issue
+        env:
+          GH_TOKEN: \${{ github.token }}
+          REPOSITORY: \${{ github.repository }}
+          ISSUE_NUMBER: "8"
+          VALIDATION_RESULT: \${{ needs.validate.result }}
+          COMMIT_SHA: \${{ github.sha }}
+          RUN_ID: \${{ github.run_id }}
+          SERVER_URL: \${{ github.server_url }}
+        run: |
+          node <<'NODE'
+          const repository = process.env.REPOSITORY;
+          const issueNumber = process.env.ISSUE_NUMBER;
+          const token = process.env.GH_TOKEN;
+          const apiBase = "https://api.github.com/repos/" + repository;
+
+          async function request(path, options = {}) {
+            let lastStatus = 0;
+            for (let attempt = 0; attempt < 3; attempt += 1) {
+              const response = await fetch(apiBase + path, {
+                ...options,
+                signal: AbortSignal.timeout(15000),
+                headers: {
+                  Accept: "application/vnd.github+json",
+                  Authorization: "Bearer " + token,
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json",
+                  ...(options.headers || {}),
+                },
+              });
+              if (response.ok) return response.status === 204 ? null : response.json();
+              lastStatus = response.status;
+              if (response.status !== 429 && response.status < 500) break;
+              await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+            }
+            throw new Error("GitHub API request failed with status " + lastStatus);
+          }
+
+          const issue = await request("/issues/" + issueNumber);
+          if (issue.state !== "open") {
+            console.log("Engineering audit issue is closed; report was not posted.");
+            process.exit(0);
+          }
+
+          const result = process.env.VALIDATION_RESULT;
+          const passed = result === "success";
+          const runUrl = process.env.SERVER_URL + "/" + repository + "/actions/runs/" + process.env.RUN_ID;
+          const shortSha = process.env.COMMIT_SHA.slice(0, 12);
+          const body = [
+            passed ? "✅ **Hourly engineering audit passed**" : "❌ **Hourly engineering audit needs attention**",
+            "",
+            "- Branch: \`cgn/fullsystem-hardening\`",
+            "- Commit: \`" + shortSha + "\`",
+            "- Validation job: \`" + result + "\`",
+            "- Checks: locked dependency install, workspace build, typecheck, tests, Docker Compose config.",
+            "- [Open workflow run](" + runUrl + ")",
+            "",
+            passed
+              ? "No source changes or deployment were performed by this scheduled audit."
+              : "Open the workflow run to inspect the first failing step. This audit reports failures; it does not auto-edit or deploy the repository.",
+          ].join("\n");
+
+          await request("/issues/" + issueNumber + "/comments", {
+            method: "POST",
+            body: JSON.stringify({ body }),
+          });
+          console.log("Posted engineering audit result: " + result);
+          NODE
