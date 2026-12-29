@@ -1,5 +1,6 @@
 import { Pool } from "pg";
 import bcrypt from "bcryptjs";
+import { AGENT_CATALOG } from "./agent-workforce.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -83,6 +84,25 @@ export async function initDb(): Promise<void> {
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
       CREATE INDEX IF NOT EXISTS activity_logs_created_at_idx ON activity_logs(created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS ai_agents (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        slug TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        discipline TEXT NOT NULL,
+        seniority TEXT NOT NULL CHECK (seniority = 'distinguished'),
+        manifest JSONB NOT NULL,
+        status TEXT NOT NULL DEFAULT 'ready'
+          CHECK (status IN ('draft', 'ready', 'active', 'archived')),
+        is_enabled BOOLEAN NOT NULL DEFAULT false,
+        version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS ai_agents_status_enabled_idx
+        ON ai_agents(status, is_enabled);
+      CREATE INDEX IF NOT EXISTS ai_agents_discipline_idx
+        ON ai_agents(discipline);
     `);
 
     const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
@@ -95,6 +115,24 @@ export async function initDb(): Promise<void> {
       "INSERT INTO users(email, password_hash, role) VALUES($1, $2, 'owner') ON CONFLICT (email) DO NOTHING",
       [email, passwordHash]
     );
+
+    for (const agent of AGENT_CATALOG) {
+      await client.query(
+        `INSERT INTO ai_agents(slug,name,discipline,seniority,manifest,status,is_enabled,version)
+         VALUES($1,$2,$3,$4,$5::jsonb,'ready',false,1)
+         ON CONFLICT(slug) DO UPDATE SET
+           name=EXCLUDED.name,
+           discipline=EXCLUDED.discipline,
+           seniority=EXCLUDED.seniority,
+           version=CASE
+             WHEN ai_agents.manifest IS DISTINCT FROM EXCLUDED.manifest THEN ai_agents.version + 1
+             ELSE ai_agents.version
+           END,
+           manifest=EXCLUDED.manifest,
+           updated_at=now()`,
+        [agent.slug, agent.name, agent.discipline, agent.seniority, JSON.stringify(agent)]
+      );
+    }
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
