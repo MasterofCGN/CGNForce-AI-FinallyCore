@@ -239,6 +239,8 @@ export function createApp(options: AppOptions): FastifyInstance {
     proxyArtifactHub(request, reply, "/api/workforce/runs/" + encodeURIComponent(request.params.id) + "/cancel")
   );
 
+  app.get("/health/live", async () => ({ status: "ok", service: "cgn-ai-center" }));
+
   app.get("/health", async (_request, reply) => {
     const { error } = await options.supabase.from("projects").select("id").limit(1);
     if (error) {
