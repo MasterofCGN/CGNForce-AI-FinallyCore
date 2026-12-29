@@ -162,6 +162,14 @@ const agentRunRequestSchema = z.object({
   idempotency_key: z.string().min(8).max(160).regex(/^[a-zA-Z0-9._:-]+$/)
 });
 
+const workforceRunRequestSchema = z.object({
+  task: z.string().trim().min(8).max(20000),
+  context: z.record(z.string(), z.unknown()).default({}),
+  tags: z.array(z.string().trim().min(1).max(80)).max(24).default([]),
+  max_agents: z.number().int().min(1).max(5).default(4),
+  idempotency_key: z.string().min(8).max(160).regex(/^[a-zA-Z0-9._:-]+$/)
+});
+
 app.post("/api/agents/:slug/enable", auth, roles("owner", "admin"), async (req, res) => {
   if (process.env.AI_AGENT_WORKER_ENABLED !== "true") {
     return res.status(503).json({ error: "AI agent worker is disabled; configure and restart the service before enabling agents" });
@@ -317,6 +325,236 @@ app.get("/api/agent-runs/:id", auth, async (req: AuthReq, res) => {
   return res.json({ run });
 });
 
+
+app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const parsed = workforceRunRequestSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  if (process.env.AI_AGENT_WORKER_ENABLED !== "true") {
+    return res.status(503).json({ error: "AI agent worker is disabled" });
+  }
+  try {
+    readAgentProviderConfig();
+  } catch (error) {
+    return res.status(503).json({ error: error instanceof Error ? error.message : "AI provider is not configured" });
+  }
+
+  let task: string;
+  let context: Record<string, unknown>;
+  try {
+    task = validateAgentTask(parsed.data.task);
+    context = validateAgentContext(parsed.data.context);
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid workforce input" });
+  }
+
+  const routing = routeAgentTask({
+    task,
+    tags: parsed.data.tags,
+    maxAgents: 8
+  });
+  if (!routing.candidates.length) {
+    return res.status(422).json({
+      error: "No specialist capability matched this request",
+      requires_human_triage: true
+    });
+  }
+
+  const requestHash = createHash("sha256")
+    .update(JSON.stringify({
+      task,
+      context,
+      tags: parsed.data.tags,
+      max_agents: parsed.data.max_agents
+    }))
+    .digest("hex");
+
+  const client = await pool.connect();
+  let transactionOpen = false;
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [req.user!.id]);
+
+    const existing = await client.query(
+      "SELECT id,request_hash,status,planned_agents FROM ai_workforce_runs WHERE requested_by=$1 AND idempotency_key=$2",
+      [req.user!.id, parsed.data.idempotency_key]
+    );
+    if (existing.rowCount) {
+      if (existing.rows[0].request_hash !== requestHash) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        return res.status(409).json({ error: "idempotency_key was already used for a different workforce request" });
+      }
+      const existingSteps = await client.query(
+        "SELECT id,agent_slug,step_index,depends_on_run_id,status,attempts,max_attempts,result,provider_model,error_message,created_at,started_at,completed_at FROM ai_agent_runs WHERE workforce_run_id=$1 ORDER BY step_index",
+        [existing.rows[0].id]
+      );
+      await client.query("COMMIT");
+      transactionOpen = false;
+      return res.status(200).json({
+        workforce_run_id: existing.rows[0].id,
+        status: existing.rows[0].status,
+        planned_agents: existing.rows[0].planned_agents,
+        steps: existingSteps.rows,
+        idempotent_replay: true
+      });
+    }
+
+    const requestedSlugs = routing.candidates.map((candidate) => candidate.agent.slug);
+    const active = await client.query(
+      "SELECT slug FROM ai_agents WHERE slug=ANY($1::text[]) AND status='active' AND is_enabled=true ORDER BY array_position($1::text[],slug) FOR SHARE",
+      [requestedSlugs]
+    );
+    const activeSlugs = new Set(active.rows.map((row: { slug: string }) => row.slug));
+    const selected = routing.candidates
+      .filter((candidate) => activeSlugs.has(candidate.agent.slug))
+      .slice(0, parsed.data.max_agents);
+    if (!selected.length) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(409).json({
+        error: "No matching specialist is enabled. An owner or admin must explicitly activate approved agents.",
+        matched_but_disabled: routing.candidates.map((candidate) => candidate.agent.slug)
+      });
+    }
+
+    const usage = await client.query(
+      "SELECT count(*) FILTER (WHERE status IN ('queued','running'))::integer AS active_count,count(*) FILTER (WHERE created_at >= now() - interval '24 hours')::integer AS daily_count FROM ai_agent_runs WHERE requested_by=$1",
+      [req.user!.id]
+    );
+    if (usage.rows[0].active_count + selected.length > 5) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(429).json({ error: "The request would exceed the five active agent-run limit" });
+    }
+    if (usage.rows[0].daily_count + selected.length > readAgentDailyRunLimit()) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(429).json({ error: "The request would exceed the per-user 24-hour AI run budget" });
+    }
+
+    const parent = await client.query(
+      "INSERT INTO ai_workforce_runs(requested_by,idempotency_key,request_hash,task,context,requested_tags,planned_agents,status) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,'queued') RETURNING id,status,planned_agents",
+      [req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context), parsed.data.tags, selected.length]
+    );
+    const workforceRunId = parent.rows[0].id as string;
+    const insertedSteps: Array<{ id: string; agent_slug: string; step_index: number; depends_on_run_id: string | null }> = [];
+    let previousRunId: string | null = null;
+
+    for (let stepIndex = 0; stepIndex < selected.length; stepIndex += 1) {
+      const specialist = selected[stepIndex].agent;
+      const stepKey = "wf:" + workforceRunId + ":" + stepIndex;
+      const stepHash = createHash("sha256")
+        .update(JSON.stringify({ workforce_run_id: workforceRunId, agent_slug: specialist.slug, step_index: stepIndex, task }))
+        .digest("hex");
+      const child = await client.query(
+        "INSERT INTO ai_agent_runs(workforce_run_id,step_index,depends_on_run_id,agent_slug,requested_by,idempotency_key,request_hash,task,context,status,max_attempts) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,'queued',3) RETURNING id,agent_slug,step_index,depends_on_run_id",
+        [workforceRunId, stepIndex, previousRunId, specialist.slug, req.user!.id, stepKey, stepHash, task, JSON.stringify({
+          ...context,
+          workforce_run_id: workforceRunId,
+          requested_tags: parsed.data.tags,
+          specialist_step: stepIndex + 1,
+          specialist_count: selected.length
+        })]
+      );
+      insertedSteps.push(child.rows[0]);
+      previousRunId = child.rows[0].id as string;
+    }
+
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'workforce.run.queued','workforce_run',$2,$3)",
+      [req.user!.id, workforceRunId, {
+        task_length: task.length,
+        specialist_slugs: selected.map((candidate) => candidate.agent.slug),
+        specialist_count: selected.length,
+        sequential: true
+      }]
+    );
+    await client.query("COMMIT");
+    transactionOpen = false;
+    return res.status(202).json({
+      workforce_run_id: workforceRunId,
+      status: "queued",
+      planned_agents: selected.length,
+      sequential: true,
+      steps: selected.map((candidate, index) => ({
+        step_index: index,
+        agent_slug: candidate.agent.slug,
+        name: candidate.agent.name,
+        discipline: candidate.agent.discipline,
+        depends_on_step: index === 0 ? null : index - 1
+      })),
+      idempotent_replay: false
+    });
+  } catch (error) {
+    if (transactionOpen) await client.query("ROLLBACK");
+    const code = (error as { code?: string }).code;
+    return res.status(code === "23505" ? 409 : 500).json({
+      error: code === "23505" ? "Workforce idempotency conflict" : "Could not enqueue specialist team"
+    });
+  } finally {
+    client.release();
+  }
+});
+
+app.get("/api/workforce/runs/:id", auth, async (req: AuthReq, res) => {
+  const parent = await pool.query(
+    "SELECT id,requested_by,idempotency_key,status,planned_agents,requested_tags,created_at,started_at,completed_at,updated_at FROM ai_workforce_runs WHERE id=$1",
+    [String(req.params.id)]
+  );
+  if (!parent.rowCount) return res.status(404).json({ error: "Workforce run not found" });
+  if (!["owner", "admin"].includes(req.user!.role) && parent.rows[0].requested_by !== req.user!.id) {
+    return res.status(403).json({ error: "You cannot view this workforce run" });
+  }
+  const steps = await pool.query(
+    "SELECT id,agent_slug,step_index,depends_on_run_id,status,attempts,max_attempts,result,provider_model,prompt_tokens,completion_tokens,error_message,created_at,started_at,completed_at,updated_at FROM ai_agent_runs WHERE workforce_run_id=$1 ORDER BY step_index",
+    [String(req.params.id)]
+  );
+  return res.json({ workforce_run: parent.rows[0], steps: steps.rows });
+});
+
+app.post("/api/workforce/runs/:id/cancel", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const parent = await client.query(
+      "SELECT id,requested_by,status FROM ai_workforce_runs WHERE id=$1 FOR UPDATE",
+      [String(req.params.id)]
+    );
+    if (!parent.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Workforce run not found" });
+    }
+    if (!["owner", "admin"].includes(req.user!.role) && parent.rows[0].requested_by !== req.user!.id) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ error: "You cannot cancel this workforce run" });
+    }
+    if (["succeeded", "failed", "cancelled"].includes(parent.rows[0].status)) {
+      await client.query("COMMIT");
+      return res.status(409).json({ error: "Workforce run is already terminal", status: parent.rows[0].status });
+    }
+    const cancelled = await client.query(
+      "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='Parent workforce run was cancelled',updated_at=now() WHERE workforce_run_id=$1 AND status='queued'",
+      [String(req.params.id)]
+    );
+    await client.query(
+      "UPDATE ai_workforce_runs SET status='cancelled',completed_at=now(),updated_at=now() WHERE id=$1",
+      [String(req.params.id)]
+    );
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'workforce.run.cancelled','workforce_run',$2,$3)",
+      [req.user!.id, String(req.params.id), { cancelled_queued_steps: cancelled.rowCount ?? 0 }]
+    );
+    await client.query("COMMIT");
+    return res.json({ workforce_run_id: String(req.params.id), status: "cancelled", cancelled_queued_steps: cancelled.rowCount ?? 0 });
+  } catch {
+    await client.query("ROLLBACK");
+    return res.status(500).json({ error: "Could not cancel workforce run" });
+  } finally {
+    client.release();
+  }
+});
+
 app.get("/api/artifacts", auth, async (req: AuthReq, res) => {
   const parsed = z.object({
     type: z.string().optional(),
@@ -436,9 +674,18 @@ const port = Number(process.env.ARTIFACT_PORT ?? 3001);
 initDb().then(() => {
   const stopAgentWorker = startAgentWorker();
   const server = app.listen(port, "0.0.0.0", () => console.log(`CGN Artifact Hub listening on ${port}`));
+  let shuttingDown = false;
   const shutdown = (): void => {
-    stopAgentWorker();
-    server.close(() => { void pool.end(); });
+    if (shuttingDown) return;
+    shuttingDown = true;
+    void (async () => {
+      await stopAgentWorker();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await pool.end();
+    })().catch((error: unknown) => {
+      console.error("Artifact Hub shutdown failed", error);
+      process.exitCode = 1;
+    });
   };
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
