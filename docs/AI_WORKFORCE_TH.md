@@ -99,13 +99,14 @@ Provider credentials stay server-side in the private .env file and must never be
     AI_PROVIDER_BASE_URL=https://api.openai.com/v1
     AI_PROVIDER_API_KEY=
     AI_PROVIDER_MODEL=
+    AI_AGENT_MODEL_OVERRIDES_JSON={}
     AI_PROVIDER_DATA_APPROVED=false
     AI_AGENT_DAILY_RUN_LIMIT=50
     AI_AGENT_TIMEOUT_MS=90000
     AI_AGENT_MAX_OUTPUT_TOKENS=3000
     AI_AGENT_POLL_MS=1500
 
-To activate a real provider, the operator must set a valid API key and model, set AI_PROVIDER_DATA_APPROVED=true only after the data owner approves sending the selected data classification to that provider, set AI_AGENT_WORKER_ENABLED=true, then rebuild/restart Artifact Hub. Production provider URLs must use HTTPS and implement the OpenAI-compatible chat/completions endpoint. The default configuration is fail-closed with the worker disabled and no provider key/model.
+To activate a real provider, the operator must set a valid API key and model, set AI_PROVIDER_DATA_APPROVED=true only after the data owner approves sending the selected data classification to that provider, set AI_AGENT_WORKER_ENABLED=true, then rebuild/restart Artifact Hub. Production provider URLs must use HTTPS and implement the OpenAI-compatible chat/completions endpoint. Optional AI_AGENT_MODEL_OVERRIDES_JSON maps known specialist slugs to provider model identifiers; all overrides use the same server-side provider endpoint and credential. The default configuration is fail-closed with the worker disabled and no provider key/model.
 
 ## Queue, quotas and reliability
 
@@ -117,7 +118,7 @@ To activate a real provider, the operator must set a valid API key and model, se
 - Team size: one to five specialists; routing evaluates all 16 catalogue roles before filtering active agents.
 - Retries: three total attempts; retryable provider/network responses use bounded exponential backoff. Permanent errors fail immediately; exhausted retryable work becomes dead_letter.
 - Timeout: default provider timeout 90 seconds; queue lease is four minutes.
-- Input bounds: task 8–20,000 characters; context at most 50,000 serialized characters, 8 nesting levels and 100 items per array.
+- Input bounds: task 8–20,000 characters; single-agent context at most 50,000 serialized characters; sequential-team context at most 35,000 characters to reserve handoff space; 8 nesting levels and 100 items per array.
 - Secret safeguards: credential-like context keys, common API/private-key patterns in task text and context string values are rejected.
 - Provider response bound: response body capped at 1 MB before JSON parsing; invalid or oversized responses are rejected.
 - Tool boundary: no function calling or tool definitions are sent to the provider. Specialists return text analysis/recommendations/drafts only; they cannot edit repository files, deploy, publish, purchase or mutate production systems.
