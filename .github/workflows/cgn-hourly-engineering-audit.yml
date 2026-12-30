@@ -21,10 +21,10 @@ jobs:
     outputs:
       checked_commit: ${{ steps.capture_commit.outputs.sha }}
     steps:
-      - name: Checkout development branch
+      - name: Checkout release branch
         uses: actions/checkout@v4
         with:
-          ref: cgn/fullsystem-hardening
+          ref: main
           persist-credentials: false
 
       - name: Record exact checked-out commit
@@ -104,6 +104,13 @@ jobs:
           echo "PASS Artifact Hub database readiness and unauthenticated API rejection"
           echo "PASS CGN AI Center liveness and unauthenticated identity rejection"
 
+      - name: Capture container diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          docker compose ps --all || true
+          docker compose logs --no-color --tail=240 artifact-db artifact-hub cgn-ai-center n8n || true
+
       - name: Stop smoke-test services
         if: always()
         run: docker compose --env-file .env.example down --volumes --remove-orphans
@@ -167,7 +174,7 @@ jobs:
           const body = [
             passed ? "✅ **Hourly engineering audit passed**" : "❌ **Hourly engineering audit needs attention**",
             "",
-            "- Branch: `cgn/fullsystem-hardening`",
+            "- Branch: `main`",
             "- Checked-out commit: `" + shortSha + "`",
             "- Validation job: `" + result + "`",
             "- Checks: locked dependency install, workspace build/typecheck, Command Deck syntax, agent registration scripts/manifests, project skills registry, tests, Docker Compose config/build, container health and auth smoke tests.",
