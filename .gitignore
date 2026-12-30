@@ -1,7 +1,10 @@
 node_modules/
 dist/
+android/
 coverage/
 .env
 .env.*
 !.env.example
 .DS_Store
+desktop-app/node_modules/
+desktop-app/dist/

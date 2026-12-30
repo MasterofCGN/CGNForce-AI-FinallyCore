@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "name": "chief-analyst-engineer",
+  "display_name": "Chief Analyst and Systems Engineer",
+  "slug": "chief-analyst-engineer",
+  "type": "agent",
+  "description": "High-rigor AI agent for deep research, data analysis, strategic planning, software architecture, coding, and workflow automation. Trigger when the user asks for thorough multi-angle analysis, data-driven strategy, system design, debugging, scripts, automation pipelines, technical audits, or uses phrases like \"วิเคราะห์เชิงลึก\", \"วางกลยุทธ์\", \"ออกแบบระบบ\", \"เขียนโค้ด\", \"ทำ automation\", \"ตรวจสอบทุกมุม\", \"chief analyst\", or \"engineer agent\".",
+  "triggers": [
+    "วิเคราะห์เชิงลึก",
+    "วางกลยุทธ์",
+    "ออกแบบระบบ",
+    "เขียนโค้ด",
+    "ทำ automation",
+    "ตรวจสอบทุกมุม",
+    "chief analyst",
+    "engineer agent",
+    "deep research",
+    "technical audit",
+    "debugging",
+    "architecture review"
+  ],
+  "skill_path": "skills/chief-analyst-engineer/SKILL.md",
+  "status": "active",
+  "is_enabled": true,
+  "runtime_requirements": {
+    "agent_runtime": "CGN AI Center",
+    "catalog": "Artifact Hub",
+    "dispatch_policy": "Use only enabled and eligible workers; preserve idempotency and retry/dead-letter policies.",
+    "execution_note": "Artifact Hub activation makes this agent discoverable in the enabled catalog. Actual model execution requires a configured CGN AI Center provider/worker adapter."
+  },
+  "tags": [
+    "research",
+    "data-analysis",
+    "strategy",
+    "systems-engineering",
+    "software-architecture",
+    "coding",
+    "automation",
+    "quality-assurance"
+  ]
+}

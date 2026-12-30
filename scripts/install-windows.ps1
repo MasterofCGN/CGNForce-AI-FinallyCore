@@ -56,6 +56,7 @@ $Generated = @{
   N8N_ENCRYPTION_KEY = New-Secret 48
   N8N_BASIC_AUTH_PASSWORD = New-Secret 24
   CGN_WEBHOOK_SECRET = New-Secret 48
+  CGN_INTERNAL_AUTH_SECRET = New-Secret 48
 }
 foreach ($key in $Generated.Keys) {
   $current = [regex]::Match($Text, "(?m)^" + [regex]::Escape($key) + "=(.*)$")

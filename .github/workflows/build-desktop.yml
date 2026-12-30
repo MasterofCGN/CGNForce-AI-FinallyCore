@@ -1,18 +1,31 @@
-name: Build Desktop (optional)
-
+name: Build Windows Desktop
 on:
+  push:
+    branches: [main, cgn/fullsystem-hardening, release/reconcile-packaging]
+    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "desktop-app/**", "scripts/build-desktop.ps1", ".github/workflows/build-desktop.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "desktop-app/**", "scripts/build-desktop.ps1", ".github/workflows/build-desktop.yml"]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   package:
     runs-on: windows-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: ./scripts/build-desktop.ps1
+      - name: Check Electron main-process syntax
+        run: node --check desktop-app/main.cjs
+      - name: Build Windows installer
         shell: pwsh
+        run: ./scripts/build-desktop.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CGNForce-AI-FinallyCore-Windows-x64
+          path: dist/desktop/*.exe
+          if-no-files-found: error
+          retention-days: 14

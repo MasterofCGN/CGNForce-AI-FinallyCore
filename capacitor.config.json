@@ -1,0 +1,6 @@
+{
+  "appId": "com.masterofcgn.cgnforce",
+  "appName": "CGNForce AI FinallyCore",
+  "webDir": "apps/control-panel/public",
+  "android": { "allowMixedContent": false, "captureInput": true }
+}

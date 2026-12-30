@@ -1,10 +1,5 @@
 :root {
-  --cgn-bg: #050611;
-  --cgn-panel: #090b1d;
-  --cgn-cyan: #57dff7;
-  --cgn-pink: #ff61c8;
-  --cgn-violet: #9f82ff;
-  --cgn-blue: #7298ff;
+  color-scheme: dark;
   --cgn-radius-control: 8px;
   --cgn-radius-panel: 10px;
   --cgn-radius-feature: 14px;
@@ -14,7 +9,6 @@
   --cgn-space-4: 16px;
   --cgn-motion-fast: .2s;
   --cgn-font-mono: "IBM Plex Mono", monospace;
-  color-scheme: dark;
   --bg: #07111d;
   --panel: rgba(11, 25, 40, .9);
   --panel-soft: rgba(13, 30, 47, .76);
@@ -367,11 +361,80 @@ select.form-input { appearance: auto; }
   .modal-actions { flex-wrap: wrap; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-    scroll-behavior: auto !important;
-  }
+
+/* AI Workforce Command Deck */
+.workforce-status-banner { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; padding: 16px 18px; }
+.workforce-status-mark { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border: 1px solid rgba(87, 223, 247, .32); border-radius: 12px; background: rgba(87, 223, 247, .08); color: var(--cyan); font-size: 22px; }
+.workforce-status-banner > div:nth-child(2) { min-width: 0; flex: 1; }
+.workforce-status-banner strong { display: block; color: #e3f2f8; font-size: 13px; }
+.workforce-status-banner p { margin: 4px 0 0; color: #8da8b7; font-size: 10px; line-height: 1.6; }
+.workforce-role-pill, .workforce-agent-state, .workforce-run-state { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--stroke); border-radius: 999px; padding: 6px 9px; color: #a9c3d1; font: 8px "IBM Plex Mono", monospace; letter-spacing: .04em; white-space: nowrap; }
+.workforce-agent-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.workforce-agent-card { min-width: 0; padding: 15px; transition: border-color .18s ease, transform .18s ease; }
+.workforce-agent-card:hover { transform: translateY(-2px); border-color: rgba(87, 223, 247, .3); }
+.workforce-agent-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
+.workforce-agent-index { color: var(--cyan); font: 10px "IBM Plex Mono", monospace; }
+.workforce-agent-state { font-size: 7px; color: #c2a975; }
+.workforce-agent-state.is-active { border-color: rgba(87, 223, 247, .34); background: rgba(87, 223, 247, .08); color: var(--cyan); }
+.workforce-agent-card h3 { margin: 0 0 5px; color: #e1edf4; font-size: 13px; line-height: 1.4; }
+.workforce-discipline { display: block; color: var(--cyan); font: 8px "IBM Plex Mono", monospace; text-transform: uppercase; }
+.workforce-agent-card p { min-height: 54px; margin: 11px 0; color: #9bb2bf; font-size: 10px; line-height: 1.65; }
+.workforce-competencies { display: flex; min-height: 44px; flex-wrap: wrap; align-content: flex-start; gap: 5px; }
+.workforce-competencies span { max-width: 100%; border: 1px solid rgba(130, 165, 185, .18); border-radius: 4px; padding: 4px 6px; color: #9cb4c3; font-size: 8px; overflow-wrap: anywhere; }
+.workforce-agent-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--stroke); }
+.workforce-agent-footer small { color: #7994a5; font: 8px "IBM Plex Mono", monospace; }
+.workforce-toggle { min-height: 30px; border: 1px solid rgba(87, 223, 247, .34); border-radius: 5px; padding: 5px 9px; background: rgba(87, 223, 247, .08); color: var(--cyan); font-size: 9px; cursor: pointer; }
+.workforce-toggle.danger-outline { border-color: rgba(255, 117, 139, .35); background: rgba(255, 117, 139, .07); color: #ff9baa; }
+.workforce-toggle:disabled, #workforce-submit:disabled { opacity: .45; cursor: not-allowed; }
+.workforce-create-heading { margin-top: 28px; }
+.workforce-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); align-items: start; gap: 14px; }
+.workforce-form, .workforce-run-panel { min-width: 0; padding: 17px; }
+.workforce-form .form-label { display: block; margin: 0 0 7px; }
+.workforce-form .form-input { width: 100%; box-sizing: border-box; margin-bottom: 13px; }
+.workforce-form textarea { resize: vertical; min-height: 74px; line-height: 1.6; }
+.workforce-form-row { align-items: start; }
+.workforce-consent-note { margin: 0 0 13px; border-left: 2px solid var(--gold); padding: 7px 9px; background: rgba(245, 197, 105, .05); color: #b6a47f; font-size: 9px; line-height: 1.6; }
+.workforce-actions { align-items: center; justify-content: space-between; }
+.workforce-actions .form-message { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.workforce-run-panel { min-height: 340px; }
+.workforce-run-panel .panel-heading { margin-bottom: 13px; }
+.workforce-run-state { color: var(--gold); }
+.workforce-run-meta { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 14px; color: #7995a7; font: 8px "IBM Plex Mono", monospace; overflow-wrap: anywhere; }
+.workforce-step-list { display: grid; gap: 9px; }
+.workforce-step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 9px; border: 1px solid var(--stroke); border-radius: 6px; padding: 10px; background: rgba(5, 17, 29, .5); }
+.workforce-step-number { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: rgba(87, 223, 247, .09); color: var(--cyan); font: 10px "IBM Plex Mono", monospace; }
+.workforce-step-content { min-width: 0; }
+.workforce-step-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.workforce-step-heading strong { color: #dcebf3; font: 9px "IBM Plex Mono", monospace; overflow-wrap: anywhere; }
+.workforce-step-content > small { display: block; margin-top: 5px; color: #819bab; font-size: 8px; overflow-wrap: anywhere; }
+.workforce-step-state { color: #d0af74; font: 8px "IBM Plex Mono", monospace; white-space: nowrap; }
+.workforce-step-state.state-succeeded { color: var(--cyan); }
+.workforce-step-state.state-failed, .workforce-step-state.state-dead_letter { color: #ff91a4; }
+.workforce-step-error { margin: 7px 0 0; color: #ff9baa; font-size: 9px; overflow-wrap: anywhere; }
+.workforce-result { margin-top: 8px; }
+.workforce-result summary { color: var(--cyan); font-size: 9px; cursor: pointer; }
+.workforce-result pre { max-height: 250px; overflow: auto; margin: 7px 0 0; border: 1px solid var(--stroke); border-radius: 5px; padding: 9px; background: rgba(2, 10, 18, .75); color: #c4d8e1; font: 9px/1.6 "IBM Plex Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.workforce-cancel { width: 100%; margin-top: 14px; }
+.workforce-cancel:disabled { opacity: .4; cursor: not-allowed; }
+
+@media (max-width: 1100px) {
+  .workforce-agent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workforce-layout { grid-template-columns: 1fr; }
 }
+@media (max-width: 600px) {
+  .workforce-status-banner { align-items: flex-start; flex-wrap: wrap; padding: 12px; }
+  .workforce-role-pill { margin-left: 56px; }
+  .workforce-agent-grid { grid-template-columns: 1fr; }
+  .workforce-agent-card p { min-height: 0; }
+  .workforce-agent-footer { align-items: flex-start; }
+  .workforce-form, .workforce-run-panel { padding: 13px; }
+  .workforce-actions { align-items: stretch; flex-direction: column; }
+  .workforce-actions .primary-button { width: 100%; }
+  .workforce-step-heading { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workforce-agent-card { transition: none; }
+  .workforce-agent-card:hover { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }

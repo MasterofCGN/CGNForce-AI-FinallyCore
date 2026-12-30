@@ -1,60 +1,70 @@
 # CGNForce AI FinallyCore
 
-CGNForce AI FinallyCore is a modular monorepo for AI orchestration, artifact management, workflow automation and domain-specific worker applications.
+Modular AI platform combining the CGN AI Center, Artifact Hub, 19 specialist workforce profiles, Command Deck, BaeMoo AI and workflow automation.
 
 ## Quick start — Windows
 
-Requirements: Windows 10/11 x64, Git, Docker Desktop using Linux containers, WSL2 and Docker Compose v2.
+Requirements: Windows 10/11 x64, Git, Docker Desktop with Linux containers/WSL2, Node.js 20+ for packaging.
 
 ```powershell
 git clone https://github.com/MasterofCGN/CGNForce-AI-FinallyCore.git
 Set-Location CGNForce-AI-FinallyCore
-git switch cgn/identity-install-hardening-20261228
 Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\install-windows.ps1
 ```
 
-The installer creates local secrets in `.env`, selects an available host port for the AI Center, builds the Compose services and prints the initial Artifact Hub owner credentials. Keep `.env` private.
+The installer creates local random secrets and starts PostgreSQL, Artifact Hub, CGN AI Center and n8n. Configure your own Supabase values in the private .env file, then recreate AI Center:
 
-## Local service endpoints
-
-- Artifact Hub: http://localhost:3001
-- CGN AI Center: http://localhost:<CGN_AI_CENTER_PORT> (default 3000; installer may select another available port)
-- n8n: http://localhost:5678
-
-Check service state with `docker compose ps` and logs with `docker compose logs --tail=100`.
-
-## Developer setup
-
-Requires Node.js 20+ and npm 10+.
-
-```bash
-npm install
-npm run build
-npm run typecheck
-npm test
+```powershell
+docker compose up -d --force-recreate cgn-ai-center
+docker compose ps
 ```
 
-Apply `db/supabase/migrations/0001_init_cgn_core.sql` to the configured Supabase project before using database-backed AI Center endpoints.
+## Build installable applications
+
+```powershell
+.\scripts\build-desktop.ps1
+.\scripts\build-mobile.ps1
+```
+
+- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-1.0.0-x64.exe
+- Android debug APK: dist/mobile/CGNForce-AI-FinallyCore-debug.apk
+
+See [Build and packaging guide](docs/BUILD_PACKAGING_TH.md). GitHub Actions also builds both packages and publishes them as downloadable workflow artifacts.
+
+## Local endpoints
+
+- Artifact Hub: http://localhost:3001
+- CGN AI Center: http://localhost:3000 (or CGN_AI_CENTER_PORT)
+- n8n: http://localhost:5678
+
+Read [Thai local deployment guide](docs/LOCAL_RUN_TH.md), [AI Workforce architecture](docs/AI_WORKFORCE_TH.md), [free-tier AI runtime](docs/AI_RUNTIME_FREE_TIER_TH.md), [project skill integration](docs/PROJECT_SKILLS_INTEGRATION_TH.md), and [upload guide](docs/UPLOAD_GUIDE_TH.md).
 
 ## Architecture
 
-- `apps/cgn-ai-center`: API gateway, authentication boundary, job dispatch and artifact registry routes.
-- `apps/artifact-hub`: PostgreSQL-backed artifact catalog, version history and role-gated operations.
-- `apps/control-panel`: operational dashboard.
-- `packages/shared-types`: shared runtime contracts.
-- `packages/worker-runtime`: worker callback utilities.
-- `workers/*`: domain worker adapters.
-- `workflows/n8n`: importable automation workflows.
+- apps/cgn-ai-center: Fastify API gateway, authentication, idempotent job dispatch and signed callbacks.
+- apps/artifact-hub: Express API, PostgreSQL artifact catalog, version history, RBAC and AI Workforce runtime.
+- apps/control-panel: responsive operator Command Deck with workforce registry and execution monitoring.
+- apps/baemoo-ai: companion AI workspace.
+- packages/worker-runtime: signed worker callback utilities.
+- workers/*: domain worker adapters.
+- workflows/n8n: importable automation workflow definitions.
+- .agents/skills and skills/registry.json: repository-native Mirin, Chief Analyst Engineer and Fullbuild Promax skill definitions.
 
-## Implementation boundary
+The 19 runtime profiles include 16 domain specialists plus Mirin, Chief Analyst Engineer and Fullbuild Promax. Roles are disabled by default. Real inference requires server-side provider credentials, explicit provider-data approval, enabled worker and owner/admin profile activation.
 
-A successful build or running container does not mean every product capability is complete. Worker adapters are not AI inference engines. Real LLM/video providers, affiliate APIs, social publishing, cloud storage and mobile/desktop integrations require provider credentials, approved account permissions and further implementation. Supabase migrations must be applied and n8n workflows imported/configured before end-to-end jobs can run.
+## Verification
 
-Never commit `.env`, service-role keys, JWT secrets, OAuth tokens or provider credentials. Local Docker deployment is not a hosted 24/7 cloud service.
+```bash
+npm ci
+npm run build
+npm run typecheck
+npm test
+docker compose config --quiet
+```
 
-## Project documentation
+The CI pipeline additionally builds both API images and runs PostgreSQL, health and authorization smoke tests. See GitHub Actions for current evidence.
 
-- [Thai Windows/local deployment guide](docs/LOCAL_RUN_TH.md)
-- [Engineering handoff and verified status](docs/CGNFORCE_AI_FINALLYCORE_HANDOFF_TH.md)
-- [n8n workflow bundle guide](workflows/n8n/README.md)
+## Security and capability boundary
+
+Never commit .env, Supabase service-role keys, JWT secrets, OAuth tokens or provider credentials. Use HTTPS, restricted CORS and a secret manager for hosted APIs. Desktop EXE and Android APK package the operator UI; they do not bundle or deploy backend infrastructure. Worker adapters are not video-generation or social-publishing providers. n8n workflows must be imported/configured/activated by an authorized operator.
