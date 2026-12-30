@@ -38,14 +38,14 @@ integrationSuite("Artifact Hub workforce PostgreSQL schema", () => {
     expect(result.rows[0].relation).toBe("internal_auth_nonces");
   });
 
-  it("seeds all sixteen Distinguished specialists disabled by default", async () => {
+  it("seeds all nineteen Distinguished specialists disabled by default", async () => {
     const result = await database.pool.query(
       "SELECT count(*)::integer AS total,count(*) FILTER (WHERE seniority='distinguished')::integer AS distinguished,count(*) FILTER (WHERE status='ready' AND is_enabled=false)::integer AS disabled FROM ai_agents"
     );
     expect(result.rows[0]).toEqual({
-      total: 16,
-      distinguished: 16,
-      disabled: 16
+      total: 19,
+      distinguished: 19,
+      disabled: 19
     });
   });
 
