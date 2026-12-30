@@ -9,26 +9,24 @@
 
 ## Register or update
 
-PowerShell:
+PowerShell (enter the password securely when prompted):
 
-\`\`\`powershell
-$env:ARTIFACT_HUB_URL = "http://127.0.0.1:3001"
-$env:ARTIFACT_HUB_EMAIL = "admin@example.com"
-$env:ARTIFACT_HUB_PASSWORD = Read-Host
-node scripts/register-fullbuild-promax-agent.mjs
-\`\`\`
+    $env:ARTIFACT_HUB_URL = "http://127.0.0.1:3001"
+    $env:ARTIFACT_HUB_EMAIL = "admin@example.com"
+    $secure = Read-Host -AsSecureString
+    $env:ARTIFACT_HUB_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
+    node scripts/register-fullbuild-promax-agent.mjs
+    Remove-Item Env:ARTIFACT_HUB_PASSWORD
 
 Bash:
 
-\`\`\`bash
-export ARTIFACT_HUB_URL="http://127.0.0.1:3001"
-export ARTIFACT_HUB_EMAIL="admin@example.com"
-read -rsp "Artifact Hub password: " ARTIFACT_HUB_PASSWORD
-export ARTIFACT_HUB_PASSWORD
-printf '\\n'
-node scripts/register-fullbuild-promax-agent.mjs
-unset ARTIFACT_HUB_PASSWORD
-\`\`\`
+    export ARTIFACT_HUB_URL="http://127.0.0.1:3001"
+    export ARTIFACT_HUB_EMAIL="admin@example.com"
+    read -rsp "Artifact Hub password: " ARTIFACT_HUB_PASSWORD
+    export ARTIFACT_HUB_PASSWORD
+    printf '\n'
+    node scripts/register-fullbuild-promax-agent.mjs
+    unset ARTIFACT_HUB_PASSWORD
 
 The idempotent installer reads the manifest and skill instructions, authenticates, and creates or updates the exact slug. Requests time out after 10 seconds. Duplicate-slug races are handled by re-reading and updating the existing artifact.
 
@@ -36,10 +34,8 @@ The idempotent installer reads the manifest and skill instructions, authenticate
 
 With a valid bearer token, request:
 
-\`\`\`http
-GET /api/artifacts?type=agent&q=fullbuild-promax-agent&limit=250
-GET /api/n8n/catalog
-\`\`\`
+    GET /api/artifacts?type=agent&q=fullbuild-promax-agent&limit=250
+    GET /api/n8n/catalog
 
 Confirm the exact slug is present with status=active and is_enabled=true.
 
