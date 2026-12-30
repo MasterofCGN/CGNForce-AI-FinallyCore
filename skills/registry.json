@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.0.0",
+  "source_of_truth": "GitHub repository",
+  "runtime": "Artifact Hub skill artifacts + CGN AI Center provider adapter",
+  "skills": [
+    {
+      "slug": "mirin-chief-of-staff",
+      "name": "Mirin — Chief of Staff",
+      "path": ".agents/skills/mirin-chief-of-staff/SKILL.md",
+      "artifact_type": "skill",
+      "triggers": [
+        "Mirin",
+        "มิริน",
+        "/mirin",
+        "เลขา",
+        "Chief of Staff"
+      ],
+      "status": "active",
+      "is_enabled": true,
+      "dispatch": "coordination-and-consolidation"
+    },
+    {
+      "slug": "chief-analyst-engineer",
+      "name": "Chief Analyst and Systems Engineer",
+      "path": ".agents/skills/chief-analyst-engineer/SKILL.md",
+      "artifact_type": "skill",
+      "triggers": [
+        "วิเคราะห์เชิงลึก",
+        "วางกลยุทธ์",
+        "ออกแบบระบบ",
+        "เขียนโค้ด",
+        "ทำ automation",
+        "ตรวจสอบทุกมุม",
+        "chief analyst",
+        "engineer agent"
+      ],
+      "status": "active",
+      "is_enabled": true,
+      "dispatch": "research-analysis-architecture"
+    },
+    {
+      "slug": "fullbuild-promax-agent",
+      "name": "Fullbuild Promax Agent",
+      "path": ".agents/skills/fullbuild-promax-agent/SKILL.md",
+      "artifact_type": "skill",
+      "triggers": [
+        "Fullbuild",
+        "FullbuildprogarmMax",
+        "/fullbuild",
+        "production app",
+        "apk",
+        "exe"
+      ],
+      "status": "active",
+      "is_enabled": true,
+      "dispatch": "full-system-engineering"
+    }
+  ],
+  "policy": {
+    "activation": "The three listed skills are explicitly enabled for discovery after registration.",
+    "new_unlisted_skills_default_enabled": false,
+    "execution": "advisory-and-draft unless a separately authorized runtime tool executes an action",
+    "require_provider_data_approval": true,
+    "require_human_approval_for_irreversible_actions": true
+  }
+}
