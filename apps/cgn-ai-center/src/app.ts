@@ -9,6 +9,7 @@ import {
 } from "@cgn/shared-types";
 import { registerArtifact, searchArtifacts } from "@cgn/artifact-hub";
 import { verifyWebhookSignature } from "./security.js";
+import { matchesIdempotentJobRequest } from "./idempotency.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -315,19 +316,30 @@ export function createApp(options: AppOptions): FastifyInstance {
         payload: input.payload,
         callback_url: input.callback_url ?? null
       })
-      .select("id,status,idempotency_key,project_id")
+      .select("id,status,idempotency_key,project_id,job_type,payload,callback_url")
       .maybeSingle();
 
     let job = inserted;
     if (insertError?.code === "23505") {
       const { data: existing, error: lookupError } = await options.supabase
         .from("jobs")
-        .select("id,status,idempotency_key,project_id")
+        .select("id,status,idempotency_key,project_id,job_type,payload,callback_url")
         .eq("idempotency_key", input.idempotency_key)
         .maybeSingle();
       if (lookupError) {
         request.log.error({ err: lookupError }, "Could not load idempotent job");
         return reply.code(500).send({ error: "Could not load existing job" });
+      }
+      if (!existing) return reply.code(500).send({ error: "Existing idempotent job was not found" });
+      if (!matchesIdempotentJobRequest(existing, {
+        project_id: project.id,
+        job_type: input.job_type,
+        payload: input.payload,
+        callback_url: input.callback_url
+      })) {
+        return reply.code(409).send({
+          error: "Idempotency key is already bound to a different project or job payload"
+        });
       }
       job = existing;
     } else if (insertError) {
