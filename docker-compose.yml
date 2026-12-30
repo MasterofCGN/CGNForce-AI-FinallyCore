@@ -41,7 +41,7 @@ services:
       AI_AGENT_MAX_OUTPUT_TOKENS: ${AI_AGENT_MAX_OUTPUT_TOKENS:-3000}
       AI_AGENT_POLL_MS: ${AI_AGENT_POLL_MS:-1500}
     ports:
-      - "3001:3001"
+      - "${ARTIFACT_BIND_HOST:-127.0.0.1}:3001:3001"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 15s
@@ -64,7 +64,7 @@ services:
       ARTIFACT_HUB_URL: http://artifact-hub:3001
       CGN_INTERNAL_AUTH_SECRET: ${CGN_INTERNAL_AUTH_SECRET:-}
     ports:
-      - "${CGN_AI_CENTER_PORT:-3000}:3000"
+      - "${CGN_BIND_HOST:-127.0.0.1}:${CGN_AI_CENTER_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/live').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -81,7 +81,7 @@ services:
   n8n:
     image: n8nio/n8n:latest
     ports:
-      - "5678:5678"
+      - "${N8N_BIND_HOST:-127.0.0.1}:5678:5678"
     environment:
       N8N_HOST: localhost
       N8N_PORT: 5678
