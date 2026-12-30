@@ -2,6 +2,7 @@
   "use strict";
 
   const TOKEN_KEY = "cgn.accessToken";
+  const API_BASE_KEY = "cgn.apiBaseUrl";
   const modules = [
     { slug: "cgn-ai-center", name: "CGN AI Center", symbol: "⌘", color: "var(--cyan)" },
     { slug: "artifact-hub", name: "Artifact Hub", symbol: "◈", color: "var(--gold)" },
@@ -64,6 +65,12 @@
     }
   };
   const token = () => sessionStorage.getItem(TOKEN_KEY) || "";
+  const apiBase = () => {
+    const value = localStorage.getItem(API_BASE_KEY) || window.CGN_API_BASE_URL || "";
+    if (!value.trim()) return "";
+    try { const url = new URL(value); if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return ""; return url.origin; }
+    catch { return ""; }
+  };
 
   function showToast(message, kind = "") {
     const toast = document.createElement("div");
@@ -77,7 +84,9 @@
     const headers = new Headers(options.headers || {});
     if (options.body && !headers.has("content-type")) headers.set("content-type", "application/json");
     if (token()) headers.set("authorization", `Bearer ${token()}`);
-    const response = await fetch(path, { ...options, headers });
+    const base = apiBase();
+    const endpoint = base ? new URL(path, base + "/").toString() : path;
+    const response = await fetch(endpoint, { ...options, headers });
     const contentType = response.headers.get("content-type") || "";
     const data = contentType.includes("application/json") ? await response.json() : null;
     if (!response.ok) {
@@ -656,6 +665,7 @@
 
   function openModal(id) {
     const modal = document.getElementById(id);
+    if (id === "connect-modal") $("#api-base-url").value = localStorage.getItem(API_BASE_KEY) || "";
     modal.hidden = false;
     const input = modal.querySelector("input");
     if (input) window.setTimeout(() => input.focus(), 20);
@@ -671,6 +681,11 @@
 
   function setTokenFromInput() {
     const value = $("#api-token").value.trim();
+    const baseValue = $("#api-base-url").value.trim();
+    if (baseValue) {
+      try { const parsed = new URL(baseValue); if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error(); localStorage.setItem(API_BASE_KEY, parsed.origin); }
+      catch { showToast("API Base URL ต้องเป็น HTTP/HTTPS URL ที่ถูกต้องและไม่มีข้อมูลเข้าสู่ระบบ", "error"); return; }
+    } else { localStorage.removeItem(API_BASE_KEY); }
     if (!value) {
       showToast("กรุณาใส่ access token ก่อน", "error");
       return;
