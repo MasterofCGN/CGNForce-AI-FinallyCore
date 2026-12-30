@@ -240,6 +240,19 @@ export function createApp(options: AppOptions): FastifyInstance {
     proxyArtifactHub(request, reply, "/api/workforce/runs/" + encodeURIComponent(request.params.id) + "/cancel")
   );
 
+  app.get("/api/v1/baemoo/conversations", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/baemoo/conversations")
+  );
+  app.post("/api/v1/baemoo/conversations", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/baemoo/conversations")
+  );
+  app.get<{ Params: { id: string } }>("/api/v1/baemoo/conversations/:id/messages", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/baemoo/conversations/" + encodeURIComponent(request.params.id) + "/messages")
+  );
+  app.post<{ Params: { id: string } }>("/api/v1/baemoo/conversations/:id/messages", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/baemoo/conversations/" + encodeURIComponent(request.params.id) + "/messages")
+  );
+
   app.get("/health/live", async () => ({ status: "ok", service: "cgn-ai-center" }));
 
   app.get("/health", async (_request, reply) => {
