@@ -34,6 +34,8 @@ foreach ($path in @($manifestPath, $dbDump, $n8nArchive)) {
 }
 $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
 if ($manifest.product -ne "CGNForce AI FinallyCore") { throw "Backup manifest belongs to a different product." }
+if ($manifest.database_sha256 -and (Get-FileHash $dbDump -Algorithm SHA256).Hash -ne $manifest.database_sha256) { throw "PostgreSQL backup checksum mismatch." }
+if ($manifest.n8n_sha256 -and (Get-FileHash $n8nArchive -Algorithm SHA256).Hash -ne $manifest.n8n_sha256) { throw "n8n backup checksum mismatch." }
 
 Invoke-Docker @("compose", "up", "-d", "artifact-db", "n8n")
 $dbUser = Get-EnvValue "ARTIFACT_DB_USER" "cgn"
