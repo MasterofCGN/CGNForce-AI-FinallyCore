@@ -71,6 +71,8 @@ $manifest = [ordered]@{
     database_dump = "artifact-db.dump"
     n8n_archive = "n8n-data.tar.gz"
     n8n_volume = $n8nMount.Name
+    database_sha256 = (Get-FileHash (Join-Path $backupPath "artifact-db.dump") -Algorithm SHA256).Hash
+    n8n_sha256 = (Get-FileHash (Join-Path $backupPath "n8n-data.tar.gz") -Algorithm SHA256).Hash
     environment_file_included = [bool]$IncludeEnvironmentFile
     note = "Keep this backup private. Provider secrets and .env are excluded unless explicitly requested."
 }
