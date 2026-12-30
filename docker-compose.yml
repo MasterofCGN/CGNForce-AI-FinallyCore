@@ -28,7 +28,7 @@ services:
       ADMIN_EMAIL: ${ARTIFACT_ADMIN_EMAIL:?Set ARTIFACT_ADMIN_EMAIL in .env}
       ADMIN_PASSWORD: ${ARTIFACT_ADMIN_PASSWORD:?Set ARTIFACT_ADMIN_PASSWORD in .env}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?Set N8N_WEBHOOK_SECRET in .env}
-      N8N_WEBHOOK_URL: http://n8n:5678/webhook/cgn-artifact
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/cgn-artifact-event
       CORS_ORIGIN: ${CORS_ORIGIN:-}
       AI_AGENT_WORKER_ENABLED: ${AI_AGENT_WORKER_ENABLED:-false}
       AI_PROVIDER_BASE_URL: ${AI_PROVIDER_BASE_URL:-}
@@ -91,6 +91,8 @@ services:
       N8N_BASIC_AUTH_USER: ${N8N_BASIC_AUTH_USER:?Set N8N_BASIC_AUTH_USER in .env}
       N8N_BASIC_AUTH_PASSWORD: ${N8N_BASIC_AUTH_PASSWORD:?Set N8N_BASIC_AUTH_PASSWORD in .env}
       N8N_RUNNERS_ENABLED: "true"
+      CGN_WORKER_WEBHOOK_URL: ${CGN_WORKER_WEBHOOK_URL:-}
+      CGN_WORKER_SIGNATURE: ${CGN_WORKER_SIGNATURE:-}
     volumes:
       - n8n_data:/home/node/.n8n
     restart: unless-stopped
