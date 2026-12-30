@@ -17,6 +17,7 @@ The repository now contains the modular API, Artifact Hub workforce runtime, Com
 | CGNReel | workers/cgnreel-auto-bot | TypeScript worker wrapper expects createAndPublishReel callback | Adapter scaffold only; no video generation/render/publishing provider implementation confirmed |
 | Feline Universe | workers/feline-universe | TypeScript worker wrapper expects generateConsistentCast callback | Adapter scaffold only; no image/video/audio provider or full production pipeline confirmed |
 | Command Deck / Monitor | apps/control-panel | Responsive dashboard, module map, projects, jobs, artifact vault, AI Workforce, Settings & Connections, live runtime status, token-safe API connection | UI source present and packaged; live service data requires API/auth and deployment |
+| BaeMoo AI | apps/baemoo-ai | Authenticated chat, PostgreSQL conversation history, runtime gate, session token and user-scoped API bridge | Chat path implemented; actual inference requires provider credentials, data approval and worker enablement |
 | Command Deck | Project baseline port 3002 | Project-chat architecture identifies Command Deck at port 3002; control-panel source is present | Docker Compose inspected does not define a control-panel/Command Deck service; port 3002 deployment not confirmed |
 | Workflow automation | workflows/n8n + apps/artifact-hub/n8n | cgn-job loop, operations workflows, artifact intake; compose URLs aligned to webhook paths | Workflow JSON is present but remains inactive until imported, worker endpoint/signature configured and callback tested |
 
