@@ -124,18 +124,34 @@ app.get("/api/artifacts", auth, async (req: AuthReq, res) => {
 app.post("/api/artifacts", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+
+  const client = await pool.connect();
   try {
+    await client.query("BEGIN");
     const artifact = parsed.data;
-    const result = await pool.query(
+    const result = await client.query(
       "INSERT INTO artifacts(name,slug,type,description,content,tags,status,is_enabled,owner_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",
       [artifact.name, artifact.slug, artifact.type, artifact.description ?? "", artifact.content ?? {}, artifact.tags ?? [], artifact.status ?? "draft", artifact.is_enabled ?? true, req.user!.id]
     );
-    await pool.query("INSERT INTO artifact_versions(artifact_id,version,snapshot,created_by) VALUES($1,1,$2,$3)", [result.rows[0].id, result.rows[0], req.user!.id]);
-    await log(req.user!.id, "artifact.created", "artifact", result.rows[0].id);
-    return res.status(201).json(result.rows[0]);
+    const created = result.rows[0];
+    await client.query(
+      "INSERT INTO artifact_versions(artifact_id,version,snapshot,created_by) VALUES($1,1,$2,$3)",
+      [created.id, created, req.user!.id]
+    );
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5)",
+      [req.user!.id, "artifact.created", "artifact", created.id, {}]
+    );
+    await client.query("COMMIT");
+    return res.status(201).json(created);
   } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
     const code = (error as { code?: string }).code;
-    return res.status(code === "23505" ? 409 : 500).json({ error: code === "23505" ? "Slug already exists" : "Could not create artifact" });
+    return res.status(code === "23505" ? 409 : 500).json({
+      error: code === "23505" ? "Artifact conflicts with an existing unique value" : "Could not create artifact"
+    });
+  } finally {
+    client.release();
   }
 });
 
@@ -148,24 +164,71 @@ app.get("/api/artifacts/:id", auth, async (req, res) => {
 app.put("/api/artifacts/:id", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
   const parsed = schema.partial().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  const old = await pool.query("SELECT * FROM artifacts WHERE id=$1", [String(req.params.id)]);
-  if (!old.rowCount) return res.status(404).json({ error: "Not found" });
-  const artifact = { ...old.rows[0], ...parsed.data };
-  const version = old.rows[0].version + 1;
-  const result = await pool.query(
-    "UPDATE artifacts SET name=$1,slug=$2,type=$3,description=$4,content=$5,tags=$6,status=$7,is_enabled=$8,version=$9,updated_at=now() WHERE id=$10 RETURNING *",
-    [artifact.name, artifact.slug, artifact.type, artifact.description, artifact.content, artifact.tags, artifact.status, artifact.is_enabled ?? true, version, String(req.params.id)]
-  );
-  await pool.query("INSERT INTO artifact_versions(artifact_id,version,snapshot,created_by) VALUES($1,$2,$3,$4)", [String(req.params.id), version, result.rows[0], req.user!.id]);
-  await log(req.user!.id, "artifact.updated", "artifact", String(req.params.id), { version });
-  return res.json(result.rows[0]);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const old = await client.query(
+      "SELECT * FROM artifacts WHERE id=$1 FOR UPDATE",
+      [String(req.params.id)]
+    );
+    if (!old.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Not found" });
+    }
+
+    const artifact = { ...old.rows[0], ...parsed.data };
+    const version = Number(old.rows[0].version) + 1;
+    const result = await client.query(
+      "UPDATE artifacts SET name=$1,slug=$2,type=$3,description=$4,content=$5,tags=$6,status=$7,is_enabled=$8,version=$9,updated_at=now() WHERE id=$10 RETURNING *",
+      [artifact.name, artifact.slug, artifact.type, artifact.description, artifact.content, artifact.tags, artifact.status, artifact.is_enabled ?? true, version, String(req.params.id)]
+    );
+    const updated = result.rows[0];
+    await client.query(
+      "INSERT INTO artifact_versions(artifact_id,version,snapshot,created_by) VALUES($1,$2,$3,$4)",
+      [String(req.params.id), version, updated, req.user!.id]
+    );
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5)",
+      [req.user!.id, "artifact.updated", "artifact", String(req.params.id), { version }]
+    );
+    await client.query("COMMIT");
+    return res.json(updated);
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    const code = (error as { code?: string }).code;
+    return res.status(code === "23505" ? 409 : 500).json({
+      error: code === "23505" ? "Artifact conflicts with an existing unique value" : "Could not update artifact"
+    });
+  } finally {
+    client.release();
+  }
 });
 
 app.delete("/api/artifacts/:id", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
-  const result = await pool.query("DELETE FROM artifacts WHERE id=$1", [String(req.params.id)]);
-  if (!result.rowCount) return res.status(404).json({ error: "Not found" });
-  await log(req.user!.id, "artifact.deleted", "artifact", String(req.params.id));
-  return res.status(204).end();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      "DELETE FROM artifacts WHERE id=$1 RETURNING id",
+      [String(req.params.id)]
+    );
+    if (!result.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Not found" });
+    }
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5)",
+      [req.user!.id, "artifact.deleted", "artifact", String(req.params.id), {}]
+    );
+    await client.query("COMMIT");
+    return res.status(204).end();
+  } catch {
+    await client.query("ROLLBACK").catch(() => undefined);
+    return res.status(500).json({ error: "Could not delete artifact" });
+  } finally {
+    client.release();
+  }
 });
 
 app.get("/api/artifacts/:id/versions", auth, async (req, res) => {
