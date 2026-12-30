@@ -12,7 +12,7 @@ This is a free-tier evaluation/development topology, not a promise of 24/7 produ
 
 ```text
 GitHub (source of truth)
-  ├── apps/artifact-hub/src/agent-workforce.ts (16 role manifests)
+  ├── apps/artifact-hub/src/agent-workforce.ts (19 executable profiles: 16 discipline specialists + Mirin, Chief Analyst Engineer and Fullbuild Promax)
   ├── tests, migrations, runbooks
   └── GitHub Actions (build / test / container smoke)
            |
@@ -109,4 +109,4 @@ GitHub Actions can build and test the source but is not a 24/7 application host.
 - [ ] Audit log, quota accounting and dead-letter behavior verified.
 - [ ] No secret appears in Git history, browser bundle or logs.
 
-Until these gates pass, keep all specialists disabled. Creating 16 role manifests is not the same as proving 16 autonomous agents are running.
+Until these gates pass, keep all specialists disabled. Defining 19 role profiles is not the same as proving 19 autonomous agents are running. The three project roles remain disabled until provider credentials, data approval and administrator activation are complete.
