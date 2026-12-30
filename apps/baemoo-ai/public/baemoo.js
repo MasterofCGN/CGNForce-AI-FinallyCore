@@ -270,6 +270,7 @@
     button.addEventListener("click", () => switchTab(button.dataset.tab));
   });
   $("#sendMessage").addEventListener("click", sendMessage);
+  $("#runtimeRefresh").addEventListener("click", () => void loadRuntime());
   $("#chatInput").addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
