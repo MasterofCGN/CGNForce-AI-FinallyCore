@@ -4,7 +4,7 @@
 
 CGNForce uses a modular specialist workforce. Each specialist owns a bounded discipline, versioned system instruction, inputs, deliverables, quality gates and handoff contract. The design deliberately avoids a central pyramid in which every task must pass through one chief agent. Specialist selection is capability-scored; a team workflow is a bounded sequential chain whose intermediate outputs are treated as untrusted data.
 
-All 16 roles use Distinguished-level role definitions:
+The workforce includes 16 core discipline specialists plus three project roles that are executable through the same governed runtime (19 total profiles):
 
 1. Product & Systems Architecture — requirements, domain boundaries, ADRs and acceptance criteria.
 2. Application Security & Identity — threat model, authentication, authorization, secrets and secure SDLC.
@@ -23,11 +23,19 @@ All 16 roles use Distinguished-level role definitions:
 15. AI Evaluation & Red Team — eval datasets, prompt injection, hallucination, adversarial testing and release scorecards.
 16. Technical Writing & Support — versioned docs, runbooks, troubleshooting and developer experience.
 
+### Additional project roles
+
+17. Mirin — Chief of Staff: intake, P0/P1/P2 triage, work decomposition, peer-specialist coordination and consolidated reporting.
+18. Chief Analyst Engineer: source-led deep research, data analysis, strategy, architecture decisions and technical audit.
+19. Fullbuild Promax Agent: end-to-end production engineering, design systems, verification, CI and release planning.
+
+These three profiles are part of the same `AGENT_CATALOG` and are seeded into `ai_agents` like the original 16. They remain disabled by default and can be enabled only after provider setup, data approval and authorized administrator action.
+
 ## Source of truth and free-tier runtime
 
 - GitHub repository is the versioned source of truth for specialist manifests, system instructions, routing metadata, tests and release history. Do not create or maintain AI agents in Base44.
 - Artifact Hub PostgreSQL is the operational registry and durable run ledger; idempotent seed keeps the database aligned with versioned manifests while preserving operator enable/disable state.
-- The current catalog contains 16 specialist roles in `apps/artifact-hub/src/agent-workforce.ts`. It is not a Base44-hosted agent fleet. All roles remain disabled until an administrator explicitly enables them.
+- The current catalog contains 19 profiles in `apps/artifact-hub/src/agent-workforce.ts`: 16 core discipline specialists plus Mirin Chief of Staff, Chief Analyst Engineer and Fullbuild Promax Agent. It is not a Base44-hosted agent fleet. All roles remain disabled until an administrator explicitly enables them.
 - Cloudflare Workers AI is the preferred no-cost inference entry point for low-volume evaluation: it provides 10,000 Neurons/day on the Free plan, subject to model eligibility and per-model limits. The existing OpenAI-compatible adapter can call it by setting `AI_PROVIDER_BASE_URL` to `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1`, `AI_PROVIDER_API_KEY` to a server-side API token, and `AI_PROVIDER_MODEL` to an available model ID. No Cloudflare credential belongs in Git or browser code.
 - Supabase Free is the optional managed Postgres/Auth/Object Storage tier: currently 500 MB database, 1 GB file storage and 5 GB egress; free projects can pause after a week of low activity. It is not a guaranteed always-on production tier. The existing Artifact Hub schema uses PostgreSQL and can be pointed to a managed Postgres connection only after migration/connection tests.
 - Cloudflare Workers + D1 are an alternative for a future edge-native gateway/registry, but this repository's current Express/PostgreSQL runtime is not a Cloudflare Worker deployment. Do not claim it is deployed there without a separate adapter and E2E verification.
@@ -62,7 +70,7 @@ Routing request:
       "max_agents": 8
     }
 
-The router evaluates up to all 16 specialists, returns matching roles with reasons and deliverables, and reports human triage when no capability matches.
+The router evaluates up to all 19 profiles, returns matching roles with reasons and deliverables, and reports human triage when no capability matches.
 
 ### Explicit activation
 
