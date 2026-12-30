@@ -30,7 +30,7 @@ Desktop shell ให้บริการ Control Panel และ BaeMoo AI ผ�
 - Android: ใส่ HTTPS URL ของ CGN AI Center เช่น `https://api.example.com`
 - ใส่ Supabase user access token เท่านั้น ห้ามใส่ service-role key หรือ provider key
 
-สำหรับ Android ให้ตั้ง `CORS_ORIGIN=capacitor://localhost,http://localhost` ที่ฝั่ง API หรือกำหนด origin ที่ตรงกับ build จริงก่อนเปิดใช้งาน การตั้ง API URL ในแอปไม่ได้เปิดสิทธิ์ CORS ให้อัตโนมัติ
+สำหรับ Android ให้ตั้ง `CORS_ORIGIN=https://localhost,capacitor://localhost,http://localhost` ที่ฝั่ง API หรือกำหนด origin ที่ตรงกับ build จริงก่อนเปิดใช้งาน การตั้ง API URL ในแอปไม่ได้เปิดสิทธิ์ CORS ให้อัตโนมัติ
 
 ## GitHub Actions
 
