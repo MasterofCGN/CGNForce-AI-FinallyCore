@@ -449,7 +449,7 @@
         " · Data approval " + (runtime.provider_data_approved ? "APPROVED" : "PENDING") +
         " · Active agents " + runtime.active_agents + "/" + runtime.total_agents;
       $("#workforce-agent-count").textContent = runtime.active_agents + " ACTIVE · " +
-        state.workforceAgents.length + " / 16 SPECIALISTS";
+        state.workforceAgents.length + " / " + runtime.total_agents + " ROLES";
       $("#workforce-submit").disabled = !state.workforceIdentity.can_run;
       $("#workforce-form-message").textContent = state.workforceIdentity.can_run
         ? ""
