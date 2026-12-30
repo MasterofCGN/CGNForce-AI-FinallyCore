@@ -280,7 +280,7 @@ app.post("/api/baemoo/conversations/:id/messages", auth, async (req: AuthReq, re
     return res.status(503).json({ error: "BaeMoo inference is disabled until the AI runtime is enabled by an administrator" });
   }
 
-  let providerConfig;
+  let providerConfig: ReturnType<typeof readAgentProviderConfig>;
   try {
     providerConfig = readAgentProviderConfig();
   } catch (error) {
@@ -294,13 +294,7 @@ app.post("/api/baemoo/conversations/:id/messages", auth, async (req: AuthReq, re
   );
   if (!conversation.rowCount) return res.status(404).json({ error: "Conversation not found" });
 
-  let task: string;
-  try {
-    task = validateAgentTask(parsed.data.message);
-  } catch (error) {
-    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid message" });
-  }
-
+  const task = parsed.data.message.trim();
   const historyResult = await pool.query(
     "SELECT role,content FROM (SELECT role,content,created_at FROM baemoo_messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT 12) recent ORDER BY created_at ASC",
     [conversationId]
@@ -328,7 +322,7 @@ app.post("/api/baemoo/conversations/:id/messages", auth, async (req: AuthReq, re
   try {
     const result = await invokeAgent(
       { systemInstruction: baemooSystemInstruction },
-      task,
+      "Respond to this BaeMoo chat message:\n" + task,
       safeContext,
       providerConfig
     );
