@@ -13,6 +13,10 @@ const required = [
 for (const name of required) {
   if (!process.env[name]) throw new Error(`Missing required environment variable: ${name}`);
 }
+const internalAuthSecret = process.env.CGN_INTERNAL_AUTH_SECRET ?? "";
+if (internalAuthSecret && (internalAuthSecret.length < 32 || internalAuthSecret.startsWith("CHANGE_ME"))) {
+  throw new Error("CGN_INTERNAL_AUTH_SECRET must be a private random value of at least 32 characters");
+}
 
 const supabaseUrl = process.env.SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -27,7 +31,9 @@ const app = createApp({
   n8nWebhookSecret: process.env.N8N_WEBHOOK_SECRET!,
   lineChannelAccessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN,
   lineUserId: process.env.LINE_USER_ID,
-  bearerToken: process.env.CGN_API_BEARER_TOKEN
+  bearerToken: process.env.CGN_API_BEARER_TOKEN,
+  artifactHubUrl: process.env.ARTIFACT_HUB_URL,
+  internalAuthSecret: process.env.CGN_INTERNAL_AUTH_SECRET
 });
 
 const port = Number(process.env.PORT ?? 3000);

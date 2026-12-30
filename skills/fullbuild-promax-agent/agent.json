@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0.0",
+  "name": "fullbuild-promax-agent",
+  "display_name": "Fullbuild Promax Agent",
+  "slug": "fullbuild-promax-agent",
+  "type": "agent",
+  "description": "Production-grade high-autonomy systems architect, principal full-stack engineer, design systems lead, and release engineer. Delivers complete applications and automation systems with Zero-Stub engineering, ProMax UI/UX, security, tests, CI/CD, Docker, and Android APK / Windows EXE packaging. Trigger for FullbuildprogarmMax, Fullbuild, /fullbuild, and end-to-end production system build requests.",
+  "triggers": ["FullbuildprogarmMax", "Fullbuild", "/fullbuild", "Fullbuild Promax", "สร้างระบบเต็มรูปแบบ", "สร้างโปรแกรม", "พัฒนาระบบ Production", "เขียนโปรแกรมครบระบบ", "ทำแอป APK", "สร้าง EXE", "ระบบพร้อมใช้งานจริง", "production-grade application", "full-stack implementation", "system architecture", "CI/CD pipeline", "APK packaging", "EXE packaging"],
+  "skill_path": "skills/fullbuild-promax-agent/SKILL.md",
+  "status": "active",
+  "is_enabled": true,
+  "runtime_requirements": {
+    "agent_runtime": "CGN AI Center",
+    "catalog": "Artifact Hub",
+    "dispatch_policy": "Run only through an enabled and eligible specialist worker using the existing modular job contract, idempotency, retry, and dead-letter policies.",
+    "execution_note": "Artifact Hub activation makes this agent discoverable in the enabled catalog. Actual code execution, repository writes, builds, and package generation require configured CGN AI Center provider/worker adapters and authorized tools."
+  },
+  "tags": ["systems-architecture", "full-stack-engineering", "database", "backend", "frontend", "design-systems", "security", "testing", "devops", "ci-cd", "android", "windows-packaging"]
+}

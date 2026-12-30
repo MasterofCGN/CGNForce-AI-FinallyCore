@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -9,10 +9,12 @@ import {
 } from "@cgn/shared-types";
 import { registerArtifact, searchArtifacts } from "@cgn/artifact-hub";
 import { verifyWebhookSignature } from "./security.js";
+import { matchesIdempotentJobRequest } from "./idempotency.js";
 
 declare module "fastify" {
   interface FastifyRequest {
     rawBody: Buffer;
+    cgnUser?: { id: string; email: string; role: string };
   }
 }
 
@@ -24,6 +26,8 @@ interface AppOptions {
   lineChannelAccessToken?: string;
   lineUserId?: string;
   bearerToken?: string;
+  artifactHubUrl?: string;
+  internalAuthSecret?: string;
 }
 
 function isEqualSecret(supplied: string, expected: string): boolean {
@@ -47,8 +51,6 @@ function parseMetadataFilter(value: string | undefined): Record<string, unknown>
 }
 
 const controlPanelRoot = new URL("../../control-panel/public/", import.meta.url);
-const baemooRoot = new URL("../../baemoo-ai/public/", import.meta.url);
-
 
 export function createApp(options: AppOptions): FastifyInstance {
   const app = Fastify({
@@ -93,27 +95,80 @@ export function createApp(options: AppOptions): FastifyInstance {
     const image = await readFile(new URL("workflow-architecture.jpg", controlPanelRoot));
     return reply.type("image/jpeg").send(image);
   });
-  app.get("/baemoo-ai", async (_request, reply) => {
-    const html = await readFile(new URL("index.html", baemooRoot));
-    return reply.type("text/html; charset=utf-8").send(html);
-  });
-  app.get("/baemoo-assets/baemoo.css", async (_request, reply) => {
-    const css = await readFile(new URL("baemoo.css", baemooRoot));
-    return reply.type("text/css; charset=utf-8").send(css);
-  });
-  app.get("/baemoo-assets/baemoo.js", async (_request, reply) => {
-    const javascript = await readFile(new URL("baemoo.js", baemooRoot));
-    return reply.type("application/javascript; charset=utf-8").send(javascript);
-  });
-  app.get("/baemoo-assets/paw-core.js", async (_request, reply) => {
-    const javascript = await readFile(new URL("paw-core.js", baemooRoot));
-    return reply.type("application/javascript; charset=utf-8").send(javascript);
-  });
-
   app.get("/docs/UPLOAD_GUIDE_TH.md", async (_request, reply) => {
     const guide = await readFile(new URL("../../../docs/UPLOAD_GUIDE_TH.md", import.meta.url));
     return reply.type("text/markdown; charset=utf-8").send(guide);
   });
+
+  const proxyArtifactHub = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    artifactPath: string
+  ): Promise<unknown> => {
+    const internalSecret = options.internalAuthSecret ?? "";
+    const artifactHubUrl = options.artifactHubUrl ?? "";
+    if (internalSecret.length < 32 || !artifactHubUrl) {
+      return reply.code(503).send({ error: "Artifact Hub internal bridge is not configured" });
+    }
+    const identity = request.cgnUser;
+    if (!identity) {
+      return reply.code(403).send({ error: "A verified Supabase user identity is required for AI Workforce access" });
+    }
+
+    const queryStart = request.url.indexOf("?");
+    const query = queryStart >= 0 ? request.url.slice(queryStart) : "";
+    const target = new URL(artifactPath + query, artifactHubUrl);
+    const hasBody = request.method !== "GET" && request.method !== "HEAD";
+    const bodyText = hasBody ? JSON.stringify(request.body ?? {}) : "";
+    const bodyHash = createHash("sha256").update(bodyText).digest("hex");
+    const timestamp = String(Date.now());
+    const nonce = randomUUID();
+    const signedPayload = [
+      timestamp,
+      request.method.toUpperCase(),
+      target.pathname + target.search,
+      bodyHash,
+      identity.id,
+      identity.email,
+      identity.role,
+      nonce
+    ].join("\n");
+    const signature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
+
+    try {
+      const upstream = await fetch(target, {
+        method: request.method,
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+        headers: {
+          "content-type": "application/json",
+          "x-cgn-internal-subject": identity.id,
+          "x-cgn-internal-email": identity.email,
+          "x-cgn-internal-role": identity.role,
+          "x-cgn-internal-timestamp": timestamp,
+          "x-cgn-internal-body-sha256": bodyHash,
+          "x-cgn-internal-signature": signature,
+          "x-cgn-internal-nonce": nonce
+        },
+        body: hasBody ? bodyText : undefined
+      });
+      const responseText = await upstream.text();
+      const contentType = upstream.headers.get("content-type") ?? "";
+      if (responseText.length > 2_000_000) {
+        return reply.code(502).send({ error: "Artifact Hub response exceeded the proxy limit" });
+      }
+      if (contentType.includes("application/json")) {
+        try {
+          return reply.code(upstream.status).send(JSON.parse(responseText) as unknown);
+        } catch {
+          return reply.code(502).send({ error: "Artifact Hub returned invalid JSON" });
+        }
+      }
+      return reply.code(upstream.status).type(contentType || "text/plain").send(responseText);
+    } catch {
+      return reply.code(502).send({ error: "Artifact Hub is unavailable or timed out" });
+    }
+  };
 
   const requireBearerAuth = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
     const authorization = request.headers.authorization;
@@ -125,10 +180,67 @@ export function createApp(options: AppOptions): FastifyInstance {
 
     if (options.bearerToken && isEqualSecret(token, options.bearerToken)) return;
     const { data, error } = await options.supabase.auth.getUser(token);
-    if (error || !data.user) {
+    if (error || !data.user || !data.user.email) {
       await reply.code(401).send({ error: "Invalid bearer token" });
+      return;
     }
+    const requestedRole = data.user.app_metadata?.role;
+    const allowedRoles = new Set(["owner", "admin", "editor", "viewer"]);
+    request.cgnUser = {
+      id: data.user.id,
+      email: data.user.email.toLowerCase(),
+      role: typeof requestedRole === "string" && allowedRoles.has(requestedRole) ? requestedRole : "viewer"
+    };
   };
+
+  app.get("/api/v1/workforce/me", { preHandler: requireBearerAuth }, async (request, reply) => {
+    const identity = request.cgnUser;
+    if (!identity) return reply.code(403).send({ error: "A verified Supabase identity is required" });
+    return {
+      id: identity.id,
+      email: identity.email,
+      role: identity.role,
+      can_run: ["owner", "admin", "editor"].includes(identity.role),
+      can_manage: ["owner", "admin"].includes(identity.role)
+    };
+  });
+
+  app.get("/api/v1/workforce/status", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/workforce/status")
+  );
+
+  app.get("/api/v1/agents", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents")
+  );
+  app.get<{ Params: { slug: string } }>("/api/v1/agents/:slug", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/" + encodeURIComponent(request.params.slug))
+  );
+  app.post("/api/v1/agents/route", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/route")
+  );
+  app.post<{ Params: { slug: string } }>("/api/v1/agents/:slug/enable", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/" + encodeURIComponent(request.params.slug) + "/enable")
+  );
+  app.post<{ Params: { slug: string } }>("/api/v1/agents/:slug/disable", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/" + encodeURIComponent(request.params.slug) + "/disable")
+  );
+  app.post<{ Params: { slug: string } }>("/api/v1/agents/:slug/runs", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/" + encodeURIComponent(request.params.slug) + "/runs")
+  );
+  app.get<{ Params: { id: string } }>("/api/v1/agent-runs/:id", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agent-runs/" + encodeURIComponent(request.params.id))
+  );
+  app.post("/api/v1/workforce/runs", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/workforce/runs")
+  );
+  app.get<{ Params: { id: string } }>("/api/v1/workforce/runs/:id", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/workforce/runs/" + encodeURIComponent(request.params.id))
+  );
+  app.post<{ Params: { id: string } }>("/api/v1/workforce/runs/:id/cancel", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/workforce/runs/" + encodeURIComponent(request.params.id) + "/cancel")
+  );
+
+  app.get("/health/live", async () => ({ status: "ok", service: "cgn-ai-center" }));
 
   app.get("/health", async (_request, reply) => {
     const { error } = await options.supabase.from("projects").select("id").limit(1);
@@ -204,19 +316,30 @@ export function createApp(options: AppOptions): FastifyInstance {
         payload: input.payload,
         callback_url: input.callback_url ?? null
       })
-      .select("id,status,idempotency_key,project_id")
+      .select("id,status,idempotency_key,project_id,job_type,payload,callback_url")
       .maybeSingle();
 
     let job = inserted;
     if (insertError?.code === "23505") {
       const { data: existing, error: lookupError } = await options.supabase
         .from("jobs")
-        .select("id,status,idempotency_key,project_id")
+        .select("id,status,idempotency_key,project_id,job_type,payload,callback_url")
         .eq("idempotency_key", input.idempotency_key)
         .maybeSingle();
       if (lookupError) {
         request.log.error({ err: lookupError }, "Could not load idempotent job");
         return reply.code(500).send({ error: "Could not load existing job" });
+      }
+      if (!existing) return reply.code(500).send({ error: "Existing idempotent job was not found" });
+      if (!matchesIdempotentJobRequest(existing, {
+        project_id: project.id,
+        job_type: input.job_type,
+        payload: input.payload,
+        callback_url: input.callback_url
+      })) {
+        return reply.code(409).send({
+          error: "Idempotency key is already bound to a different project or job payload"
+        });
       }
       job = existing;
     } else if (insertError) {
@@ -236,23 +359,26 @@ export function createApp(options: AppOptions): FastifyInstance {
         payload: input.payload,
         callback_url: input.callback_url
       });
+      let response: Response;
       try {
-        const response = await fetch(options.n8nWebhookUrl, {
+        response = await fetch(options.n8nWebhookUrl, {
           method: "POST",
           headers: {
             "content-type": "application/json",
             "x-cgn-signature": signPayload(webhookPayload, options.n8nWebhookSecret)
           },
           body: webhookPayload,
-          signal: AbortSignal.timeout(15000)
+          signal: AbortSignal.timeout(15_000)
         });
-        if (!response.ok) {
-          request.log.error({ statusCode: response.status, jobId: job.id }, "n8n dispatch failed");
-          return reply.code(502).send({ error: "Job was queued but n8n dispatch failed; retry with the same idempotency_key" });
-        }
       } catch (error) {
-        request.log.error({ err: error, jobId: job.id }, "n8n dispatch request failed or timed out");
-        return reply.code(502).send({ error: "Job was queued but n8n could not be reached; retry with the same idempotency_key" });
+        request.log.error({ err: error, jobId: job.id }, "n8n dispatch timed out or could not be reached");
+        return reply.code(502).send({
+          error: "Job was queued but n8n dispatch failed; retry with the same idempotency_key"
+        });
+      }
+      if (!response.ok) {
+        request.log.error({ statusCode: response.status, jobId: job.id }, "n8n dispatch failed");
+        return reply.code(502).send({ error: "Job was queued but n8n dispatch failed; retry with the same idempotency_key" });
       }
     }
 
@@ -318,34 +444,13 @@ export function createApp(options: AppOptions): FastifyInstance {
         error_message: callback.status === "failed" ? callback.error_message : null
       })
       .eq("id", callback.job_id)
-      .in("status", ["queued", "running"])
       .select("id,project_id")
       .maybeSingle();
     if (jobError) {
       request.log.error({ err: jobError, jobId: callback.job_id }, "Could not update job from callback");
       return reply.code(500).send({ error: "Could not update job" });
     }
-
-    if (!job) {
-      const { data: existing, error: lookupError } = await options.supabase
-        .from("jobs")
-        .select("id,status")
-        .eq("id", callback.job_id)
-        .maybeSingle();
-      if (lookupError) {
-        request.log.error({ err: lookupError, jobId: callback.job_id }, "Could not verify callback state");
-        return reply.code(500).send({ error: "Could not verify job callback state" });
-      }
-      if (!existing) return reply.code(404).send({ error: "Job not found" });
-      if (existing.status === callback.status) {
-        return { job_id: existing.id, status: existing.status, duplicate: true };
-      }
-      return reply.code(409).send({
-        error: "Job is already terminal with a different status",
-        job_id: existing.id,
-        status: existing.status
-      });
-    }
+    if (!job) return reply.code(404).send({ error: "Job not found" });
 
     const { error: auditError } = await options.supabase.from("audit_logs").insert({
       project_id: job.project_id,

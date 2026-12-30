@@ -6,7 +6,7 @@ COPY packages ./packages
 COPY apps ./apps
 COPY workers ./workers
 COPY tsconfig.json ./
-RUN npm install --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 RUN npm run build --workspace @cgn/shared-types
 RUN npm run build --workspace @cgn/artifact-hub
 

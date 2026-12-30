@@ -1,60 +1,63 @@
 # CGNForce AI FinallyCore
 
-CGNForce AI FinallyCore is a modular monorepo for AI orchestration, artifact management, workflow automation and domain-specific worker applications.
+Modular monorepo for the CGN AI Center, Artifact Hub, job orchestration, workflow automation and worker adapters.
 
-## Quick start — Windows
+## Quick start (Docker)
 
-Requirements: Windows 10/11 x64, Git, Docker Desktop using Linux containers, WSL2 and Docker Compose v2.
+1. Install Git and Docker Desktop with WSL2 on Windows, or Docker Engine + Compose on Linux.
+2. Clone the repository and switch to the development branch:
 
-```powershell
-git clone https://github.com/MasterofCGN/CGNForce-AI-FinallyCore.git
-Set-Location CGNForce-AI-FinallyCore
-git switch cgn/identity-install-hardening-20261228
-Set-ExecutionPolicy -Scope Process Bypass
-.\scripts\install-windows.ps1
-```
+   ```bash
+   git clone https://github.com/MasterofCGN/cgn-ecosystem.git "CGNForce AI FinallyCore"
+   cd "CGNForce AI FinallyCore"
+   git checkout cgn/fullsystem-hardening
+   ```
 
-The installer creates local secrets in `.env`, selects an available host port for the AI Center, builds the Compose services and prints the initial Artifact Hub owner credentials. Keep `.env` private.
+3. On Windows, run `powershell -ExecutionPolicy Bypass -File .\\scripts\\install-windows.ps1` to create local secrets and start the stack. On Linux/macOS, copy `.env.example` to `.env`, replace every `CHANGE_ME` value, then run the commands below.
+4. Start the services (Linux/macOS):
 
-## Local service endpoints
+   ```bash
+   docker compose up -d --build
+   docker compose ps
+   ```
 
-- Artifact Hub: http://localhost:3001
-- CGN AI Center: http://localhost:<CGN_AI_CENTER_PORT> (default 3000; installer may select another available port)
-- n8n: http://localhost:5678
+5. Open:
+   - Artifact Hub: http://localhost:3001
+   - CGN AI Center: http://localhost:3000
+   - n8n: http://localhost:5678
 
-Check service state with `docker compose ps` and logs with `docker compose logs --tail=100`.
+Read [คู่มือติดตั้งภาษาไทย](docs/LOCAL_RUN_TH.md) for the exact environment variables, health checks, backup and security notes.
+Read [AI Workforce Architecture](docs/AI_WORKFORCE_TH.md) for 19 executable workforce profiles (16 core specialists plus Mirin, Chief Analyst Engineer and Fullbuild Promax), registry APIs, governance boundaries and current execution limitations. AI agent definitions are versioned in GitHub and stored operationally in Artifact Hub PostgreSQL; Base44 is not used to create or host agents. See [Free-tier AI Runtime](docs/AI_RUNTIME_FREE_TIER_TH.md) for Cloudflare Workers AI and Supabase options.
 
 ## Developer setup
 
 Requires Node.js 20+ and npm 10+.
 
 ```bash
+cp .env.example .env
 npm install
 npm run build
 npm run typecheck
 npm test
+npm run dev:api
 ```
 
-Apply `db/supabase/migrations/0001_init_cgn_core.sql` to the configured Supabase project before using database-backed AI Center endpoints.
+Run Artifact Hub separately with `npm run dev:artifact`. Apply `db/supabase/migrations/0001_init_cgn_core.sql` to your Supabase project before using database-backed AI Center endpoints.
 
 ## Architecture
 
-- `apps/cgn-ai-center`: API gateway, authentication boundary, job dispatch and artifact registry routes.
-- `apps/artifact-hub`: PostgreSQL-backed artifact catalog, version history and role-gated operations.
-- `apps/control-panel`: operational dashboard.
-- `packages/shared-types`: shared runtime contracts.
-- `packages/worker-runtime`: worker callback utilities.
-- `workers/*`: domain worker adapters.
-- `workflows/n8n`: importable automation workflows.
+- `apps/cgn-ai-center`: Fastify API gateway, authentication boundary, job dispatch and artifact registry routes.
+- `apps/artifact-hub`: Express API/UI, PostgreSQL-backed artifact catalog, version history and role-gated operations.
+- `packages/shared-types`: shared Zod contracts.
+- `packages/worker-runtime`: signed worker callback helper.
+- `apps/artifact-hub/src/agent-workforce.ts`: distinguished modular AI specialist catalog and deterministic task router (19 executable profiles: 16 core specialists + 3 project roles).
+- `apps/artifact-hub/src/agent-worker.ts`: persistent single-agent and sequential specialist team execution with bounded retry, handoff and audit.
+- `apps/control-panel/public/`: AI Workforce Command Deck for registry status, operator controls and team execution monitoring.
+- `workers/*`: worker adapters for CGNFlow, CGNMeta, CGNReel and Feline Universe.
+- `workflows/n8n`: starter workflow definitions.
 
-## Implementation boundary
+## Current implementation boundary
 
-A successful build or running container does not mean every product capability is complete. Worker adapters are not AI inference engines. Real LLM/video providers, affiliate APIs, social publishing, cloud storage and mobile/desktop integrations require provider credentials, approved account permissions and further implementation. Supabase migrations must be applied and n8n workflows imported/configured before end-to-end jobs can run.
+This branch hardens the workspace build order, dependency declarations, Docker deployment, Artifact Hub startup and secret handling. It does **not** claim that every product feature is complete. Worker packages are adapters, not bundled AI inference engines. Real LLM/video providers, Shopee Affiliate API, social publishing, Drive and mobile/desktop integrations require provider credentials, approved account permissions and additional implementation. The Supabase schema and n8n workflows must be applied/imported and configured before end-to-end jobs can run.
 
-Never commit `.env`, service-role keys, JWT secrets, OAuth tokens or provider credentials. Local Docker deployment is not a hosted 24/7 cloud service.
-
-## Project documentation
-
-- [Thai Windows/local deployment guide](docs/LOCAL_RUN_TH.md)
-- [Engineering handoff and verified status](docs/CGNFORCE_AI_FINALLYCORE_HANDOFF_TH.md)
-- [n8n workflow bundle guide](workflows/n8n/README.md)
+Do not expose service-role keys, JWT secrets or provider credentials in browser code or commit them to Git. Local Docker deployment does not provide free 24/7 cloud hosting.
