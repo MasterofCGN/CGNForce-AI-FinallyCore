@@ -74,3 +74,4 @@ docker compose down
 - เปลี่ยนรหัส Owner หลัง login ครั้งแรก และจำกัดการเข้าถึงพอร์ตฐานข้อมูล
 - ใช้ HTTPS/reverse proxy และจำกัด CORS origins ก่อนเปิดให้เข้าจากอินเทอร์เน็ต
 - สำรอง Docker volumes และ Supabase ก่อน migration/upgrade
+\n\n### Network exposure defaults\n\nDocker Compose binds CGN AI Center, Artifact Hub and n8n to `127.0.0.1` by default. This keeps API and automation ports off the LAN/WAN. If Android or another remote client must reach CGN AI Center, set `CGN_BIND_HOST=0.0.0.0` only when the host is protected by a firewall and a TLS reverse proxy; do not expose Artifact Hub or n8n directly. Set the Command Deck API Base URL to the HTTPS reverse-proxy URL.\n
