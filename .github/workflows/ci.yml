@@ -43,6 +43,8 @@ jobs:
       - name: Check Command Deck JavaScript syntax
         run: node --check apps/control-panel/public/control-panel.js
       - run: npm test
+      - name: Verify project skill registry and manifests
+        run: node scripts/verify-project-skills.mjs
       - name: Validate Docker Compose configuration
         run: |
           cp .env.example .env
