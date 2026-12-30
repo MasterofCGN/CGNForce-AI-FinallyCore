@@ -1,3 +1,37 @@
 $ErrorActionPreference = "Stop"
-
-Write-Error "Android packaging is not configured yet. Add a Capacitor app before building."
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js 20+ is required." }
+if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "npm was not found." }
+if (-not (Get-Command java -ErrorAction SilentlyContinue)) { throw "Install JDK 21 and set JAVA_HOME." }
+if (-not ($env:ANDROID_HOME -or $env:ANDROID_SDK_ROOT)) { throw "Install Android SDK and set ANDROID_HOME or ANDROID_SDK_ROOT." }
+if ([string]::IsNullOrWhiteSpace($env:ANDROID_HOME) -and $env:ANDROID_SDK_ROOT) { $env:ANDROID_HOME = $env:ANDROID_SDK_ROOT }
+$Stage = Join-Path $Root "apps\control-panel\public\baemoo-ai"
+$Android = Join-Path $Root "android"
+$Output = Join-Path $Root "dist\mobile"
+try {
+  npm install --no-save --no-package-lock --no-audit --no-fund @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7
+  if ($LASTEXITCODE -ne 0) { throw "Capacitor dependency installation failed." }
+  if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force }
+  New-Item -ItemType Directory -Path $Stage -Force | Out-Null
+  Copy-Item (Join-Path $Root "apps\baemoo-ai\public\*") $Stage -Recurse -Force
+  if (-not (Test-Path $Android)) {
+    npx cap add android
+    if ($LASTEXITCODE -ne 0) { throw "Capacitor could not generate Android project." }
+  }
+  npx cap sync android
+  if ($LASTEXITCODE -ne 0) { throw "Capacitor Android sync failed." }
+  Remove-Item $Stage -Recurse -Force
+  Push-Location $Android
+  try {
+    .\gradlew.bat assembleDebug
+    if ($LASTEXITCODE -ne 0) { throw "Gradle assembleDebug failed. Check Android SDK and JDK compatibility." }
+  } finally { Pop-Location }
+  New-Item -ItemType Directory -Path $Output -Force | Out-Null
+  $Apk = Join-Path $Android "app\build\outputs\apk\debug\app-debug.apk"
+  if (-not (Test-Path $Apk)) { throw "Gradle completed without app-debug.apk." }
+  Copy-Item $Apk (Join-Path $Output "CGNForce-AI-FinallyCore-debug.apk") -Force
+  Write-Host "BUILD SUCCESS: $(Join-Path $Output 'CGNForce-AI-FinallyCore-debug.apk')"
+} finally {
+  if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force }
+}
