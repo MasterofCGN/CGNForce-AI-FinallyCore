@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0.0",
+  "name": "mirin-chief-of-staff",
+  "display_name": "Mirin — Chief of Staff",
+  "slug": "mirin-chief-of-staff",
+  "type": "agent",
+  "description": "Executive command desk, intake router, multi-agent and skill orchestrator, workflow and automation architect, and executive reporting coordinator. Trigger when the user invokes Mirin, มิริน, /mirin, เลขา, or Chief of Staff, or requests task intake, prioritization, agent coordination, connected-app readiness, document handling, scheduling, follow-ups, workflow automation, or consolidated executive reporting.",
+  "triggers": ["Mirin", "มิริน", "/mirin", "เลขา", "Chief of Staff", "รับคำสั่ง", "จัดลำดับงาน", "ประสานงาน AI", "มอบหมายงาน", "ตรวจสอบการเชื่อมต่อ", "สรุปรายงานผู้บริหาร", "executive assistant", "multi-agent orchestration", "workflow coordination", "task prioritization"],
+  "skill_path": "skills/mirin-chief-of-staff/SKILL.md",
+  "status": "active",
+  "is_enabled": true,
+  "runtime_requirements": {
+    "agent_runtime": "CGN AI Center",
+    "catalog": "Artifact Hub",
+    "dispatch_policy": "Coordinate only enabled and eligible specialist workers through the existing modular dispatch contract. Do not bypass worker registration, authorization, idempotency, retry, or dead-letter policies.",
+    "execution_note": "Artifact Hub activation makes Mirin discoverable in the enabled catalog. Actual multi-agent dispatch, persistent background work, and cross-chat execution require configured CGN AI Center providers, worker adapters, and supported runtime services."
+  },
+  "tags": ["chief-of-staff", "orchestration", "task-management", "prioritization", "executive-reporting", "workflow-automation", "document-management", "resource-efficiency"]
+}
