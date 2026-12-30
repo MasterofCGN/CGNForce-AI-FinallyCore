@@ -49,6 +49,9 @@
             <span class="nav-icon">✧</span><span>AI Workforce</span><kbd>06</kbd>
           </button>
           <a class="nav-item" href="/baemoo-ai/"><span class="nav-icon">✦</span><span>BaeMoo AI</span><kbd>07</kbd></a>
+          <button class="nav-item" data-page="settings" aria-label="Settings and connections">
+            <span class="nav-icon">⚙</span><span>Settings & Connections</span><kbd>08</kbd>
+          </button>
         </nav>
 
         <div class="nav-label systems-label">SYSTEM MODULES</div>
@@ -386,6 +389,55 @@
             </div>
             <div class="artifact-note"><span class="note-icon">◈</span><span>ไฟล์จริงเก็บใน Supabase Storage หรือ Google Drive; Artifact Vault เก็บ URL, SHA-256, metadata และประวัติ version</span></div>
             <div class="panel table-panel"><div id="artifacts-table" class="table-wrap"><div class="empty-state"><span class="empty-glyph">◈</span><strong>คลัง Artifact พร้อมค้นหา</strong><span>ค้นหาด้วย key หรือ metadata เมื่อเชื่อมต่อ API แล้ว</span></div></div></div>
+          </section>
+
+          <section class="page-section" id="page-settings">
+            <div class="page-title-row">
+              <div><div class="eyebrow"><span class="eyebrow-line"></span> PLATFORM CONTROL PLANE</div><h1>Settings <span class="gradient-text">& Connections</span></h1><p class="hero-subtitle">ตรวจสอบการเชื่อมต่อ สิทธิ์ และความพร้อมของ AI Runtime โดยไม่เปิดเผย Secret ใน Browser</p></div>
+              <button class="secondary-button" id="settings-refresh-button" type="button">⟳ ตรวจสอบสถานะ</button>
+            </div>
+            <div class="settings-grid">
+              <article class="panel settings-card">
+                <div class="panel-heading"><div><span class="section-kicker">API GATEWAY</span><h2>การเชื่อมต่อ API</h2></div><span id="settings-auth-state" class="workforce-run-state">ยังไม่เชื่อมต่อ</span></div>
+                <p class="settings-value" id="settings-api-endpoint">Same-origin / Desktop local proxy</p>
+                <p class="settings-help">ใช้ Supabase user access token เท่านั้น ห้ามใส่ service-role key หรือ provider secret ในอุปกรณ์ผู้ใช้</p>
+                <button class="primary-button" id="settings-change-api" type="button">ตั้งค่า Endpoint / Access Token</button>
+                <div class="settings-meta"><span>Identity</span><strong id="settings-identity">ยังไม่ตรวจสอบ</strong></div>
+                <div class="settings-meta"><span>Role</span><strong id="settings-role">—</strong></div>
+              </article>
+              <article class="panel settings-card">
+                <div class="panel-heading"><div><span class="section-kicker">AI EXECUTION</span><h2>AI Workforce Runtime</h2></div><span id="settings-runtime-state" class="workforce-run-state">UNKNOWN</span></div>
+                <div class="settings-status-list">
+                  <div class="settings-meta"><span>Worker process</span><strong id="settings-worker-state">ไม่ทราบสถานะ</strong></div>
+                  <div class="settings-meta"><span>Provider credentials</span><strong id="settings-provider-state">ไม่ทราบสถานะ</strong></div>
+                  <div class="settings-meta"><span>Data processing approval</span><strong id="settings-approval-state">ไม่ทราบสถานะ</strong></div>
+                  <div class="settings-meta"><span>Specialists enabled</span><strong id="settings-agent-count">—</strong></div>
+                </div>
+                <p class="settings-help">Provider keys ถูกอ่านจาก Server Environment เท่านั้น การเปิดใช้งาน inference ต้องผ่านการอนุมัติข้อมูลและการตั้งค่าของผู้ดูแลระบบ</p>
+                <a class="settings-doc-link" href="/docs/AI_RUNTIME_FREE_TIER_TH.md" target="_blank" rel="noreferrer">คู่มือตั้งค่า AI Runtime ↗</a>
+              </article>
+              <article class="panel settings-card">
+                <div class="panel-heading"><div><span class="section-kicker">PLATFORM SERVICES</span><h2>บริการที่เชื่อมต่อ</h2></div></div>
+                <div class="settings-meta"><span>CGN AI Center</span><strong>API Gateway</strong></div>
+                <div class="settings-meta"><span>Artifact Hub / PostgreSQL</span><strong>ตรวจผ่าน Runtime API</strong></div>
+                <div class="settings-meta"><span>Supabase Auth / Database</span><strong>ใช้ Server Configuration</strong></div>
+                <div class="settings-meta"><span>n8n Automation</span><strong>ต้อง Import + Activate Workflow</strong></div>
+                <div class="settings-meta"><span>Cloudflare Workers AI</span><strong>ต้องตั้งค่า Provider Secret</strong></div>
+                <p class="settings-help">รายการนี้แยกสถานะที่ API ตรวจยืนยันได้ออกจากบริการที่ต้องตั้งค่าภายนอก ไม่ถือว่าบริการพร้อมเพียงเพราะมี manifest อยู่ใน Repository</p>
+              </article>
+              <article class="panel settings-card">
+                <div class="panel-heading"><div><span class="section-kicker">SECURITY & GOVERNANCE</span><h2>ความปลอดภัย</h2></div></div>
+                <ul class="settings-security-list">
+                  <li>Access token เก็บใน sessionStorage และล้างเมื่อปิด session</li>
+                  <li>API endpoint เก็บใน localStorage เฉพาะ URL ไม่มี credential</li>
+                  <li>Provider keys, JWT secret และ webhook secret ต้องอยู่ฝั่ง Server</li>
+                  <li>Paid inference ต้องเปิดใช้โดยผู้ดูแลและได้รับอนุมัติ data policy</li>
+                  <li>การเปิดใช้ Specialist ต้องใช้สิทธิ์ owner/admin</li>
+                </ul>
+                <button class="secondary-button" id="settings-disconnect" type="button">ตัดการเชื่อมต่อและล้าง Session</button>
+              </article>
+            </div>
+            <p class="settings-runtime-note" id="settings-runtime-note" role="status" aria-live="polite">เชื่อมต่อ API เพื่ออ่านสถานะ runtime แบบสด</p>
           </section>
 
           <section class="page-section" id="page-guide">
