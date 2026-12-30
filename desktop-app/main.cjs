@@ -59,7 +59,7 @@ async function proxyApi(request, response, apiBase) {
   if (target.origin !== apiBase.origin) return sendJson(response, 400, { error: "Invalid API proxy target" });
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
-    if (["host", "connection", "content-length", "transfer-encoding"].includes(name)) continue;
+    if (["host", "origin", "connection", "content-length", "transfer-encoding"].includes(name)) continue;
     if (Array.isArray(value)) headers.set(name, value.join(", "));
     else if (value !== undefined) headers.set(name, String(value));
   }
