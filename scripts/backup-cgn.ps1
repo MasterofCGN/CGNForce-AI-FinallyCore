@@ -1,0 +1,85 @@
+[CmdletBinding()]
+param(
+    [string]$Destination = (Join-Path (Get-Location) "backups"),
+    [switch]$IncludeEnvironmentFile
+)
+
+$ErrorActionPreference = "Stop"
+
+function Invoke-Docker {
+    param([Parameter(Mandatory = $true)][string[]]$Arguments)
+    & docker @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "Docker command failed (exit $LASTEXITCODE): docker $($Arguments -join ' ')"
+    }
+}
+
+function Get-EnvValue {
+    param([string]$Key, [string]$Default)
+    $line = Get-Content ".env" | Where-Object { $_ -match ("^" + [regex]::Escape($Key) + "=") } | Select-Object -Last 1
+    if (-not $line) { return $Default }
+    return $line.Substring($Key.Length + 1).Trim().Trim('"').Trim("'")
+}
+
+if (-not (Test-Path ".env")) { throw "Missing .env. Run scripts/install-windows.ps1 first." }
+if (-not (Test-Path $Destination)) {
+    New-Item -ItemType Directory -Path $Destination -Force | Out-Null
+}
+Invoke-Docker @("compose", "version")
+
+$dbUser = Get-EnvValue "ARTIFACT_DB_USER" "cgn"
+$dbName = Get-EnvValue "ARTIFACT_DB_NAME" "cgn_artifacts"
+if ($dbUser -notmatch "^[A-Za-z0-9_-]+$" -or $dbName -notmatch "^[A-Za-z0-9_-]+$") {
+    throw "Database user/name contains unsupported characters."
+}
+
+Invoke-Docker @("compose", "up", "-d", "artifact-db", "n8n")
+$dbReady = $false
+for ($attempt = 0; $attempt -lt 45; $attempt++) {
+    & docker compose exec -T artifact-db pg_isready -U $dbUser -d $dbName | Out-Null
+    if ($LASTEXITCODE -eq 0) { $dbReady = $true; break }
+    Start-Sleep -Seconds 2
+}
+if (-not $dbReady) { throw "PostgreSQL did not become ready; inspect docker compose logs artifact-db." }
+
+$timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$backupPath = Join-Path (Resolve-Path $Destination).Path $timestamp
+New-Item -ItemType Directory -Path $backupPath -Force | Out-Null
+
+$dbId = (& docker compose ps -q artifact-db).Trim()
+$n8nId = (& docker compose ps -q n8n).Trim()
+if (-not $dbId -or -not $n8nId) { throw "PostgreSQL or n8n container is not running." }
+
+$inspectJson = (& docker inspect $n8nId) -join "`n"
+if ($LASTEXITCODE -ne 0) { throw "Could not inspect n8n container." }
+$inspect = $inspectJson | ConvertFrom-Json
+$n8nMount = $inspect[0].Mounts | Where-Object { $_.Destination -eq "/home/node/.n8n" -and $_.Type -eq "volume" } | Select-Object -First 1
+if (-not $n8nMount -or -not $n8nMount.Name) { throw "Could not identify the n8n persistent volume." }
+
+$containerDump = "/tmp/cgn-backup-$timestamp.dump"
+Invoke-Docker @("compose", "exec", "-T", "artifact-db", "pg_dump", "-U", $dbUser, "-d", $dbName, "-Fc", "-f", $containerDump)
+Invoke-Docker @("cp", "${dbId}:$containerDump", (Join-Path $backupPath "artifact-db.dump"))
+Invoke-Docker @("compose", "exec", "-T", "artifact-db", "rm", "-f", $containerDump)
+
+Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data:ro", "-v", "$($backupPath):/backup", "alpine:3.20", "tar", "-czf", "/backup/n8n-data.tar.gz", "-C", "/data", ".")
+
+$manifest = [ordered]@{
+    product = "CGNForce AI FinallyCore"
+    created_at_utc = (Get-Date).ToUniversalTime().ToString("o")
+    database = $dbName
+    database_user = $dbUser
+    database_dump = "artifact-db.dump"
+    n8n_archive = "n8n-data.tar.gz"
+    n8n_volume = $n8nMount.Name
+    environment_file_included = [bool]$IncludeEnvironmentFile
+    note = "Keep this backup private. Provider secrets and .env are excluded unless explicitly requested."
+}
+$manifest | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $backupPath "manifest.json") -Encoding UTF8
+
+if ($IncludeEnvironmentFile) {
+    Copy-Item ".env" (Join-Path $backupPath ".env.private") -Force
+    Write-Warning "A private environment file was included. Restrict access to this backup directory."
+}
+
+Write-Host "Backup completed: $backupPath" -ForegroundColor Green
+Write-Host "Files: artifact-db.dump, n8n-data.tar.gz, manifest.json"
