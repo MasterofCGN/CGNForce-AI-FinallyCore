@@ -34,6 +34,17 @@ async function request(path, options = {}) {
   return body;
 }
 
+async function readRuntimeProfile(headers, slug) {
+  const result = await request("/api/agents/" + encodeURIComponent(slug), { headers });
+  if (result?.agent?.slug !== slug) {
+    throw new Error("Registered artifact but the runtime profile is missing; deploy the release that seeds this agent catalog");
+  }
+  return {
+    status: result.agent.status,
+    is_enabled: result.agent.is_enabled
+  };
+}
+
 async function main() {
   requireEnv(email, "ARTIFACT_HUB_EMAIL or ADMIN_EMAIL");
   requireEnv(password, "ARTIFACT_HUB_PASSWORD or ADMIN_PASSWORD");
@@ -48,19 +59,19 @@ async function main() {
   const artifact = { name: manifest.display_name, slug: manifest.slug, type: "agent", description: manifest.description, content: { manifest, instructions }, tags: manifest.tags, status: "active", is_enabled: true };
   if (existing?.id) {
     const saved = await request("/api/artifacts/" + encodeURIComponent(existing.id), { method: "PUT", headers, body: JSON.stringify(artifact) });
-    process.stdout.write(JSON.stringify({ action: "updated", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled }) + "\n");
+    process.stdout.write(JSON.stringify({ action: "updated", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled, runtime: await readRuntimeProfile(headers, manifest.slug) }) + "\n");
     return;
   }
   try {
     const saved = await request("/api/artifacts", { method: "POST", headers, body: JSON.stringify(artifact) });
-    process.stdout.write(JSON.stringify({ action: "created", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled }) + "\n");
+    process.stdout.write(JSON.stringify({ action: "created", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled, runtime: await readRuntimeProfile(headers, manifest.slug) }) + "\n");
   } catch (error) {
     if (error.status !== 409) throw error;
     const refreshed = await request("/api/artifacts?" + query, { headers });
     const raced = (refreshed.items ?? []).find((item) => item.slug === manifest.slug);
     if (!raced?.id) throw error;
     const saved = await request("/api/artifacts/" + encodeURIComponent(raced.id), { method: "PUT", headers, body: JSON.stringify(artifact) });
-    process.stdout.write(JSON.stringify({ action: "updated-after-conflict", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled }) + "\n");
+    process.stdout.write(JSON.stringify({ action: "updated-after-conflict", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled, runtime: await readRuntimeProfile(headers, manifest.slug) }) + "\n");
   }
 }
 
