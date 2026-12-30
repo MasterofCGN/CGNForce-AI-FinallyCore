@@ -179,6 +179,30 @@ export async function initDb(): Promise<void> {
         ADD COLUMN IF NOT EXISTS depends_on_run_id UUID REFERENCES ai_agent_runs(id) ON DELETE SET NULL;
       CREATE INDEX IF NOT EXISTS ai_agent_runs_workforce_order_idx
         ON ai_agent_runs(workforce_run_id, step_index);
+
+      CREATE TABLE IF NOT EXISTS baemoo_conversations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title TEXT NOT NULL DEFAULT 'New conversation' CHECK (length(title) BETWEEN 1 AND 120),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS baemoo_conversations_owner_updated_idx
+        ON baemoo_conversations(user_id, updated_at DESC);
+
+      CREATE TABLE IF NOT EXISTS baemoo_messages (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        conversation_id UUID NOT NULL REFERENCES baemoo_conversations(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+        content TEXT NOT NULL CHECK (length(content) BETWEEN 1 AND 50000),
+        provider_model TEXT,
+        prompt_tokens INTEGER CHECK (prompt_tokens IS NULL OR prompt_tokens >= 0),
+        completion_tokens INTEGER CHECK (completion_tokens IS NULL OR completion_tokens >= 0),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS baemoo_messages_conversation_created_idx
+        ON baemoo_messages(conversation_id, created_at);
     `);
 
     const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
