@@ -6,6 +6,8 @@ if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "npm was not f
 if (-not (Get-Command java -ErrorAction SilentlyContinue)) { throw "Install JDK 21 and set JAVA_HOME." }
 if (-not ($env:ANDROID_HOME -or $env:ANDROID_SDK_ROOT)) { throw "Install Android SDK and set ANDROID_HOME or ANDROID_SDK_ROOT." }
 if ([string]::IsNullOrWhiteSpace($env:ANDROID_HOME) -and $env:ANDROID_SDK_ROOT) { $env:ANDROID_HOME = $env:ANDROID_SDK_ROOT }
+npm ci --no-audit --no-fund
+if ($LASTEXITCODE -ne 0) { throw "Root workspace npm ci failed." }
 $Stage = Join-Path $Root "apps\control-panel\public\baemoo-ai"
 $Android = Join-Path $Root "android"
 $Output = Join-Path $Root "dist\mobile"
