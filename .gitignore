@@ -2,6 +2,9 @@ node_modules/
 dist/
 android/
 coverage/
+backups/
+*.dump
+*.tar.gz
 .env
 .env.*
 !.env.example
