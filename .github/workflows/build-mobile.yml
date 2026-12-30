@@ -1,18 +1,48 @@
-name: Build Mobile (optional)
-
+name: Build Android APK
 on:
+  push:
+    branches: [main, cgn/fullsystem-hardening, release/reconcile-packaging]
+    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "capacitor.config.json", "scripts/build-mobile.ps1", ".github/workflows/build-mobile.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "capacitor.config.json", "scripts/build-mobile.ps1", ".github/workflows/build-mobile.yml"]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   package:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: ./scripts/build-mobile.ps1
-        shell: pwsh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Install Capacitor toolchain
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7
+      - name: Stage companion app
+        run: |
+          mkdir -p apps/control-panel/public/baemoo-ai
+          cp -R apps/baemoo-ai/public/. apps/control-panel/public/baemoo-ai/
+      - name: Generate and synchronize Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+      - name: Build installable debug APK
+        run: |
+          mkdir -p dist/mobile
+          cd android
+          ./gradlew --no-daemon assembleDebug
+          cd ..
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/mobile/CGNForce-AI-FinallyCore-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CGNForce-AI-FinallyCore-Android-APK
+          path: dist/mobile/*.apk
+          if-no-files-found: error
+          retention-days: 14
