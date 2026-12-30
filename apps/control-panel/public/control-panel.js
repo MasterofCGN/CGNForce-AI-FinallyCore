@@ -44,7 +44,8 @@
     workforceRunId: sessionStorage.getItem("cgn.workforceRunId") || null,
     workforceRun: null,
     workforcePollTimer: null,
-    workforceLoading: false
+    workforceLoading: false,
+    settingsLoading: false
   };
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -656,11 +657,57 @@
     $$(".main-nav .nav-item, .module-nav .nav-item, .help-link").forEach((button) => {
       button.classList.toggle("active", button.dataset.page === page);
     });
-    const labels = { overview: "ภาพรวมระบบ", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์" };
+    const labels = { overview: "ภาพรวมระบบ", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", settings: "Settings & Connections" };
     $("#breadcrumb-current").textContent = labels[page] || page;
     if (page === "projects" && token()) loadProjects().catch((error) => showToast(error.message, "error"));
     if (page === "jobs" && token()) loadJobs().catch((error) => showToast(error.message, "error"));
     if (page === "workforce") void loadWorkforce();
+    if (page === "settings") void loadSettings();
+  }
+
+  async function loadSettings() {
+    const endpoint = apiBase() || "Same-origin / Desktop local proxy";
+    $("#settings-api-endpoint").textContent = endpoint;
+    if (!token()) {
+      $("#settings-auth-state").textContent = "NOT CONNECTED";
+      $("#settings-identity").textContent = "ยังไม่เชื่อมต่อ";
+      $("#settings-role").textContent = "—";
+      $("#settings-runtime-state").textContent = "LOCKED";
+      $("#settings-worker-state").textContent = "รอ Access Token";
+      $("#settings-provider-state").textContent = "รอ Access Token";
+      $("#settings-approval-state").textContent = "รอ Access Token";
+      $("#settings-agent-count").textContent = "—";
+      $("#settings-runtime-note").textContent = "ตั้งค่า API Base URL และ Supabase user access token เพื่ออ่านสถานะจริง";
+      return;
+    }
+    if (state.settingsLoading) return;
+    state.settingsLoading = true;
+    $("#settings-runtime-note").textContent = "กำลังตรวจสอบ Identity และ AI Runtime…";
+    try {
+      const [identity, runtime] = await Promise.all([
+        api("/api/v1/workforce/me"),
+        api("/api/v1/workforce/status")
+      ]);
+      $("#settings-auth-state").textContent = "CONNECTED";
+      $("#settings-identity").textContent = identity.email || identity.id || "Verified user";
+      $("#settings-role").textContent = identity.role || "viewer";
+      const ready = Boolean(runtime.inference_ready);
+      $("#settings-runtime-state").textContent = ready ? "READY" : "GATED";
+      $("#settings-worker-state").textContent = runtime.worker_enabled ? "ENABLED" : "DISABLED";
+      $("#settings-provider-state").textContent = runtime.provider_configured ? "CONFIGURED" : "MISSING";
+      $("#settings-approval-state").textContent = runtime.provider_data_approved ? "APPROVED" : "PENDING";
+      $("#settings-agent-count").textContent = String(runtime.active_agents ?? 0) + " / " + String(runtime.total_agents ?? 0);
+      $("#settings-runtime-note").textContent = ready
+        ? "AI Runtime พร้อมรับงานตามสิทธิ์และนโยบายที่ตั้งค่าไว้"
+        : "Runtime ยังถูก Gate: ตรวจสอบ Worker, Provider credentials และ Data approval ฝั่ง Server";
+    } catch (error) {
+      $("#settings-auth-state").textContent = "AUTH ERROR";
+      $("#settings-runtime-state").textContent = "UNAVAILABLE";
+      $("#settings-runtime-note").textContent = error.message || "ไม่สามารถตรวจสอบ Runtime ได้";
+      showToast("ตรวจสอบ Settings ไม่สำเร็จ: " + (error.message || "API unavailable"), "error");
+    } finally {
+      state.settingsLoading = false;
+    }
   }
 
   function openModal(id) {
@@ -794,8 +841,23 @@
       if (nav) navigate(nav.dataset.page);
       const go = event.target.closest("[data-go]");
       if (go) navigate(go.dataset.go);
-      if (event.target.closest("#connect-button, #header-connect, #banner-connect, #settings-button")) {
+      if (event.target.closest("#connect-button, #header-connect, #banner-connect")) {
         openModal("connect-modal");
+      }
+      if (event.target.closest("#settings-button")) navigate("settings");
+      if (event.target.closest("#settings-change-api")) openModal("connect-modal");
+      if (event.target.closest("#settings-refresh-button")) void loadSettings();
+      if (event.target.closest("#settings-disconnect")) {
+        sessionStorage.removeItem(TOKEN_KEY);
+        state.workforceIdentity = null;
+        state.workforceAgents = [];
+        if (state.workforcePollTimer) window.clearTimeout(state.workforcePollTimer);
+        state.workforcePollTimer = null;
+        state.workforceRunId = null;
+        sessionStorage.removeItem("cgn.workforceRunId");
+        setConnected(false);
+        void loadSettings();
+        showToast("ล้าง Access Token และ Session แล้ว");
       }
       if (event.target.closest("#new-job-button, #jobs-new-button")) {
         if (!token()) return openModal("connect-modal");
