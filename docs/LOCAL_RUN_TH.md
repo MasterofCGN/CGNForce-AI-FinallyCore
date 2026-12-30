@@ -1,4 +1,4 @@
-# คู่มือติดตั้ง CGN Ecosystem (Local / Docker)
+# คู่มือติดตั้ง CGNForce AI FinallyCore (Local / Docker)
 
 > สถานะ: deployment foundation บน branch `cgn/fullsystem-hardening`. ต้องตั้งค่า Supabase และ secrets ก่อนใช้งาน API จริง ส่วน AI providers, Shopee Affiliate และ social publishing ต้องใส่ credentials/สิทธิ์จากเจ้าของบัญชีเอง
 
@@ -14,9 +14,9 @@
 ## 2. ดาวน์โหลดและตั้งค่า
 
 ```bash
-git clone https://github.com/MasterofCGN/cgn-ecosystem.git
+git clone https://github.com/MasterofCGN/CGNForce-AI-FinallyCore.git
 cd cgn-ecosystem
-git checkout cgn/fullsystem-hardening
+git checkout main
 cp .env.example .env
 ```
 
