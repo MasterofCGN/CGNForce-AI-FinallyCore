@@ -20,12 +20,13 @@
   const escapeText = (value) => String(value ?? "");
 
   async function api(path, options = {}) {
-    const headers = new Headers(options.headers || {});
+    const { timeoutMs = 15000, ...requestOptions } = options;
+    const headers = new Headers(requestOptions.headers || {});
     if (token()) headers.set("authorization", "Bearer " + token());
-    if (options.body && !headers.has("content-type")) headers.set("content-type", "application/json");
+    if (requestOptions.body && !headers.has("content-type")) headers.set("content-type", "application/json");
     const base = apiBase();
     const endpoint = base ? new URL(path, base + "/").toString() : path;
-    const response = await fetch(endpoint, { ...options, headers, signal: AbortSignal.timeout(15000) });
+    const response = await fetch(endpoint, { ...requestOptions, headers, signal: AbortSignal.timeout(timeoutMs) });
     const contentType = response.headers.get("content-type") || "";
     const payload = contentType.includes("application/json") ? await response.json() : await response.text();
     if (!response.ok) {
@@ -163,7 +164,8 @@
     try {
       const payload = await api("/api/v1/baemoo/conversations/" + encodeURIComponent(state.conversationId) + "/messages", {
         method: "POST",
-        body: JSON.stringify({ message })
+        body: JSON.stringify({ message }),
+        timeoutMs: 210000
       });
       state.messages.push(payload.assistant_message);
       renderMessages();
