@@ -1,3 +1,16 @@
 $ErrorActionPreference = "Stop"
-
-Write-Error "Desktop packaging is not configured yet. Add an Electron or Tauri app before building."
+$Root = Split-Path -Parent $PSScriptRoot
+$Desktop = Join-Path $Root "desktop-app"
+$Output = Join-Path $Root "dist\desktop"
+Set-Location $Desktop
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js 20+ is required." }
+if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "npm was not found." }
+$NodeMajor = [int]((node -p "process.versions.node.split('.')[0]"))
+if ($NodeMajor -lt 20) { throw "Node.js 20+ is required; detected $NodeMajor." }
+npm install --no-audit --no-fund
+if ($LASTEXITCODE -ne 0) { throw "Electron dependency installation failed." }
+npm run dist
+if ($LASTEXITCODE -ne 0) { throw "Electron Builder failed." }
+$Installer = Get-ChildItem -Path $Output -Filter "*.exe" -File | Select-Object -First 1
+if (-not $Installer) { throw "No EXE artifact was found in $Output." }
+Write-Host "BUILD SUCCESS: $($Installer.FullName)"
