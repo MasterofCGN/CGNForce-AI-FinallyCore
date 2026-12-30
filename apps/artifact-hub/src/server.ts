@@ -295,6 +295,18 @@ app.post("/api/baemoo/conversations/:id/messages", auth, async (req: AuthReq, re
   if (!conversation.rowCount) return res.status(404).json({ error: "Conversation not found" });
 
   const task = parsed.data.message.trim();
+  try {
+    validateAgentContext({ message: task });
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Message contains unsupported content" });
+  }
+  const usage = await pool.query(
+    "SELECT count(*)::integer AS daily_count FROM baemoo_messages WHERE user_id=$1 AND role='user' AND created_at >= now() - interval '24 hours'",
+    [req.user!.id]
+  );
+  if (usage.rows[0].daily_count >= readAgentDailyRunLimit()) {
+    return res.status(429).json({ error: "The per-user 24-hour BaeMoo message budget has been reached" });
+  }
   const historyResult = await pool.query(
     "SELECT role,content FROM (SELECT role,content,created_at FROM baemoo_messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT 12) recent ORDER BY created_at ASC",
     [conversationId]
