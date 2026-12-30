@@ -1,32 +1,33 @@
 # CGN Ecosystem System Inventory and Agent Import Status
-Updated: 2026-12-29
+Updated: 2026-12-30
 Repository: MasterofCGN/CGNForce-AI-FinallyCore
-Branch inspected: cgn/fullsystem-hardening
+Canonical branch: main
+This inventory is a source-level status report; runtime/provider readiness must be verified separately.
 
 ## Executive finding
-The repository contains source for the core API, Artifact Hub, a control-panel UI, and three named worker adapters. It does not establish that all modules are deployed, connected to external AI/media/affiliate providers, or production-operational. This inventory separates repository presence from runtime readiness.
+The repository now contains the modular API, Artifact Hub workforce runtime, Command Deck, BaeMoo authenticated chat, desktop/mobile packaging and n8n starter workflows. It does not establish that external AI/media/affiliate providers are configured or that the domain workers are deployed. This inventory separates implemented source, configured integrations and verified runtime behavior.
 
 ## Application inventory
 
 | System | Repository path | Evidence in current branch | Honest status |
 |---|---|---|---|
 | CGN AI Center | apps/cgn-ai-center | Fastify API, Supabase client, health/projects/jobs/artifacts routes, signed callback, n8n dispatch configuration | API source present; provider/model gateway and live Supabase runtime require separate verification |
-| Artifact Hub | apps/artifact-hub | Express API/UI, PostgreSQL, login/RBAC, artifact CRUD, version snapshots, activity log, n8n catalog/dispatch | Source present; current DB schema has artifacts.status/version but no is_enabled field |
+| Artifact Hub | apps/artifact-hub | Express API, PostgreSQL, login/RBAC, artifact CRUD/version snapshots, activity log, is_enabled controls, 19-agent registry, durable AI queue, retries/DLQ, BaeMoo conversation storage | Core API/runtime implemented; live inference remains gated by server provider credentials, data approval and administrator activation |
 | CGNMeta | workers/cgnmeta-auto-bot | TypeScript worker wrapper delegates to worker-runtime and expects syncAffiliateFeed callback | Adapter scaffold only; no built-in Shopee API integration/feed implementation confirmed |
 | CGNReel | workers/cgnreel-auto-bot | TypeScript worker wrapper expects createAndPublishReel callback | Adapter scaffold only; no video generation/render/publishing provider implementation confirmed |
 | Feline Universe | workers/feline-universe | TypeScript worker wrapper expects generateConsistentCast callback | Adapter scaffold only; no image/video/audio provider or full production pipeline confirmed |
-| Monitor / Overview | apps/control-panel | Static HTML/CSS/JS dashboard, overview, module map, projects, job monitor, artifact vault, API connection modal; polling refresh every 5 seconds | UI source present; requires live API/auth and deployment |
+| Command Deck / Monitor | apps/control-panel | Responsive dashboard, module map, projects, jobs, artifact vault, AI Workforce, Settings & Connections, live runtime status, token-safe API connection | UI source present and packaged; live service data requires API/auth and deployment |
 | Command Deck | Project baseline port 3002 | Project-chat architecture identifies Command Deck at port 3002; control-panel source is present | Docker Compose inspected does not define a control-panel/Command Deck service; port 3002 deployment not confirmed |
-| Workflow automation | workflows/n8n | starter workflows and docs describe import/configuration | Import, credentials, activation and public callback are not confirmed |
+| Workflow automation | workflows/n8n + apps/artifact-hub/n8n | cgn-job loop, operations workflows, artifact intake; compose URLs aligned to webhook paths | Workflow JSON is present but remains inactive until imported, worker endpoint/signature configured and callback tested |
 
 ## Verified integration boundaries
 - AI Center requires SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CGN_WEBHOOK_SECRET, N8N_WEBHOOK_URL and N8N_WEBHOOK_SECRET.
 - AI Center uses Supabase server-side credentials and exposes health, project, job, artifact and signed callback paths.
 - Artifact Hub requires PostgreSQL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD and N8N_WEBHOOK_SECRET. Its API has authenticated artifact CRUD and version history.
-- The current Artifact Hub artifacts schema has name, slug, type, description, JSONB content, tags, status, version, owner_id and timestamps. The API accepts artifact types agent, skill, prompt, workflow, model, tool, knowledge, template, output and shared. It does not currently implement is_enabled in the inspected schema/API.
-- Control Panel reads API health and authenticated projects/jobs/artifacts. It uses a browser session token; do not paste a Supabase service-role key or provider secret into the browser.
-- docker-compose.yml currently defines artifact-db, artifact-hub, cgn-ai-center and n8n. It does not define CGNMeta, CGNReel, Feline Universe worker services or the control-panel/Command Deck service.
-- The worker templates are wrappers around packages/worker-runtime. Each expects an injected provider/business callback; wrappers do not themselves implement external provider operations.
+- Artifact Hub artifacts include is_enabled, version snapshots and role-gated controls. The AI Workforce registry and durable queue are separate from the generic artifact catalog.
+- Command Deck reads authenticated projects/jobs/artifacts and AI Workforce status. Access tokens are session-scoped; provider secrets and Supabase service-role keys remain server-side. Settings & Connections displays live worker/provider/data-approval gates.
+- docker-compose.yml defines artifact-db, artifact-hub, cgn-ai-center and n8n. Service ports bind to loopback by default. It does not yet deploy CGNMeta, CGNReel, Feline Universe or a MultiPhone service as independent containers.
+- The worker templates are wrappers around packages/worker-runtime. They provide job/callback contracts but still require real provider/business callbacks and hosting. They do not prove Shopee publishing, video generation or device automation is operational.
 
 ## Agent definitions imported from supplied documents
 The following role/skill files are version-controlled under docs/agents:
@@ -38,14 +39,14 @@ The following role/skill files are version-controlled under docs/agents:
 
 These files are prepared for Artifact Hub registration and use by a compatible agent runtime. Git commit alone does not register them in Artifact Hub or install them as ChatGPT custom skills. Artifact Hub runtime registration still requires an authenticated owner/admin action or a dedicated import endpoint.
 
-## Recommended P0/P1 implementation sequence
-1. Align Artifact Hub schema/API with the project contract by adding is_enabled, manifest validation, semantic version fields and guarded enable/disable operations.
-2. Add an authenticated bulk import endpoint or idempotent seed/import command for docs/agents definitions; create initial version snapshots and keep all newly imported agents disabled until smoke-tested.
-3. Connect AI Center to provider adapters (OpenAI/Gemini/Anthropic/DeepSeek or compatible providers) using server-side secret storage, model allowlists, timeouts, quota and audit logging.
-4. Deploy the control-panel/Command Deck service on port 3002 and verify its live health/auth/job/worker/agent telemetry.
-5. Implement actual CGNMeta provider integration only with approved official API access; implement CGNReel and Feline Universe generation/render/publish adapters with configured providers and durable job state.
-6. Add worker registration/heartbeat, availability view, bounded retries, dead-letter handling and watchdog; verify callbacks end-to-end.
-7. Add a true system overview endpoint that aggregates service health, workers, agent enablement, queue depth, success/failure rates, retries, provider quota/cost and recent audit events.
+## Remaining P0/P1 implementation sequence
+1. Complete live provider verification with the operator's Cloudflare/API credentials, model allowlist, data approval and one low-risk BaeMoo + AI Workforce inference run.
+2. Import and configure n8n workflows, set CGN_WORKER_WEBHOOK_URL and CGN_WORKER_SIGNATURE, then prove a signed job callback end-to-end.
+3. Implement and deploy real CGNMeta official affiliate API, CGNFlow/CGNReel media generation/rendering and Feline Universe provider adapters only after the relevant accounts, permissions and credentials are supplied.
+4. Implement worker registration/heartbeat, availability telemetry, watchdog and retry/dead-letter monitoring for domain workers.
+5. Add a system overview endpoint aggregating service health, worker state, queue depth, run outcomes, provider quota/cost and recent audit events.
+6. Add backup/restore automation and a tested recovery drill for PostgreSQL and n8n volumes.
+7. Add vector-store ingestion/retrieval, permission-scoped tool runtime and human review/approval UI as separate security-reviewed releases.
 
 ## Acceptance criteria
 - Agent manifests can be imported repeatedly without duplicate records.
