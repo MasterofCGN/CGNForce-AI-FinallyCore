@@ -79,3 +79,14 @@ docker compose down
 ### Network exposure defaults
 
 Docker Compose binds CGN AI Center, Artifact Hub and n8n to `127.0.0.1` by default. This keeps API and automation ports off the LAN/WAN. If Android or another remote client must reach CGN AI Center, set `CGN_BIND_HOST=0.0.0.0` only when the host is protected by a firewall and a TLS reverse proxy; do not expose Artifact Hub or n8n directly. Set the Command Deck API Base URL to the HTTPS reverse-proxy URL.
+
+## Backup and restore
+
+- Create a PostgreSQL custom-format dump and an n8n persistent-volume archive:
+  `powershell -ExecutionPolicy Bypass -File .\scripts\backup-cgn.ps1`
+- The output is written under `backups/<timestamp>`; the manifest includes SHA-256 checksums.
+- Restore only after taking a fresh backup and verifying the matching private `.env`:
+  `powershell -ExecutionPolicy Bypass -File .\scripts\restore-cgn.ps1 -BackupDirectory .\backups\<timestamp> -ConfirmOverwrite`
+- Restore stops application containers and overwrites the Artifact Hub database and n8n volume. The explicit `-ConfirmOverwrite` switch is required.
+- The `.env` file is excluded by default. Use `-IncludeEnvironmentFile` only when you intentionally want a private copy of secrets inside the backup directory.
+- Supabase and Google Drive data are external and are not included in this local Docker backup; back them up through their own supported export/retention process.
