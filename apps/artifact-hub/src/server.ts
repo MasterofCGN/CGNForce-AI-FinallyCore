@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { timingSafeEqual } from "node:crypto";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -6,6 +7,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { pool, initDb } from "./db.js";
+import { buildArtifactListQuery } from "./artifact-query.js";
 
 const required = ["DATABASE_URL", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"] as const;
 for (const key of required) {
@@ -29,6 +31,14 @@ app.use(express.json({ limit: "2mb" }));
 
 type AuthReq = Request & { user?: { id: string; role: string; email: string } };
 const secret = process.env.JWT_SECRET!;
+
+function timingSafeSecretEquals(supplied: string | undefined, expected: string): boolean {
+  if (typeof supplied !== "string") return false;
+  const suppliedBytes = Buffer.from(supplied);
+  const expectedBytes = Buffer.from(expected);
+  return suppliedBytes.length === expectedBytes.length &&
+    timingSafeEqual(suppliedBytes, expectedBytes);
+}
 
 function auth(req: AuthReq, res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
@@ -106,14 +116,8 @@ app.get("/api/artifacts", auth, async (req: AuthReq, res) => {
   }).safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
   const { type, q, status, is_enabled, limit, offset } = parsed.data;
-  const values: unknown[] = [];
-  let where = " WHERE 1=1";
-  if (type) { values.push(type); where += ` AND type=$${values.length}`; }
-  if (status) { values.push(status); where += ` AND status=${values.length}`; }
-  if (is_enabled !== undefined) { values.push(is_enabled); where += ` AND is_enabled=${values.length}`; }
-  if (q) { values.push(`%${q}%`); where += ` AND (name ILIKE $${values.length} OR description ILIKE $${values.length} OR slug ILIKE $${values.length})`; }
-  values.push(limit, offset);
-  const result = await pool.query(`SELECT * FROM artifacts ${where} ORDER BY updated_at DESC LIMIT $${values.length - 1} OFFSET $${values.length}`, values);
+  const query = buildArtifactListQuery({ type, q, status, is_enabled, limit, offset });
+  const result = await pool.query(query.text, query.values);
   return res.json({ items: result.rows });
 });
 
@@ -180,7 +184,7 @@ app.get("/api/n8n/catalog", auth, async (_req, res) => {
 });
 
 app.post("/api/n8n/events", async (req, res) => {
-  if (req.header("x-cgn-webhook-secret") !== process.env.N8N_WEBHOOK_SECRET) {
+  if (!timingSafeSecretEquals(req.header("x-cgn-webhook-secret"), process.env.N8N_WEBHOOK_SECRET!)) {
     return res.status(401).json({ error: "Invalid webhook secret" });
   }
   const body = z.object({ event: z.string().min(1).max(100), payload: z.record(z.string(), z.unknown()).optional() }).safeParse(req.body);
