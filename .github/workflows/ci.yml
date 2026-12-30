@@ -83,8 +83,19 @@ jobs:
           center_auth_status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/api/v1/workforce/me)"
           test "$artifact_auth_status" = "401"
           test "$center_auth_status" = "401"
+          baemoo_auth_status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/api/v1/baemoo/conversations)"
+          test "$baemoo_auth_status" = "401"
+          chat_schema="$(docker compose exec -T artifact-db psql -U "${ARTIFACT_DB_USER:-cgn}" -d "${ARTIFACT_DB_NAME:-cgn_artifacts}" -tAc "SELECT to_regclass('public.baemoo_conversations') IS NOT NULL AND to_regclass('public.baemoo_messages') IS NOT NULL")"
+          test "$chat_schema" = "t"
           echo "PASS Artifact Hub database readiness and unauthenticated API rejection"
           echo "PASS CGN AI Center liveness and unauthenticated identity rejection"
+      - name: Capture container diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          docker compose ps --all || true
+          docker compose logs --no-color --tail=240 artifact-db artifact-hub cgn-ai-center n8n || true
+
       - name: Stop smoke-test services
         if: always()
         run: docker compose down --volumes --remove-orphans
