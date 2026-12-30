@@ -20,7 +20,7 @@ jobs:
           node-version: 22
       - name: Install locked workspace dependencies
         run: npm ci --no-audit --no-fund
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -30,7 +30,11 @@ jobs:
           set -euo pipefail
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           test -x "$SDKMANAGER"
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS="${PIPESTATUS[1]}"
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Install Capacitor toolchain
         run: npm install --no-save --no-package-lock --no-audit --no-fund @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7
