@@ -139,7 +139,7 @@ export function createApp(options: AppOptions): FastifyInstance {
       const upstream = await fetch(target, {
         method: request.method,
         redirect: "error",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(artifactPath.startsWith("/api/baemoo/") ? 210000 : 10000),
         headers: {
           "content-type": "application/json",
           "x-cgn-internal-subject": identity.id,
