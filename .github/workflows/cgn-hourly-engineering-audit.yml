@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate development branch
+    name: Validate main branch
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
@@ -166,13 +166,6 @@ jobs:
           if (messages.messages.length !== 0) throw new Error("A gated inference request must not persist an unsent chat message");
           console.log("PASS BaeMoo authenticated conversation persistence and disabled-runtime gate");
           NODE
-
-      - name: Capture container diagnostics on failure
-        if: failure()
-        shell: bash
-        run: |
-          docker compose ps --all || true
-          docker compose logs --no-color --tail=240 artifact-db artifact-hub cgn-ai-center n8n || true
 
       - name: Capture container diagnostics on failure
         if: failure()
