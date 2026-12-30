@@ -59,7 +59,7 @@ afterEach(() => {
 describe("POST /api/v1/jobs idempotency contract", () => {
   it("rejects a reused key with a changed payload before dispatch", async () => {
     const supabase = createSupabaseMock();
-    const dispatch = vi.fn(async () => new Response(null, { status: 202 }));
+    const dispatch = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response(null, { status: 202 }));
     vi.stubGlobal("fetch", dispatch);
     const app = createApp({
       supabase: supabase as never,
@@ -92,7 +92,7 @@ describe("POST /api/v1/jobs idempotency contract", () => {
 
   it("re-dispatches the same queued job when the repeated request is identical", async () => {
     const supabase = createSupabaseMock();
-    const dispatch = vi.fn(async () => new Response(null, { status: 202 }));
+    const dispatch = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response(null, { status: 202 }));
     vi.stubGlobal("fetch", dispatch);
     const app = createApp({
       supabase: supabase as never,
