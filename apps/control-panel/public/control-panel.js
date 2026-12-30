@@ -37,7 +37,13 @@
     busy: false,
     liveRefreshing: false,
     liveRefreshPending: false,
-    dashboardInitialized: false
+    dashboardInitialized: false,
+    workforceAgents: [],
+    workforceIdentity: null,
+    workforceRunId: sessionStorage.getItem("cgn.workforceRunId") || null,
+    workforceRun: null,
+    workforcePollTimer: null,
+    workforceLoading: false
   };
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -412,16 +418,240 @@
     }
   }
 
+
+  const workforceTerminalStates = new Set(["succeeded", "failed", "cancelled"]);
+
+  async function loadWorkforce() {
+    if (!token()) {
+      openModal("connect-modal");
+      return;
+    }
+    if (state.workforceLoading) return;
+    state.workforceLoading = true;
+    $("#workforce-agent-count").textContent = "กำลังโหลด…";
+    $("#workforce-agents").textContent = "กำลังอ่าน Specialist Registry…";
+    try {
+      const results = await Promise.all([
+        api("/api/v1/workforce/me"),
+        api("/api/v1/agents"),
+        api("/api/v1/workforce/status")
+      ]);
+      state.workforceIdentity = results[0];
+      state.workforceAgents = Array.isArray(results[1].items) ? results[1].items : [];
+      const runtime = results[2];
+      $("#workforce-role").textContent = "ROLE · " + String(state.workforceIdentity.role || "viewer").toUpperCase();
+      $("#workforce-runtime-title").textContent = runtime.inference_ready
+        ? "AI Runtime พร้อมประมวลผล"
+        : "Registry เชื่อมต่อแล้ว · AI Runtime ยังไม่พร้อม";
+      $("#workforce-runtime-note").textContent =
+        "Worker " + (runtime.worker_enabled ? "ON" : "OFF") +
+        " · Provider " + (runtime.provider_configured ? "CONFIGURED" : "MISSING") +
+        " · Data approval " + (runtime.provider_data_approved ? "APPROVED" : "PENDING") +
+        " · Active agents " + runtime.active_agents + "/" + runtime.total_agents;
+      $("#workforce-agent-count").textContent = runtime.active_agents + " ACTIVE · " +
+        state.workforceAgents.length + " / 16 SPECIALISTS";
+      $("#workforce-submit").disabled = !state.workforceIdentity.can_run;
+      $("#workforce-form-message").textContent = state.workforceIdentity.can_run
+        ? ""
+        : "บัญชีนี้ดูสถานะได้ แต่ไม่มีสิทธิ์ส่งงาน (ต้องเป็น owner/admin/editor)";
+      renderWorkforceAgents();
+      if (state.workforceRunId && !state.workforceRun) void refreshWorkforceRun(state.workforceRunId);
+    } catch (error) {
+      $("#workforce-runtime-title").textContent = "โหลด AI Workforce ไม่สำเร็จ";
+      $("#workforce-runtime-note").textContent = error.message;
+      $("#workforce-role").textContent = "ACCESS / OFFLINE";
+      $("#workforce-agent-count").textContent = "ไม่สามารถโหลดได้";
+      $("#workforce-agents").textContent = error.message;
+      $("#workforce-submit").disabled = true;
+      $("#workforce-form-message").textContent = "ตรวจสอบ access token, app_metadata.role และสถานะ Artifact Hub";
+    } finally {
+      state.workforceLoading = false;
+    }
+  }
+
+  function renderWorkforceAgents() {
+    const container = $("#workforce-agents");
+    if (!state.workforceAgents.length) {
+      container.innerHTML = '<div class="empty-state panel">ไม่พบ Specialist ในฐานข้อมูล ตรวจสอบ Artifact Hub migration</div>';
+      return;
+    }
+    container.innerHTML = state.workforceAgents.map((agent, index) => {
+      const enabled = agent.status === "active" && agent.is_enabled === true;
+      const stateLabel = enabled ? "ACTIVE · ENABLED" : (agent.status === "archived" ? "ARCHIVED" : "READY · DISABLED");
+      const competencies = Array.isArray(agent.competencies)
+        ? agent.competencies.slice(0, 4).map((item) => '<span>' + escapeHtml(item) + '</span>').join("")
+        : "";
+      const action = state.workforceIdentity && state.workforceIdentity.can_manage
+        ? '<button class="workforce-toggle ' + (enabled ? "danger-outline" : "") + '" type="button" data-agent-toggle="' + escapeHtml(agent.slug) + '" data-enabled="' + (enabled ? "true" : "false") + '">' + (enabled ? "ปิดใช้งาน" : "เปิดใช้งาน") + '</button>'
+        : "";
+      return '<article class="workforce-agent-card panel">' +
+        '<div class="workforce-agent-head"><span class="workforce-agent-index">' + String(index + 1).padStart(2, "0") + '</span>' +
+        '<span class="workforce-agent-state ' + (enabled ? "is-active" : "") + '">' + stateLabel + '</span></div>' +
+        '<h3>' + escapeHtml(agent.name) + '</h3>' +
+        '<span class="workforce-discipline">' + escapeHtml(agent.discipline) + '</span>' +
+        '<p>' + escapeHtml(agent.mission || "Distinguished specialist role manifest") + '</p>' +
+        '<div class="workforce-competencies">' + competencies + '</div>' +
+        '<div class="workforce-agent-footer"><small>v' + escapeHtml(agent.version) + ' · ' + escapeHtml(agent.seniority) + '</small>' + action + '</div></article>';
+    }).join("");
+  }
+
+  async function toggleWorkforceAgent(slug, enabled) {
+    if (!state.workforceIdentity || !state.workforceIdentity.can_manage) {
+      showToast("ต้องมีสิทธิ์ owner/admin เพื่อเปิดหรือปิด Specialist", "error");
+      return;
+    }
+    const action = enabled ? "disable" : "enable";
+    const button = document.querySelector('[data-agent-toggle="' + CSS.escape(slug) + '"]');
+    if (button) button.disabled = true;
+    try {
+      await api("/api/v1/agents/" + encodeURIComponent(slug) + "/" + action, { method: "POST", body: "{}" });
+      showToast(slug + " · " + (enabled ? "ปิด" : "เปิด") + "การใช้งานแล้ว");
+      await loadWorkforce();
+    } catch (error) {
+      showToast(error.message, "error");
+      if (button) button.disabled = false;
+    }
+  }
+
+  function renderWorkforceRun(run, steps) {
+    state.workforceRun = run;
+    const status = String(run.status || "unknown");
+    $("#workforce-run-state").textContent = status.toUpperCase();
+    $("#workforce-cancel-run").disabled = workforceTerminalStates.has(status);
+    if (!steps.length) {
+      $("#workforce-run-status").innerHTML = '<div class="empty-state compact">ยังไม่มีขั้นตอนใน Workflow</div>';
+      return;
+    }
+    let html = '<div class="workforce-run-meta"><span>WORKFLOW ' + escapeHtml(run.id || state.workforceRunId) + '</span><span>' +
+      escapeHtml(run.planned_agents || steps.length) + ' SPECIALISTS</span></div><div class="workforce-step-list">';
+    for (const step of steps) {
+      const stepState = String(step.status || "queued");
+      const output = step.result && typeof step.result.content === "string" ? step.result.content.slice(0, 18000) : "";
+      html += '<article class="workforce-step"><span class="workforce-step-number">' + (Number(step.step_index) + 1) +
+        '</span><div class="workforce-step-content"><div class="workforce-step-heading"><strong>' + escapeHtml(step.agent_slug) +
+        '</strong><span class="workforce-step-state state-' + escapeHtml(stepState) + '">' + escapeHtml(stepState.replaceAll("_", " ")) +
+        '</span></div><small>Attempt ' + escapeHtml(step.attempts ?? 0) + ' / ' + escapeHtml(step.max_attempts ?? 3) +
+        ' · ' + escapeHtml(step.provider_model || "รอ Provider") + '</small>';
+      if (step.error_message) html += '<p class="workforce-step-error">' + escapeHtml(step.error_message) + '</p>';
+      if (output) html += '<details class="workforce-result"><summary>ดูผลลัพธ์จาก Specialist</summary><pre>' + escapeHtml(output) + '</pre></details>';
+      html += '</div></article>';
+    }
+    html += '</div>';
+    $("#workforce-run-status").innerHTML = html;
+  }
+
+  async function refreshWorkforceRun(id) {
+    if (!id) return;
+    try {
+      const payload = await api("/api/v1/workforce/runs/" + encodeURIComponent(id));
+      renderWorkforceRun(payload.workforce_run, payload.steps || []);
+      if (workforceTerminalStates.has(payload.workforce_run.status)) {
+        if (state.workforcePollTimer) window.clearTimeout(state.workforcePollTimer);
+        state.workforcePollTimer = null;
+        showToast("Workflow " + payload.workforce_run.status, payload.workforce_run.status === "succeeded" ? "" : "error");
+        return;
+      }
+      state.workforcePollTimer = window.setTimeout(() => refreshWorkforceRun(id), 3000);
+    } catch (error) {
+      $("#workforce-run-state").textContent = "SYNC ERROR";
+      $("#workforce-run-status").insertAdjacentHTML("beforeend", '<p class="workforce-step-error">' + escapeHtml(error.message) + '</p>');
+      state.workforcePollTimer = window.setTimeout(() => refreshWorkforceRun(id), 6000);
+    }
+  }
+
+  async function createWorkforceRun(event) {
+    event.preventDefault();
+    if (!token()) {
+      openModal("connect-modal");
+      return;
+    }
+    if (!state.workforceIdentity || !state.workforceIdentity.can_run) {
+      showToast("บัญชีนี้ไม่มีสิทธิ์ส่งงาน AI Workforce", "error");
+      return;
+    }
+    let context;
+    try {
+      context = JSON.parse($("#workforce-context").value || "{}");
+      if (typeof context !== "object" || context === null || Array.isArray(context)) throw new Error();
+    } catch {
+      $("#workforce-form-message").textContent = "Context ต้องเป็น JSON object ที่ถูกต้อง";
+      $("#workforce-form-message").className = "form-message error";
+      return;
+    }
+    const task = $("#workforce-task").value.trim();
+    if (task.length < 8 || task.length > 20000) {
+      $("#workforce-form-message").textContent = "Task ต้องมีความยาว 8–20,000 ตัวอักษร";
+      $("#workforce-form-message").className = "form-message error";
+      return;
+    }
+    const submit = $("#workforce-submit");
+    submit.disabled = true;
+    $("#workforce-form-message").textContent = "กำลังตรวจสอบสิทธิ์และจัดคิว Specialist…";
+    $("#workforce-form-message").className = "form-message";
+    try {
+      const tags = $("#workforce-tags").value.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 24);
+      const response = await api("/api/v1/workforce/runs", {
+        method: "POST",
+        body: JSON.stringify({
+          task,
+          context,
+          tags,
+          max_agents: Number($("#workforce-max-agents").value),
+          idempotency_key: "command-deck:" + crypto.randomUUID()
+        })
+      });
+      state.workforceRunId = response.workforce_run_id;
+      sessionStorage.setItem("cgn.workforceRunId", state.workforceRunId);
+      if (state.workforcePollTimer) window.clearTimeout(state.workforcePollTimer);
+      $("#workforce-form-message").textContent = "จัดคิว Workflow แล้ว · " + response.workforce_run_id;
+      renderWorkforceRun(
+        { id: response.workforce_run_id, status: response.status, planned_agents: response.planned_agents },
+        (response.steps || []).map((step) => ({
+          ...step,
+          status: "queued",
+          attempts: 0,
+          max_attempts: 3
+        }))
+      );
+      void refreshWorkforceRun(response.workforce_run_id);
+      showToast("ส่งงานเข้า AI Workforce · " + response.planned_agents + " Specialists");
+    } catch (error) {
+      $("#workforce-form-message").textContent = error.message;
+      $("#workforce-form-message").className = "form-message error";
+      showToast(error.message, "error");
+    } finally {
+      submit.disabled = !state.workforceIdentity || !state.workforceIdentity.can_run;
+    }
+  }
+
+  async function cancelWorkforceRun() {
+    if (!state.workforceRunId || !state.workforceRun || workforceTerminalStates.has(state.workforceRun.status)) return;
+    const button = $("#workforce-cancel-run");
+    button.disabled = true;
+    try {
+      await api("/api/v1/workforce/runs/" + encodeURIComponent(state.workforceRunId) + "/cancel", {
+        method: "POST",
+        body: "{}"
+      });
+      showToast("ส่งคำขอยกเลิก Workflow แล้ว");
+      await refreshWorkforceRun(state.workforceRunId);
+    } catch (error) {
+      button.disabled = false;
+      showToast(error.message, "error");
+    }
+  }
+
   function navigate(page) {
     state.currentPage = page;
     $$(".page-section").forEach((section) => section.classList.toggle("active", section.id === `page-${page}`));
     $$(".main-nav .nav-item, .module-nav .nav-item, .help-link").forEach((button) => {
       button.classList.toggle("active", button.dataset.page === page);
     });
-    const labels = { overview: "ภาพรวมระบบ", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", guide: "คู่มืออัปโหลดไฟล์" };
+    const labels = { overview: "ภาพรวมระบบ", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์" };
     $("#breadcrumb-current").textContent = labels[page] || page;
     if (page === "projects" && token()) loadProjects().catch((error) => showToast(error.message, "error"));
     if (page === "jobs" && token()) loadJobs().catch((error) => showToast(error.message, "error"));
+    if (page === "workforce") void loadWorkforce();
   }
 
   function openModal(id) {
@@ -570,6 +800,8 @@
           loadProjects().then(() => openModal("artifact-modal")).catch((error) => showToast(error.message, "error"));
         } else openModal("artifact-modal");
       }
+      const agentToggle = event.target.closest("[data-agent-toggle]");
+      if (agentToggle) void toggleWorkforceAgent(agentToggle.dataset.agentToggle, agentToggle.dataset.enabled === "true");
     });
 
     $("#save-token-button").addEventListener("click", setTokenFromInput);
@@ -583,6 +815,16 @@
       setConnected(false);
       state.projects = [];
       state.jobs = [];
+      state.workforceIdentity = null;
+      state.workforceAgents = [];
+      if (state.workforcePollTimer) window.clearTimeout(state.workforcePollTimer);
+      state.workforcePollTimer = null;
+      sessionStorage.removeItem("cgn.workforceRunId");
+      state.workforceRunId = null;
+      state.workforceRun = null;
+      $("#workforce-agents").textContent = "เชื่อมต่อ Supabase เพื่อดู Specialist Registry";
+      $("#workforce-role").textContent = "ยังไม่ยืนยันสิทธิ์";
+      $("#workforce-submit").disabled = true;
       renderProjects();
       renderJobs();
       showToast("ล้าง access token จาก session แล้ว");
@@ -604,6 +846,9 @@
     });
     $("#job-form").addEventListener("submit", createJob);
     $("#artifact-form").addEventListener("submit", createArtifact);
+    $("#workforce-form").addEventListener("submit", createWorkforceRun);
+    $("#workforce-refresh").addEventListener("click", () => void loadWorkforce());
+    $("#workforce-cancel-run").addEventListener("click", () => void cancelWorkforceRun());
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") $$(".modal-backdrop:not([hidden])").forEach(closeModal);
     });

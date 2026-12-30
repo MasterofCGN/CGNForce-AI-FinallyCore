@@ -45,6 +45,9 @@
           <button class="nav-item" data-page="artifacts">
             <span class="nav-icon">▣</span><span>Artifact Vault</span><kbd>05</kbd>
           </button>
+          <button class="nav-item" data-page="workforce">
+            <span class="nav-icon">✧</span><span>AI Workforce</span><kbd>06</kbd>
+          </button>
         </nav>
 
         <div class="nav-label systems-label">SYSTEM MODULES</div>
@@ -266,6 +269,82 @@
             </div>
           </section>
 
+          <section class="page-section" id="page-workforce">
+            <div class="page-title-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-line"></span> CGNFORCE MODULAR AI WORKFORCE</div>
+                <h1>AI <span class="gradient-text">Workforce</span></h1>
+                <p class="hero-subtitle">ทีมผู้เชี่ยวชาญ 16 สายงาน · Sequential handoff · Audited execution</p>
+              </div>
+              <button class="secondary-button" id="workforce-refresh" type="button">⟳ รีเฟรชทีม</button>
+            </div>
+
+            <div class="workforce-status-banner panel">
+              <div class="workforce-status-mark">✧</div>
+              <div>
+                <strong id="workforce-runtime-title">กำลังตรวจสอบ AI runtime</strong>
+                <p id="workforce-runtime-note">สถานะ Agent, Provider และสิทธิ์จะอ่านจาก API จริง</p>
+              </div>
+              <span class="workforce-role-pill" id="workforce-role">ยังไม่ยืนยันสิทธิ์</span>
+            </div>
+
+            <div class="section-heading">
+              <div><span class="section-kicker">SPECIALIST REGISTRY</span><h2>ผู้เชี่ยวชาญทั้งหมด</h2></div>
+              <span class="data-caption" id="workforce-agent-count">กำลังโหลดทะเบียน</span>
+            </div>
+            <div id="workforce-agents" class="workforce-agent-grid" aria-live="polite">
+              <div class="empty-state panel">กำลังโหลด Specialist Registry…</div>
+            </div>
+
+            <div class="section-heading workforce-create-heading">
+              <div><span class="section-kicker">SEQUENTIAL TEAM EXECUTION</span><h2>มอบหมายงานให้ทีม AI</h2></div>
+              <span class="data-caption">สูงสุด 5 Specialists / Workflow</span>
+            </div>
+            <div class="workforce-layout">
+              <form id="workforce-form" class="panel workforce-form">
+                <label class="form-label" for="workforce-task">เป้าหมายและรายละเอียดงาน</label>
+                <textarea class="form-input" id="workforce-task" rows="5" minlength="8" maxlength="20000" required placeholder="อธิบายผลลัพธ์ที่ต้องการ ขอบเขต และข้อจำกัดของงาน"></textarea>
+
+                <label class="form-label" for="workforce-tags">สายงาน / Keywords</label>
+                <input class="form-input" id="workforce-tags" maxlength="1200" placeholder="เช่น security, backend, qa, devops" />
+                <small class="security-note">ระบบจะเลือกเฉพาะ Specialist ที่ผู้ดูแลเปิดใช้งานแล้ว</small>
+
+                <div class="form-two workforce-form-row">
+                  <div>
+                    <label class="form-label" for="workforce-max-agents">จำนวนผู้เชี่ยวชาญสูงสุด</label>
+                    <select class="form-input" id="workforce-max-agents">
+                      <option value="1">1 Specialist</option>
+                      <option value="2">2 Specialists</option>
+                      <option value="3" selected>3 Specialists</option>
+                      <option value="4">4 Specialists</option>
+                      <option value="5">5 Specialists</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label" for="workforce-context">Context (JSON)</label>
+                    <textarea class="form-input code-input" id="workforce-context" rows="3">{}</textarea>
+                  </div>
+                </div>
+                <div class="workforce-consent-note">ข้อมูล Task และ Context จะถูกส่งไปยัง AI Provider ที่ผู้ดูแลระบบกำหนด ห้ามใส่รหัสผ่าน API Key หรือข้อมูลลับ</div>
+                <div class="modal-actions workforce-actions">
+                  <span class="form-message" id="workforce-form-message" role="status"></span>
+                  <button class="primary-button" id="workforce-submit" type="submit">ส่งงานให้ทีม AI →</button>
+                </div>
+              </form>
+
+              <section class="panel workforce-run-panel" aria-labelledby="workforce-run-title">
+                <div class="panel-heading">
+                  <div><span class="section-kicker">LIVE WORKFLOW</span><h2 id="workforce-run-title">สถานะงานทีม</h2></div>
+                  <span class="workforce-run-state" id="workforce-run-state">ไม่มีงาน</span>
+                </div>
+                <div id="workforce-run-status" class="workforce-run-status" aria-live="polite">
+                  <div class="empty-state compact">เมื่อส่งงานแล้วจะแสดงลำดับ Specialist และผลลัพธ์แต่ละขั้นที่นี่</div>
+                </div>
+                <button class="secondary-button workforce-cancel" id="workforce-cancel-run" type="button" disabled>ยกเลิก Workflow</button>
+              </section>
+            </div>
+          </section>
+
           <section class="page-section" id="page-projects">
             <div class="page-title-row">
               <div><div class="eyebrow"><span class="eyebrow-line"></span> ECOSYSTEM REGISTRY</div><h1>โปรเจกต์ <span class="gradient-text">ทั้งหมด</span></h1><p class="hero-subtitle">โมดูลและ worker ที่ลงทะเบียนใน CGN Ecosystem</p></div>
@@ -316,7 +395,7 @@
               <article class="guide-card"><div class="guide-number">01</div><span class="guide-icon cyan-text">⌘</span><h3>GitHub — source of truth</h3><p>อัปโหลดโค้ดทั้งหมดเข้า repository พร้อมตั้งค่า Actions secrets</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">เปิดคู่มือฉบับเต็ม ↗</a></article>
               <article class="guide-card"><div class="guide-number">02</div><span class="guide-icon gold-text">▤</span><h3>Supabase — database & files</h3><p>รัน migration/seed ใน SQL Editor แล้วอัปโหลด asset เข้า Storage bucket</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Supabase ↗</a></article>
               <article class="guide-card"><div class="guide-number">03</div><span class="guide-icon magenta-text">⇄</span><h3>n8n — workflow automation</h3><p>นำเข้า JSON starter แล้วตั้งค่า credentials และ worker webhook</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน n8n ↗</a></article>
-              <article class="guide-card"><div class="guide-number">04</div><span class="guide-icon blue-text">▱</span><h3>Base44 — operator UI</h3><p>ผูก OpenAPI contract เพื่อให้ Base44 เรียก API โดยใช้ JWT</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Base44 ↗</a></article>
+              <article class="guide-card"><div class="guide-number">04</div><span class="guide-icon blue-text">✧</span><h3>AI Registry & Runtime</h3><p>เก็บ Specialist ใน GitHub และเรียกโมเดลผ่าน Cloudflare Workers AI</p><a href="/docs/AI_RUNTIME_FREE_TIER_TH.md" target="_blank" rel="noreferrer">ดูคู่มือตั้งค่า AI Runtime ↗</a></article>
               <article class="guide-card"><div class="guide-number">05</div><span class="guide-icon cyan-text">▧</span><h3>Drive & Sheets — file bridge</h3><p>เก็บไฟล์งานและ operational sheets แล้วเชื่อมผ่าน Google credentials ใน n8n</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Google ↗</a></article>
               <article class="guide-card"><div class="guide-number">06</div><span class="guide-icon gold-text">⌬</span><h3>Workers — job processors</h3><p>worker templates อยู่ใน repo; ต้องตั้ง runner/hosting ก่อนประมวลผลจริง</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Workers ↗</a></article>
             </div>
