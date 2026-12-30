@@ -35,6 +35,17 @@ async function request(path, options = {}) {
   return body;
 }
 
+async function readRuntimeProfile(headers, slug) {
+  const result = await request("/api/agents/" + encodeURIComponent(slug), { headers });
+  if (result?.agent?.slug !== slug) {
+    throw new Error("Registered artifact but the runtime profile is missing; deploy the release that seeds this agent catalog");
+  }
+  return {
+    status: result.agent.status,
+    is_enabled: result.agent.is_enabled
+  };
+}
+
 async function main() {
   requireEnv(email, "ARTIFACT_HUB_EMAIL or ADMIN_EMAIL");
   requireEnv(password, "ARTIFACT_HUB_PASSWORD or ADMIN_PASSWORD");
@@ -68,7 +79,7 @@ async function main() {
       headers,
       body: JSON.stringify(artifact)
     });
-    process.stdout.write(JSON.stringify({ action: "updated", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled }) + "\n");
+    process.stdout.write(JSON.stringify({ action: "updated", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled, runtime: await readRuntimeProfile(headers, manifest.slug) }) + "\n");
     return;
   }
   try {
@@ -77,7 +88,7 @@ async function main() {
       headers,
       body: JSON.stringify(artifact)
     });
-    process.stdout.write(JSON.stringify({ action: "created", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled }) + "\n");
+    process.stdout.write(JSON.stringify({ action: "created", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled, runtime: await readRuntimeProfile(headers, manifest.slug) }) + "\n");
   } catch (error) {
     if (error.status !== 409) throw error;
     const refreshed = await request(`/api/artifacts?${query}`, { headers });
@@ -88,7 +99,7 @@ async function main() {
       headers,
       body: JSON.stringify(artifact)
     });
-    process.stdout.write(JSON.stringify({ action: "updated-after-conflict", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled }) + "\n");
+    process.stdout.write(JSON.stringify({ action: "updated-after-conflict", id: saved.id, slug: saved.slug, status: saved.status, is_enabled: saved.is_enabled, runtime: await readRuntimeProfile(headers, manifest.slug) }) + "\n");
   }
 }
 
