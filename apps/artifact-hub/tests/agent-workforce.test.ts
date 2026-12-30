@@ -8,10 +8,10 @@ import {
 } from "../src/agent-workforce.js";
 
 describe("distinguished AI workforce catalog", () => {
-  it("contains 16 unique, valid specialist profiles", () => {
-    expect(AGENT_CATALOG).toHaveLength(16);
+  it("contains 19 unique, valid specialist profiles including the three project roles", () => {
+    expect(AGENT_CATALOG).toHaveLength(19);
     expect(() => validateAgentCatalog()).not.toThrow();
-    expect(new Set(AGENT_CATALOG.map((agent) => agent.slug)).size).toBe(16);
+    expect(new Set(AGENT_CATALOG.map((agent) => agent.slug)).size).toBe(19);
     expect(AGENT_CATALOG.every((agent) => agent.seniority === "distinguished")).toBe(true);
   });
 
@@ -21,6 +21,37 @@ describe("distinguished AI workforce catalog", () => {
       expect(agent.permittedActions).not.toContain("deploy");
       expect(agent.prohibitedActions).toContain("direct-secret-access");
     }
+  });
+
+
+  it("routes the three project roles and supports their sequential runtime handoff", () => {
+    const mirin = routeAgentTask({
+      task: "Mirin /mirin: prioritize tasks and coordinate peer specialists",
+      tags: ["chief-of-staff", "orchestration"],
+      maxAgents: AGENT_CATALOG.length
+    });
+    expect(mirin.candidates.map((candidate) => candidate.agent.slug)).toContain("mirin-chief-of-staff");
+
+    const analyst = routeAgentTask({
+      task: "Chief Analyst deep research, data analysis and technical audit",
+      tags: ["research", "analysis"],
+      maxAgents: AGENT_CATALOG.length
+    });
+    expect(analyst.candidates.map((candidate) => candidate.agent.slug)).toContain("chief-analyst-engineer");
+
+    const fullbuild = routeAgentTask({
+      task: "Fullbuild Promax production-grade end-to-end build with APK and release verification",
+      tags: ["full-stack", "production", "release"],
+      maxAgents: AGENT_CATALOG.length
+    });
+    expect(fullbuild.candidates.map((candidate) => candidate.agent.slug)).toContain("fullbuild-promax-agent");
+
+    const handoff = buildSequentialAgentPlan([
+      "mirin-chief-of-staff",
+      "chief-analyst-engineer",
+      "fullbuild-promax-agent"
+    ]);
+    expect(handoff.map((step) => step.dependsOnStepIndex)).toEqual([null, 0, 1]);
   });
 
   it("routes security work to identity and security specialists", () => {
@@ -62,6 +93,9 @@ describe("distinguished AI workforce catalog", () => {
 
   it("supports direct lookup by stable specialist slug", () => {
     expect(getAgentProfile("qa-sdet")?.title).toContain("Distinguished");
+    expect(getAgentProfile("mirin-chief-of-staff")?.name).toContain("Mirin");
+    expect(getAgentProfile("chief-analyst-engineer")?.name).toContain("Chief Analyst");
+    expect(getAgentProfile("fullbuild-promax-agent")?.name).toContain("Fullbuild");
     expect(getAgentProfile("not-a-real-agent")).toBeUndefined();
   });
 
