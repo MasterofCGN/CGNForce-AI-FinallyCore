@@ -40,8 +40,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm run typecheck
-      - name: Check Command Deck JavaScript syntax
-        run: node --check apps/control-panel/public/control-panel.js
+      - name: Check application JavaScript syntax
+        run: |
+          node --check apps/control-panel/public/control-panel.js
+          node --check apps/baemoo-ai/public/baemoo.js
       - name: Check agent registration scripts and manifests
         run: |
           for script in scripts/register-*.mjs; do node --check "$script"; done
