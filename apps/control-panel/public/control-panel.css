@@ -1,5 +1,14 @@
 :root {
   color-scheme: dark;
+  --cgn-radius-control: 8px;
+  --cgn-radius-panel: 10px;
+  --cgn-radius-feature: 14px;
+  --cgn-space-1: 4px;
+  --cgn-space-2: 8px;
+  --cgn-space-3: 12px;
+  --cgn-space-4: 16px;
+  --cgn-motion-fast: .2s;
+  --cgn-font-mono: "IBM Plex Mono", monospace;
   --bg: #07111d;
   --panel: rgba(11, 25, 40, .9);
   --panel-soft: rgba(13, 30, 47, .76);
@@ -427,3 +436,5 @@ select.form-input { appearance: auto; }
   .workforce-agent-card { transition: none; }
   .workforce-agent-card:hover { transform: none; }
 }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
