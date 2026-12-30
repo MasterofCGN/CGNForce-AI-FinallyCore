@@ -1,1 +1,23 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 60% 0%,#102b42,transparent 38%),#050611;color:#e8f5ff;font:14px system-ui}.shell{min-height:100vh;display:grid;grid-template-columns:245px 1fr}.side{position:sticky;top:0;height:100vh;background:#070d19;border-right:1px solid #23364e;padding:20px;display:flex;flex-direction:column;gap:10px}.brand{color:inherit;text-decoration:none;font-size:25px}.brand small,.brand b{display:block}.brand small,header small{font-size:9px;color:#8ba1b7;letter-spacing:.13em}.status,.warning{padding:12px;border:1px solid #795d36;border-radius:9px;color:#f0d4a4}.side nav{display:grid;gap:5px}.side button,button{padding:11px;border:1px solid #29435d;border-radius:8px;background:#101c2e;color:#dff7ff;text-align:left;cursor:pointer}.side button.active{border-color:#55e7f5;background:#11263a}.back{margin-top:auto;color:#55e7f5}main{padding:28px clamp(16px,4vw,54px)}header{border-bottom:1px solid #20334a;padding-bottom:15px}h1{margin:5px 0 0;font-size:25px}.page{display:none;padding:28px 0}.page.active{display:block}.welcome{text-align:center;max-width:720px;margin:3vh auto}.welcome h2{font-size:25px}.welcome p,article p{color:#8ba1b7}.welcome paw-core{display:block;width:min(220px,50vw);margin:auto}article{max-width:900px;background:#0d1829;border:1px solid #23364e;border-radius:14px;padding:22px}article input,article textarea,article select{display:block;width:100%;margin:8px 0 18px;padding:11px;background:#081321;color:#e8f5ff;border:1px solid #2b455f;border-radius:8px}label{display:block;margin:12px 0;color:#a8bfd0}.composer{max-width:800px;margin:20px auto;padding:14px;border:1px solid #36536d;border-radius:12px}.composer textarea{width:100%;background:transparent;border:0;color:#e8f5ff}.metrics,.skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metrics b,.skills span{padding:14px;border:1px solid #29435d;border-radius:9px}.skills span{color:#55e7f5}.putty{display:grid;gap:9px;padding:17px;border:1px solid #31546c;border-radius:12px;color:#55e7f5;text-decoration:none}.putty span,.putty small{color:#8ba1b7}hr{border:0;border-top:1px solid #23364e;margin:20px 0}@media(max-width:760px){.shell{grid-template-columns:1fr}.side{position:relative;height:auto}.side nav{grid-template-columns:repeat(2,1fr)}.back{margin-top:10px}}
+.chat-messages{max-width:800px;min-height:220px;max-height:48vh;overflow:auto;margin:16px auto;padding:12px;display:flex;flex-direction:column;gap:12px;border:1px solid #223d56;border-radius:12px;background:rgba(7,16,29,.72)}
+.chat-empty{margin:auto;padding:32px 12px;color:#8ba1b7;text-align:center}
+.message{max-width:88%;padding:12px 14px;border:1px solid #29435d;border-radius:12px;background:#0d1b2c;overflow-wrap:anywhere}
+.message.user{align-self:flex-end;border-color:#286477;background:#0d2835}
+.message.assistant{align-self:flex-start}
+.message>small{display:block;color:#55e7f5;font-size:9px;letter-spacing:.1em}
+.message p{white-space:pre-wrap;line-height:1.65;margin:8px 0 0;color:#e8f5ff}
+.message .message-meta{margin-top:8px;color:#7d98ac;font-size:9px}
+.chat-error{align-self:center;color:#ffb6a8;font-size:12px}
+.composer{max-width:800px;margin:16px auto;padding:14px;border:1px solid #36536d;border-radius:12px;background:#0b1524}
+.composer textarea{min-height:68px;resize:vertical;outline:none}
+.composer-actions,.page-heading,.account-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.composer-actions small{color:#8ba1b7;line-height:1.5}
+.composer-actions small.error{color:#ffb6a8}
+button:disabled{opacity:.45;cursor:not-allowed}
+.conversation-list{display:grid;gap:8px;margin-top:18px}
+.conversation-item{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}
+.conversation-item strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conversation-item small{color:#8ba1b7;white-space:nowrap}
+#accountStatus.connected{border-color:#327c66;color:#8ee6bd}
+.account-actions{justify-content:flex-start;flex-wrap:wrap}
+@media(max-width:760px){.chat-messages{max-height:42vh}.message{max-width:96%}.composer-actions{align-items:flex-start;flex-direction:column}.composer-actions button{width:100%;text-align:center}}
