@@ -1,63 +1,70 @@
 # CGNForce AI FinallyCore
 
-Modular monorepo for the CGN AI Center, Artifact Hub, job orchestration, workflow automation and worker adapters.
+Modular AI platform combining the CGN AI Center, Artifact Hub, 19 specialist workforce profiles, Command Deck, BaeMoo AI and workflow automation.
 
-## Quick start (Docker)
+## Quick start — Windows
 
-1. Install Git and Docker Desktop with WSL2 on Windows, or Docker Engine + Compose on Linux.
-2. Clone the repository and switch to the development branch:
+Requirements: Windows 10/11 x64, Git, Docker Desktop with Linux containers/WSL2, Node.js 20+ for packaging.
 
-   ```bash
-   git clone https://github.com/MasterofCGN/cgn-ecosystem.git "CGNForce AI FinallyCore"
-   cd "CGNForce AI FinallyCore"
-   git checkout cgn/fullsystem-hardening
-   ```
-
-3. On Windows, run `powershell -ExecutionPolicy Bypass -File .\\scripts\\install-windows.ps1` to create local secrets and start the stack. On Linux/macOS, copy `.env.example` to `.env`, replace every `CHANGE_ME` value, then run the commands below.
-4. Start the services (Linux/macOS):
-
-   ```bash
-   docker compose up -d --build
-   docker compose ps
-   ```
-
-5. Open:
-   - Artifact Hub: http://localhost:3001
-   - CGN AI Center: http://localhost:3000
-   - n8n: http://localhost:5678
-
-Read [คู่มือติดตั้งภาษาไทย](docs/LOCAL_RUN_TH.md) for the exact environment variables, health checks, backup and security notes.
-Read [AI Workforce Architecture](docs/AI_WORKFORCE_TH.md) for 19 executable workforce profiles (16 core specialists plus Mirin, Chief Analyst Engineer and Fullbuild Promax), registry APIs, governance boundaries and current execution limitations. AI agent definitions are versioned in GitHub and stored operationally in Artifact Hub PostgreSQL; Base44 is not used to create or host agents. See [Free-tier AI Runtime](docs/AI_RUNTIME_FREE_TIER_TH.md) for Cloudflare Workers AI and Supabase options.
-
-## Developer setup
-
-Requires Node.js 20+ and npm 10+.
-
-```bash
-cp .env.example .env
-npm install
-npm run build
-npm run typecheck
-npm test
-npm run dev:api
+```powershell
+git clone https://github.com/MasterofCGN/CGNForce-AI-FinallyCore.git
+Set-Location CGNForce-AI-FinallyCore
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\install-windows.ps1
 ```
 
-Run Artifact Hub separately with `npm run dev:artifact`. Apply `db/supabase/migrations/0001_init_cgn_core.sql` to your Supabase project before using database-backed AI Center endpoints.
+The installer creates local random secrets and starts PostgreSQL, Artifact Hub, CGN AI Center and n8n. Configure your own Supabase values in the private .env file, then recreate AI Center:
+
+```powershell
+docker compose up -d --force-recreate cgn-ai-center
+docker compose ps
+```
+
+## Build installable applications
+
+```powershell
+.\scripts\build-desktop.ps1
+.\scripts\build-mobile.ps1
+```
+
+- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-1.0.0-x64.exe
+- Android debug APK: dist/mobile/CGNForce-AI-FinallyCore-debug.apk
+
+See [Build and packaging guide](docs/BUILD_PACKAGING_TH.md). GitHub Actions also builds both packages and publishes them as downloadable workflow artifacts.
+
+## Local endpoints
+
+- Artifact Hub: http://localhost:3001
+- CGN AI Center: http://localhost:3000 (or CGN_AI_CENTER_PORT)
+- n8n: http://localhost:5678
+
+Read [Thai local deployment guide](docs/LOCAL_RUN_TH.md), [AI Workforce architecture](docs/AI_WORKFORCE_TH.md), [free-tier AI runtime](docs/AI_RUNTIME_FREE_TIER_TH.md), [project skill integration](docs/PROJECT_SKILLS_INTEGRATION_TH.md), and [upload guide](docs/UPLOAD_GUIDE_TH.md).
 
 ## Architecture
 
-- `apps/cgn-ai-center`: Fastify API gateway, authentication boundary, job dispatch and artifact registry routes.
-- `apps/artifact-hub`: Express API/UI, PostgreSQL-backed artifact catalog, version history and role-gated operations.
-- `packages/shared-types`: shared Zod contracts.
-- `packages/worker-runtime`: signed worker callback helper.
-- `apps/artifact-hub/src/agent-workforce.ts`: distinguished modular AI specialist catalog and deterministic task router (19 executable profiles: 16 core specialists + 3 project roles).
-- `apps/artifact-hub/src/agent-worker.ts`: persistent single-agent and sequential specialist team execution with bounded retry, handoff and audit.
-- `apps/control-panel/public/`: AI Workforce Command Deck for registry status, operator controls and team execution monitoring.
-- `workers/*`: worker adapters for CGNFlow, CGNMeta, CGNReel and Feline Universe.
-- `workflows/n8n`: starter workflow definitions.
+- apps/cgn-ai-center: Fastify API gateway, authentication, idempotent job dispatch and signed callbacks.
+- apps/artifact-hub: Express API, PostgreSQL artifact catalog, version history, RBAC and AI Workforce runtime.
+- apps/control-panel: responsive operator Command Deck with workforce registry and execution monitoring.
+- apps/baemoo-ai: companion AI workspace.
+- packages/worker-runtime: signed worker callback utilities.
+- workers/*: domain worker adapters.
+- workflows/n8n: importable automation workflow definitions.
+- .agents/skills and skills/registry.json: repository-native Mirin, Chief Analyst Engineer and Fullbuild Promax skill definitions.
 
-## Current implementation boundary
+The 19 runtime profiles include 16 domain specialists plus Mirin, Chief Analyst Engineer and Fullbuild Promax. Roles are disabled by default. Real inference requires server-side provider credentials, explicit provider-data approval, enabled worker and owner/admin profile activation.
 
-This branch hardens the workspace build order, dependency declarations, Docker deployment, Artifact Hub startup and secret handling. It does **not** claim that every product feature is complete. Worker packages are adapters, not bundled AI inference engines. Real LLM/video providers, Shopee Affiliate API, social publishing, Drive and mobile/desktop integrations require provider credentials, approved account permissions and additional implementation. The Supabase schema and n8n workflows must be applied/imported and configured before end-to-end jobs can run.
+## Verification
 
-Do not expose service-role keys, JWT secrets or provider credentials in browser code or commit them to Git. Local Docker deployment does not provide free 24/7 cloud hosting.
+```bash
+npm ci
+npm run build
+npm run typecheck
+npm test
+docker compose config --quiet
+```
+
+The CI pipeline additionally builds both API images and runs PostgreSQL, health and authorization smoke tests. See GitHub Actions for current evidence.
+
+## Security and capability boundary
+
+Never commit .env, Supabase service-role keys, JWT secrets, OAuth tokens or provider credentials. Use HTTPS, restricted CORS and a secret manager for hosted APIs. Desktop EXE and Android APK package the operator UI; they do not bundle or deploy backend infrastructure. Worker adapters are not video-generation or social-publishing providers. n8n workflows must be imported/configured/activated by an authorized operator.
