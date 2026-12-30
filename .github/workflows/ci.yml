@@ -51,10 +51,22 @@ jobs:
       - run: npm test
       - name: Verify project skill registry and manifests
         run: node scripts/verify-project-skills.mjs
-      - name: Validate Docker Compose configuration
+      - name: Prepare ephemeral CI environment
+        shell: bash
         run: |
+          set -euo pipefail
           cp .env.example .env
-          docker compose config --quiet
+          set_secret() {
+            local key="$1"
+            local value
+            value="$(openssl rand -hex 32)"
+            sed -i "s|^${key}=.*|${key}=${value}|" .env
+          }
+          for key in ARTIFACT_DB_PASSWORD ARTIFACT_JWT_SECRET ARTIFACT_ADMIN_PASSWORD CGN_INTERNAL_AUTH_SECRET N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY N8N_BASIC_AUTH_PASSWORD CGN_WEBHOOK_SECRET; do
+            set_secret "$key"
+          done
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
       - name: Build deployable services
         run: docker compose build
       - name: Start services and run container smoke tests
