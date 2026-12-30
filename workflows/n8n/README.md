@@ -4,10 +4,7 @@ Import `cgn-job-loop.json` in n8n, then configure the CGN AI Center base URL and
 webhook secret in n8n credentials/environment variables. Do not put credentials
 in exported workflow JSON.
 
-The template receives an AI Center job, forwards it to a configured worker
-webhook, and expects that worker to post a signed callback to the AI Center.
-Add a LINE notification node after the callback only if LINE notifications are
-enabled in the API environment.
+The template receives an AI Center job at `/webhook/cgn-job`, forwards it to the configured `CGN_WORKER_WEBHOOK_URL`, and expects that worker to post a signed callback to the AI Center. Configure `CGN_WORKER_WEBHOOK_URL` and `CGN_WORKER_SIGNATURE` in the private `.env` file before activating the workflow. The endpoint must be a real, reachable worker that validates the dispatch signature and posts the callback to `/api/v1/webhooks/job-callback` using the configured callback signing contract. The repository worker packages are adapters and do not automatically provide a hosted HTTP endpoint. Add a LINE notification node after the callback only if LINE notifications are enabled in the API environment.
 
 
 ## CGN operations workflows
