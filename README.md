@@ -27,7 +27,7 @@ Modular monorepo for the CGN AI Center, Artifact Hub, job orchestration, workflo
    - n8n: http://localhost:5678
 
 Read [คู่มือติดตั้งภาษาไทย](docs/LOCAL_RUN_TH.md) for the exact environment variables, health checks, backup and security notes.
-Read [AI Workforce Architecture](docs/AI_WORKFORCE_TH.md) for the 16 specialist agents, registry APIs, governance boundaries and current execution limitations. AI agent definitions are versioned in GitHub and stored operationally in Artifact Hub PostgreSQL; Base44 is not used to create or host agents. See [Free-tier AI Runtime](docs/AI_RUNTIME_FREE_TIER_TH.md) for Cloudflare Workers AI and Supabase options.
+Read [AI Workforce Architecture](docs/AI_WORKFORCE_TH.md) for 19 executable workforce profiles (16 core specialists plus Mirin, Chief Analyst Engineer and Fullbuild Promax), registry APIs, governance boundaries and current execution limitations. AI agent definitions are versioned in GitHub and stored operationally in Artifact Hub PostgreSQL; Base44 is not used to create or host agents. See [Free-tier AI Runtime](docs/AI_RUNTIME_FREE_TIER_TH.md) for Cloudflare Workers AI and Supabase options.
 
 ## Developer setup
 
@@ -50,7 +50,7 @@ Run Artifact Hub separately with `npm run dev:artifact`. Apply `db/supabase/migr
 - `apps/artifact-hub`: Express API/UI, PostgreSQL-backed artifact catalog, version history and role-gated operations.
 - `packages/shared-types`: shared Zod contracts.
 - `packages/worker-runtime`: signed worker callback helper.
-- `apps/artifact-hub/src/agent-workforce.ts`: distinguished modular AI specialist catalog and deterministic task router (16 roles).
+- `apps/artifact-hub/src/agent-workforce.ts`: distinguished modular AI specialist catalog and deterministic task router (19 executable profiles: 16 core specialists + 3 project roles).
 - `apps/artifact-hub/src/agent-worker.ts`: persistent single-agent and sequential specialist team execution with bounded retry, handoff and audit.
 - `apps/control-panel/public/`: AI Workforce Command Deck for registry status, operator controls and team execution monitoring.
 - `workers/*`: worker adapters for CGNFlow, CGNMeta, CGNReel and Feline Universe.
