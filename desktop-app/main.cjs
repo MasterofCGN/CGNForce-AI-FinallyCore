@@ -130,13 +130,15 @@ function createLocalServer() {
 }
 
 async function createWindow() {
-  localServer = createLocalServer();
-  await new Promise((resolve, reject) => {
-    localServer.once("error", reject);
-    localServer.listen(0, "127.0.0.1", resolve);
-  });
-  const address = localServer.address();
-  localOrigin = "http://127.0.0.1:" + address.port;
+  if (!localServer || !localServer.listening) {
+    localServer = createLocalServer();
+    await new Promise((resolve, reject) => {
+      localServer.once("error", reject);
+      localServer.listen(0, "127.0.0.1", resolve);
+    });
+    const address = localServer.address();
+    localOrigin = "http://127.0.0.1:" + address.port;
+  }
   const window = new BrowserWindow({
     width: 1440, height: 960, minWidth: 900, minHeight: 620,
     show: false, autoHideMenuBar: true, backgroundColor: "#050611",
