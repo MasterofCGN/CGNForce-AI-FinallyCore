@@ -24,6 +24,20 @@ jobs:
           node-version: 22
       - name: Check Electron main-process syntax
         run: node --check desktop-app/main.cjs
+      - name: Validate PowerShell backup and restore scripts
+        shell: pwsh
+        run: |
+          $files = @("scripts/backup-cgn.ps1", "scripts/restore-cgn.ps1")
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell syntax validation failed for $file"
+            }
+          }
+
       - name: Build Windows installer
         shell: pwsh
         run: ./scripts/build-desktop.ps1
