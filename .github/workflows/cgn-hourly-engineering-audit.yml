@@ -41,8 +41,20 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Prepare environment file
-        run: cp .env.example .env
+      - name: Prepare ephemeral CI environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          set_secret() {
+            local key="$1"
+            local value
+            value="$(openssl rand -hex 32)"
+            sed -i "s|^${key}=.*|${key}=${value}|" .env
+          }
+          for key in ARTIFACT_DB_PASSWORD ARTIFACT_JWT_SECRET ARTIFACT_ADMIN_PASSWORD CGN_INTERNAL_AUTH_SECRET N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY N8N_BASIC_AUTH_PASSWORD CGN_WEBHOOK_SECRET; do
+            set_secret "$key"
+          done
 
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
