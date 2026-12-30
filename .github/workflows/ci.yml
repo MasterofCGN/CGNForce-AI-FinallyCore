@@ -89,6 +89,49 @@ jobs:
           test "$chat_schema" = "t"
           echo "PASS Artifact Hub database readiness and unauthenticated API rejection"
           echo "PASS CGN AI Center liveness and unauthenticated identity rejection"
+          echo "PASS BaeMoo conversation schema and unauthenticated API rejection"
+      - name: Verify authenticated BaeMoo persistence and fail-closed inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source .env
+          set +a
+          node <<'NODE'
+          const base = "http://127.0.0.1:3001";
+          const login = await fetch(base + "/api/auth/login", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ email: process.env.ARTIFACT_ADMIN_EMAIL, password: process.env.ARTIFACT_ADMIN_PASSWORD })
+          });
+          if (!login.ok) throw new Error("Artifact Hub owner login failed: HTTP " + login.status);
+          const session = await login.json();
+          const headers = { authorization: "Bearer " + session.token, "content-type": "application/json" };
+          const created = await fetch(base + "/api/baemoo/conversations", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ title: "CI BaeMoo smoke test" })
+          });
+          if (created.status !== 201) throw new Error("BaeMoo conversation creation failed: HTTP " + created.status);
+          const conversation = (await created.json()).conversation;
+          const listed = await fetch(base + "/api/baemoo/conversations", { headers });
+          if (!listed.ok) throw new Error("BaeMoo conversation list failed: HTTP " + listed.status);
+          const list = await listed.json();
+          if (!list.conversations.some((item) => item.id === conversation.id)) {
+            throw new Error("Created BaeMoo conversation was not returned to its owner");
+          }
+          const gated = await fetch(base + "/api/baemoo/conversations/" + conversation.id + "/messages", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ message: "Hello BaeMoo" })
+          });
+          if (gated.status !== 503) throw new Error("BaeMoo inference must fail closed while the worker is disabled; received HTTP " + gated.status);
+          const history = await fetch(base + "/api/baemoo/conversations/" + conversation.id + "/messages", { headers });
+          if (!history.ok) throw new Error("BaeMoo history read failed: HTTP " + history.status);
+          const messages = await history.json();
+          if (messages.messages.length !== 0) throw new Error("A gated inference request must not persist an unsent chat message");
+          console.log("PASS BaeMoo authenticated conversation persistence and disabled-runtime gate");
+          NODE
       - name: Capture container diagnostics on failure
         if: failure()
         shell: bash
