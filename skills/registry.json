@@ -57,8 +57,9 @@
     }
   ],
   "policy": {
+    "activation": "The three listed skills are explicitly enabled for discovery after registration.",
+    "new_unlisted_skills_default_enabled": false,
     "execution": "advisory-and-draft unless a separately authorized runtime tool executes an action",
-    "default_enabled": false,
     "require_provider_data_approval": true,
     "require_human_approval_for_irreversible_actions": true
   }
