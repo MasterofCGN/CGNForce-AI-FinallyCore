@@ -47,6 +47,8 @@ jobs:
           for script in scripts/register-*.mjs; do node --check "$script"; done
           node --input-type=module -e 'for (const path of ["skills/chief-analyst-engineer/agent.json", "skills/mirin-chief-of-staff/agent.json", "skills/fullbuild-promax-agent/agent.json"]) JSON.parse(await (await import("node:fs/promises")).readFile(path, "utf8"));'
       - run: npm test
+      - name: Verify project skill registry and manifests
+        run: node scripts/verify-project-skills.mjs
       - name: Validate Docker Compose configuration
         run: |
           cp .env.example .env
