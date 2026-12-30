@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -8,6 +8,9 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { pool, initDb } from "./db.js";
 import { buildArtifactListQuery } from "./artifact-query.js";
+import { buildSequentialAgentPlan, routeAgentTask } from "./agent-workforce.js";
+import { readAgentDailyRunLimit, readAgentProviderConfig, validateAgentContext, validateAgentTask } from "./agent-runtime.js";
+import { startAgentWorker } from "./agent-worker.js";
 
 const required = ["DATABASE_URL", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"] as const;
 for (const key of required) {
@@ -22,14 +25,18 @@ if ((process.env.ADMIN_PASSWORD ?? "").length < 12) {
 if (!process.env.N8N_WEBHOOK_SECRET || process.env.N8N_WEBHOOK_SECRET.length < 32) {
   throw new Error("N8N_WEBHOOK_SECRET must contain at least 32 characters");
 }
+const internalAuthSecret = process.env.CGN_INTERNAL_AUTH_SECRET ?? "";
+if (internalAuthSecret && (internalAuthSecret.length < 32 || internalAuthSecret.startsWith("CHANGE_ME"))) {
+  throw new Error("CGN_INTERNAL_AUTH_SECRET must be a private random value of at least 32 characters");
+}
 
 const app = express();
 const allowedOrigins = (process.env.CORS_ORIGIN ?? "").split(",").map((value) => value.trim()).filter(Boolean);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : false }));
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "2mb", verify: (req, _res, body) => { (req as AuthReq).rawBody = Buffer.from(body); } }));
 
-type AuthReq = Request & { user?: { id: string; role: string; email: string } };
+type AuthReq = Request & { user?: { id: string; role: string; email: string }; rawBody?: Buffer };
 const secret = process.env.JWT_SECRET!;
 
 function timingSafeSecretEquals(supplied: string | undefined, expected: string): boolean {
@@ -40,17 +47,102 @@ function timingSafeSecretEquals(supplied: string | undefined, expected: string):
     timingSafeEqual(suppliedBytes, expectedBytes);
 }
 
-function auth(req: AuthReq, res: Response, next: NextFunction): void {
-  const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
+const allowedRoles = new Set(["owner", "admin", "editor", "viewer"]);
+
+function constantTimeHexEqual(supplied: string, expected: string): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(supplied) || !/^[a-f0-9]{64}$/i.test(expected)) return false;
+  const suppliedBytes = Buffer.from(supplied, "hex");
+  const expectedBytes = Buffer.from(expected, "hex");
+  return suppliedBytes.length === expectedBytes.length && timingSafeEqual(suppliedBytes, expectedBytes);
+}
+
+async function authenticateInternalIdentity(req: AuthReq): Promise<AuthReq["user"] | null> {
+  const internalSecret = process.env.CGN_INTERNAL_AUTH_SECRET ?? "";
+  if (internalSecret.length < 32) return null;
+  const subject = String(req.headers["x-cgn-internal-subject"] ?? "");
+  const email = String(req.headers["x-cgn-internal-email"] ?? "").trim().toLowerCase();
+  const role = String(req.headers["x-cgn-internal-role"] ?? "viewer");
+  const timestamp = String(req.headers["x-cgn-internal-timestamp"] ?? "");
+  const bodyHash = String(req.headers["x-cgn-internal-body-sha256"] ?? "");
+  const signature = String(req.headers["x-cgn-internal-signature"] ?? "");
+  const nonce = String(req.headers["x-cgn-internal-nonce"] ?? "");
+  const timeValue = Number(timestamp);
+  if (!/^[0-9a-f-]{36}$/i.test(subject) || !z.string().email().safeParse(email).success ||
+      !allowedRoles.has(role) || !/^[0-9a-f-]{36}$/i.test(nonce) || !Number.isSafeInteger(timeValue) ||
+      Math.abs(Date.now() - timeValue) > 60000) return null;
+
+  const actualBodyHash = createHash("sha256").update(req.rawBody ?? Buffer.alloc(0)).digest("hex");
+  if (!constantTimeHexEqual(bodyHash, actualBodyHash)) return null;
+  const signedPayload = [
+    timestamp,
+    req.method.toUpperCase(),
+    req.originalUrl,
+    bodyHash,
+    subject,
+    email,
+    role,
+    nonce
+  ].join("\n");
+  const expectedSignature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
+  if (!constantTimeHexEqual(signature, expectedSignature)) return null;
+
+  await pool.query("DELETE FROM internal_auth_nonces WHERE expires_at < now()");
+  const nonceResult = await pool.query(
+    "INSERT INTO internal_auth_nonces(nonce,expires_at) VALUES($1,now() + interval '2 minutes') ON CONFLICT(nonce) DO NOTHING RETURNING nonce",
+    [nonce]
+  );
+  if (!nonceResult.rowCount) return null;
+
+  const existing = await pool.query(
+    "SELECT id,email,role FROM users WHERE supabase_subject=$1",
+    [subject]
+  );
+  if (existing.rowCount) {
+    return {
+      id: existing.rows[0].id,
+      email: existing.rows[0].email,
+      role: existing.rows[0].role
+    };
   }
+
+  const provisioned = await pool.query(
+    "INSERT INTO users(email,password_hash,role,supabase_subject) VALUES($1,$2,$3,$4) ON CONFLICT(email) DO UPDATE SET supabase_subject=COALESCE(users.supabase_subject,EXCLUDED.supabase_subject) WHERE users.supabase_subject IS NULL OR users.supabase_subject=EXCLUDED.supabase_subject RETURNING id,email,role",
+    [email, "supabase-sso:" + subject, role, subject]
+  );
+  if (!provisioned.rowCount) return null;
+  return {
+    id: provisioned.rows[0].id,
+    email: provisioned.rows[0].email,
+    role: provisioned.rows[0].role
+  };
+}
+
+async function auth(req: AuthReq, res: Response, next: NextFunction): Promise<void> {
+  const header = req.headers.authorization;
+  if (header?.startsWith("Bearer ")) {
+    try {
+      const decoded = jwt.verify(header.slice(7), secret) as { id?: unknown; role?: unknown; email?: unknown };
+      if (typeof decoded.id === "string" && typeof decoded.email === "string" &&
+          typeof decoded.role === "string" && allowedRoles.has(decoded.role)) {
+        req.user = { id: decoded.id, email: decoded.email, role: decoded.role };
+        next();
+        return;
+      }
+    } catch {
+      // Try the signed internal identity path below.
+    }
+  }
+
   try {
-    req.user = jwt.verify(header.slice(7), secret) as AuthReq["user"];
+    const internalUser = await authenticateInternalIdentity(req);
+    if (!internalUser) {
+      res.status(401).json({ error: header ? "Invalid, expired or untrusted identity" : "Authentication required" });
+      return;
+    }
+    req.user = internalUser;
     next();
   } catch {
-    res.status(401).json({ error: "Invalid or expired token" });
+    res.status(401).json({ error: "Internal identity could not be mapped" });
   }
 }
 
@@ -95,7 +187,10 @@ app.post("/api/auth/login", async (req, res) => {
   const parsed = z.object({ email: z.string().email(), password: z.string().min(1) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid login data" });
   const result = await pool.query("SELECT * FROM users WHERE email=$1", [parsed.data.email]);
-  if (!result.rowCount || !(await bcrypt.compare(parsed.data.password, result.rows[0].password_hash))) {
+  const passwordMatches = result.rowCount
+    ? await bcrypt.compare(parsed.data.password, result.rows[0].password_hash).catch(() => false)
+    : false;
+  if (!passwordMatches) {
     return res.status(401).json({ error: "Email or password incorrect" });
   }
   const user = result.rows[0];
@@ -104,6 +199,508 @@ app.post("/api/auth/login", async (req, res) => {
 });
 
 app.get("/api/me", auth, (req: AuthReq, res) => res.json({ user: req.user }));
+
+app.get("/api/workforce/status", auth, async (_req, res) => {
+  const counts = await pool.query(
+    "SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS active FROM ai_agents"
+  );
+  let providerConfigured = false;
+  try {
+    readAgentProviderConfig(process.env, false);
+    providerConfigured = true;
+  } catch {
+    providerConfigured = false;
+  }
+  const workerEnabled = process.env.AI_AGENT_WORKER_ENABLED === "true";
+  const dataApproved = process.env.AI_PROVIDER_DATA_APPROVED === "true";
+  return res.json({
+    registry_ready: true,
+    worker_enabled: workerEnabled,
+    provider_configured: providerConfigured,
+    provider_data_approved: dataApproved,
+    inference_ready: workerEnabled && providerConfigured && dataApproved,
+    total_agents: counts.rows[0].total,
+    active_agents: counts.rows[0].active
+  });
+});
+
+app.get("/api/agents", auth, async (_req, res) => {
+  const result = await pool.query(
+    "SELECT slug,name,discipline,seniority,status,is_enabled,version,manifest->>'mission' AS mission,manifest->'competencies' AS competencies,manifest->'deliverables' AS deliverables,created_at,updated_at FROM ai_agents ORDER BY discipline,name"
+  );
+  return res.json({ items: result.rows, total: result.rowCount ?? result.rows.length });
+});
+
+app.get("/api/agents/:slug", auth, async (req, res) => {
+  const slug = String(req.params.slug);
+  const result = await pool.query(
+    "SELECT slug,name,discipline,seniority,status,is_enabled,version,manifest,created_at,updated_at FROM ai_agents WHERE slug=$1",
+    [slug]
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "Agent not found" });
+  return res.json({ agent: result.rows[0] });
+});
+
+const agentRouteRequestSchema = z.object({
+  task: z.string().trim().min(8).max(20000),
+  tags: z.array(z.string().trim().min(1).max(80)).max(24).optional(),
+  max_agents: z.number().int().min(1).max(16).optional()
+});
+
+app.post("/api/agents/route", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const parsed = agentRouteRequestSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  let plan: ReturnType<typeof routeAgentTask>;
+  try {
+    plan = routeAgentTask({
+      task: parsed.data.task,
+      tags: parsed.data.tags,
+      maxAgents: parsed.data.max_agents
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid routing request" });
+  }
+  await log(req.user!.id, "agent.route.planned", "agent_route", undefined, {
+    policy: plan.policy,
+    candidate_slugs: plan.candidates.map((candidate) => candidate.agent.slug),
+    candidate_count: plan.candidates.length,
+    requires_human_triage: plan.requiresHumanTriage
+  });
+  return res.json({
+    ...plan,
+    candidates: plan.candidates.map((candidate) => ({
+      slug: candidate.agent.slug,
+      name: candidate.agent.name,
+      discipline: candidate.agent.discipline,
+      score: candidate.score,
+      reasons: candidate.reasons,
+      deliverables: candidate.agent.deliverables,
+      handoff_to: candidate.agent.handoffTo
+    }))
+  });
+});
+
+
+const agentRunRequestSchema = z.object({
+  task: z.string().trim().min(8).max(20000),
+  context: z.record(z.string(), z.unknown()).default({}),
+  idempotency_key: z.string().min(8).max(160).regex(/^[a-zA-Z0-9._:-]+$/)
+});
+
+const workforceRunRequestSchema = z.object({
+  task: z.string().trim().min(8).max(20000),
+  context: z.record(z.string(), z.unknown()).default({}),
+  tags: z.array(z.string().trim().min(1).max(80)).max(24).default([]),
+  max_agents: z.number().int().min(1).max(5).default(4),
+  idempotency_key: z.string().min(8).max(160).regex(/^[a-zA-Z0-9._:-]+$/)
+});
+
+app.post("/api/agents/:slug/enable", auth, roles("owner", "admin"), async (req, res) => {
+  if (process.env.AI_AGENT_WORKER_ENABLED !== "true") {
+    return res.status(503).json({ error: "AI agent worker is disabled; configure and restart the service before enabling agents" });
+  }
+  try {
+    readAgentProviderConfig();
+  } catch (error) {
+    return res.status(503).json({ error: error instanceof Error ? error.message : "AI provider is not configured" });
+  }
+  const result = await pool.query(
+    "UPDATE ai_agents SET status='active',is_enabled=true,updated_at=now() WHERE slug=$1 AND status <> 'archived' RETURNING slug,name,status,is_enabled,version",
+    [String(req.params.slug)]
+  );
+  if (!result.rowCount) {
+    const existing = await pool.query("SELECT status FROM ai_agents WHERE slug=$1", [String(req.params.slug)]);
+    if (existing.rowCount) return res.status(409).json({ error: "Archived specialists cannot be activated" });
+    return res.status(404).json({ error: "Agent not found" });
+  }
+  await log((req as AuthReq).user!.id, "agent.enabled", "agent", result.rows[0].slug);
+  return res.json({ agent: result.rows[0] });
+});
+
+app.post("/api/agents/:slug/disable", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
+  const client = await pool.connect();
+  let transactionOpen = false;
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+    const result = await client.query(
+      "UPDATE ai_agents SET status='ready',is_enabled=false,updated_at=now() WHERE slug=$1 RETURNING slug,name,status,is_enabled,version",
+      [String(req.params.slug)]
+    );
+    if (!result.rowCount) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(404).json({ error: "Agent not found" });
+    }
+    const cancelled = await client.query(
+      "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='Agent was disabled before execution',updated_at=now() WHERE agent_slug=$1 AND status='queued' RETURNING workforce_run_id",
+      [String(req.params.slug)]
+    );
+    const affectedWorkforceRuns = [...new Set(
+      cancelled.rows.map((row: { workforce_run_id: string | null }) => row.workforce_run_id).filter((id: string | null): id is string => Boolean(id))
+    )];
+    if (affectedWorkforceRuns.length) {
+      await client.query(
+        "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='A required specialist was disabled',updated_at=now() WHERE workforce_run_id=ANY($1::uuid[]) AND status='queued'",
+        [affectedWorkforceRuns]
+      );
+      await client.query(
+        "UPDATE ai_workforce_runs SET status='cancelled',completed_at=now(),updated_at=now() WHERE id=ANY($1::uuid[]) AND status IN ('queued','running')",
+        [affectedWorkforceRuns]
+      );
+    }
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'agent.disabled','agent',$2,$3)",
+      [req.user!.id, result.rows[0].slug, {
+        cancelled_queued_runs: cancelled.rowCount ?? 0,
+        cancelled_workforce_runs: affectedWorkforceRuns.length
+      }]
+    );
+    await client.query("COMMIT");
+    transactionOpen = false;
+    return res.json({ agent: result.rows[0], cancelled_queued_runs: cancelled.rowCount ?? 0 });
+  } catch {
+    if (transactionOpen) await client.query("ROLLBACK");
+    return res.status(500).json({ error: "Could not disable agent" });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/agents/:slug/runs", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const parsed = agentRunRequestSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  let context: Record<string, unknown>;
+  let task: string;
+  try {
+    task = validateAgentTask(parsed.data.task);
+    context = validateAgentContext(parsed.data.context);
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid agent input" });
+  }
+
+  const slug = String(req.params.slug);
+  const agent = await pool.query(
+    "SELECT slug FROM ai_agents WHERE slug=$1 AND status='active' AND is_enabled=true",
+    [slug]
+  );
+  if (!agent.rowCount) return res.status(409).json({ error: "Agent is not active or enabled" });
+
+  const requestHash = createHash("sha256")
+    .update(JSON.stringify({ agent_slug: slug, task, context }))
+    .digest("hex");
+  const client = await pool.connect();
+  let transactionOpen = false;
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [req.user!.id]);
+
+    const existing = await client.query(
+      "SELECT id,agent_slug,request_hash,status FROM ai_agent_runs WHERE requested_by=$1 AND idempotency_key=$2",
+      [req.user!.id, parsed.data.idempotency_key]
+    );
+    if (existing.rowCount) {
+      await client.query("COMMIT");
+      transactionOpen = false;
+      if (existing.rows[0].request_hash !== requestHash) {
+        return res.status(409).json({ error: "idempotency_key was already used for a different request" });
+      }
+      return res.status(200).json({
+        run_id: existing.rows[0].id,
+        agent_slug: existing.rows[0].agent_slug,
+        status: existing.rows[0].status,
+        idempotent_replay: true
+      });
+    }
+
+    const usage = await client.query(
+      `SELECT
+         count(*) FILTER (WHERE status IN ('queued','running'))::integer AS active_count,
+         count(*) FILTER (WHERE created_at >= now() - interval '24 hours')::integer AS daily_count
+       FROM ai_agent_runs
+       WHERE requested_by=$1`,
+      [req.user!.id]
+    );
+    if (usage.rows[0].active_count >= 5) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(429).json({ error: "At most five queued or running agent jobs are allowed per user" });
+    }
+    if (usage.rows[0].daily_count >= readAgentDailyRunLimit()) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(429).json({ error: "The per-user 24-hour AI run budget has been reached" });
+    }
+
+    const inserted = await client.query(
+      "INSERT INTO ai_agent_runs(agent_slug,requested_by,idempotency_key,request_hash,task,context,status,max_attempts) VALUES($1,$2,$3,$4,$5,$6::jsonb,'queued',3) RETURNING id,status,agent_slug",
+      [slug, req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context)]
+    );
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'agent.run.queued','agent_run',$2,$3)",
+      [req.user!.id, inserted.rows[0].id, { agent_slug: slug, idempotency_key: parsed.data.idempotency_key }]
+    );
+    await client.query("COMMIT");
+    transactionOpen = false;
+    return res.status(202).json({
+      run_id: inserted.rows[0].id,
+      agent_slug: inserted.rows[0].agent_slug,
+      status: inserted.rows[0].status,
+      idempotent_replay: false
+    });
+  } catch {
+    if (transactionOpen) await client.query("ROLLBACK");
+    return res.status(500).json({ error: "Could not enqueue agent run" });
+  } finally {
+    client.release();
+  }
+});
+
+app.get("/api/agent-runs/:id", auth, async (req: AuthReq, res) => {
+  const result = await pool.query(
+    "SELECT id,agent_slug,requested_by,idempotency_key,status,attempts,max_attempts,result,provider_model,prompt_tokens,completion_tokens,error_message,created_at,started_at,completed_at,updated_at FROM ai_agent_runs WHERE id=$1",
+    [String(req.params.id)]
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "Agent run not found" });
+  const run = result.rows[0];
+  if (!["owner", "admin"].includes(req.user!.role) && run.requested_by !== req.user!.id) {
+    return res.status(403).json({ error: "You cannot view this agent run" });
+  }
+  return res.json({ run });
+});
+
+
+app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const parsed = workforceRunRequestSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  if (process.env.AI_AGENT_WORKER_ENABLED !== "true") {
+    return res.status(503).json({ error: "AI agent worker is disabled" });
+  }
+  try {
+    readAgentProviderConfig();
+  } catch (error) {
+    return res.status(503).json({ error: error instanceof Error ? error.message : "AI provider is not configured" });
+  }
+
+  let task: string;
+  let context: Record<string, unknown>;
+  try {
+    task = validateAgentTask(parsed.data.task);
+    context = validateAgentContext(parsed.data.context);
+    if (JSON.stringify(context).length > 35000) {
+      return res.status(400).json({ error: "Team context may contain at most 35000 characters to reserve capacity for specialist handoffs" });
+    }
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid workforce input" });
+  }
+
+  const routing = routeAgentTask({
+    task,
+    tags: parsed.data.tags,
+    maxAgents: 16
+  });
+  if (!routing.candidates.length) {
+    return res.status(422).json({
+      error: "No specialist capability matched this request",
+      requires_human_triage: true
+    });
+  }
+
+  const requestHash = createHash("sha256")
+    .update(JSON.stringify({
+      task,
+      context,
+      tags: parsed.data.tags,
+      max_agents: parsed.data.max_agents
+    }))
+    .digest("hex");
+
+  const client = await pool.connect();
+  let transactionOpen = false;
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [req.user!.id]);
+
+    const existing = await client.query(
+      "SELECT id,request_hash,status,planned_agents FROM ai_workforce_runs WHERE requested_by=$1 AND idempotency_key=$2",
+      [req.user!.id, parsed.data.idempotency_key]
+    );
+    if (existing.rowCount) {
+      if (existing.rows[0].request_hash !== requestHash) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        return res.status(409).json({ error: "idempotency_key was already used for a different workforce request" });
+      }
+      const existingSteps = await client.query(
+        "SELECT id,agent_slug,step_index,depends_on_run_id,status,attempts,max_attempts,result,provider_model,error_message,created_at,started_at,completed_at FROM ai_agent_runs WHERE workforce_run_id=$1 ORDER BY step_index",
+        [existing.rows[0].id]
+      );
+      await client.query("COMMIT");
+      transactionOpen = false;
+      return res.status(200).json({
+        workforce_run_id: existing.rows[0].id,
+        status: existing.rows[0].status,
+        planned_agents: existing.rows[0].planned_agents,
+        steps: existingSteps.rows,
+        idempotent_replay: true
+      });
+    }
+
+    const requestedSlugs = routing.candidates.map((candidate) => candidate.agent.slug);
+    const active = await client.query(
+      "SELECT slug FROM ai_agents WHERE slug=ANY($1::text[]) AND status='active' AND is_enabled=true ORDER BY array_position($1::text[],slug) FOR SHARE",
+      [requestedSlugs]
+    );
+    const activeSlugs = new Set(active.rows.map((row: { slug: string }) => row.slug));
+    const selected = routing.candidates
+      .filter((candidate) => activeSlugs.has(candidate.agent.slug))
+      .slice(0, parsed.data.max_agents);
+    if (!selected.length) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(409).json({
+        error: "No matching specialist is enabled. An owner or admin must explicitly activate approved agents.",
+        matched_but_disabled: routing.candidates.map((candidate) => candidate.agent.slug)
+      });
+    }
+    const sequentialPlan = buildSequentialAgentPlan(selected.map((candidate) => candidate.agent.slug));
+
+    const usage = await client.query(
+      "SELECT count(*) FILTER (WHERE status IN ('queued','running'))::integer AS active_count,count(*) FILTER (WHERE created_at >= now() - interval '24 hours')::integer AS daily_count FROM ai_agent_runs WHERE requested_by=$1",
+      [req.user!.id]
+    );
+    if (usage.rows[0].active_count + sequentialPlan.length > 5) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(429).json({ error: "The request would exceed the five active agent-run limit" });
+    }
+    if (usage.rows[0].daily_count + sequentialPlan.length > readAgentDailyRunLimit()) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(429).json({ error: "The request would exceed the per-user 24-hour AI run budget" });
+    }
+
+    const parent = await client.query(
+      "INSERT INTO ai_workforce_runs(requested_by,idempotency_key,request_hash,task,context,requested_tags,planned_agents,status) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,'queued') RETURNING id,status,planned_agents",
+      [req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context), parsed.data.tags, sequentialPlan.length]
+    );
+    const workforceRunId = parent.rows[0].id as string;
+    let previousRunId: string | null = null;
+
+    for (const step of sequentialPlan) {
+      const specialist = step.agent;
+      const stepKey = "wf:" + workforceRunId + ":" + step.stepIndex;
+      const stepHash = createHash("sha256")
+        .update(JSON.stringify({ workforce_run_id: workforceRunId, agent_slug: specialist.slug, step_index: step.stepIndex, task }))
+        .digest("hex");
+      const child = await client.query(
+        "INSERT INTO ai_agent_runs(workforce_run_id,step_index,depends_on_run_id,agent_slug,requested_by,idempotency_key,request_hash,task,context,status,max_attempts) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,'queued',3) RETURNING id,agent_slug,step_index,depends_on_run_id",
+        [workforceRunId, step.stepIndex, previousRunId, specialist.slug, req.user!.id, stepKey, stepHash, task, JSON.stringify({
+          ...context,
+          workforce_run_id: workforceRunId,
+          requested_tags: parsed.data.tags,
+          specialist_step: step.stepIndex + 1,
+          specialist_count: sequentialPlan.length
+        })]
+      );
+      previousRunId = child.rows[0].id as string;
+    }
+
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'workforce.run.queued','workforce_run',$2,$3)",
+      [req.user!.id, workforceRunId, {
+        task_length: task.length,
+        specialist_slugs: selected.map((candidate) => candidate.agent.slug),
+        specialist_count: sequentialPlan.length,
+        sequential: true
+      }]
+    );
+    await client.query("COMMIT");
+    transactionOpen = false;
+    return res.status(202).json({
+      workforce_run_id: workforceRunId,
+      status: "queued",
+      planned_agents: sequentialPlan.length,
+      sequential: true,
+      steps: sequentialPlan.map((step) => ({
+        step_index: step.stepIndex,
+        agent_slug: step.agent.slug,
+        name: step.agent.name,
+        discipline: step.agent.discipline,
+        depends_on_step: step.dependsOnStepIndex
+      })),
+      idempotent_replay: false
+    });
+  } catch (error) {
+    if (transactionOpen) await client.query("ROLLBACK");
+    const code = (error as { code?: string }).code;
+    return res.status(code === "23505" ? 409 : 500).json({
+      error: code === "23505" ? "Workforce idempotency conflict" : "Could not enqueue specialist team"
+    });
+  } finally {
+    client.release();
+  }
+});
+
+app.get("/api/workforce/runs/:id", auth, async (req: AuthReq, res) => {
+  const parent = await pool.query(
+    "SELECT id,requested_by,idempotency_key,status,planned_agents,requested_tags,created_at,started_at,completed_at,updated_at FROM ai_workforce_runs WHERE id=$1",
+    [String(req.params.id)]
+  );
+  if (!parent.rowCount) return res.status(404).json({ error: "Workforce run not found" });
+  if (!["owner", "admin"].includes(req.user!.role) && parent.rows[0].requested_by !== req.user!.id) {
+    return res.status(403).json({ error: "You cannot view this workforce run" });
+  }
+  const steps = await pool.query(
+    "SELECT id,agent_slug,step_index,depends_on_run_id,status,attempts,max_attempts,result,provider_model,prompt_tokens,completion_tokens,error_message,created_at,started_at,completed_at,updated_at FROM ai_agent_runs WHERE workforce_run_id=$1 ORDER BY step_index",
+    [String(req.params.id)]
+  );
+  return res.json({ workforce_run: parent.rows[0], steps: steps.rows });
+});
+
+app.post("/api/workforce/runs/:id/cancel", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const parent = await client.query(
+      "SELECT id,requested_by,status FROM ai_workforce_runs WHERE id=$1 FOR UPDATE",
+      [String(req.params.id)]
+    );
+    if (!parent.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Workforce run not found" });
+    }
+    if (!["owner", "admin"].includes(req.user!.role) && parent.rows[0].requested_by !== req.user!.id) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ error: "You cannot cancel this workforce run" });
+    }
+    if (["succeeded", "failed", "cancelled"].includes(parent.rows[0].status)) {
+      await client.query("COMMIT");
+      return res.status(409).json({ error: "Workforce run is already terminal", status: parent.rows[0].status });
+    }
+    const cancelled = await client.query(
+      "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='Parent workforce run was cancelled',updated_at=now() WHERE workforce_run_id=$1 AND status='queued'",
+      [String(req.params.id)]
+    );
+    await client.query(
+      "UPDATE ai_workforce_runs SET status='cancelled',completed_at=now(),updated_at=now() WHERE id=$1",
+      [String(req.params.id)]
+    );
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'workforce.run.cancelled','workforce_run',$2,$3)",
+      [req.user!.id, String(req.params.id), { cancelled_queued_steps: cancelled.rowCount ?? 0 }]
+    );
+    await client.query("COMMIT");
+    return res.json({ workforce_run_id: String(req.params.id), status: "cancelled", cancelled_queued_steps: cancelled.rowCount ?? 0 });
+  } catch {
+    await client.query("ROLLBACK");
+    return res.status(500).json({ error: "Could not cancel workforce run" });
+  } finally {
+    client.release();
+  }
+});
 
 app.get("/api/artifacts", auth, async (req: AuthReq, res) => {
   const parsed = z.object({
@@ -124,7 +721,6 @@ app.get("/api/artifacts", auth, async (req: AuthReq, res) => {
 app.post("/api/artifacts", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -164,7 +760,6 @@ app.get("/api/artifacts/:id", auth, async (req, res) => {
 app.put("/api/artifacts/:id", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
   const parsed = schema.partial().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -176,7 +771,6 @@ app.put("/api/artifacts/:id", auth, roles("owner", "admin", "editor"), async (re
       await client.query("ROLLBACK");
       return res.status(404).json({ error: "Not found" });
     }
-
     const artifact = { ...old.rows[0], ...parsed.data };
     const version = Number(old.rows[0].version) + 1;
     const result = await client.query(
@@ -247,7 +841,7 @@ app.get("/api/n8n/catalog", auth, async (_req, res) => {
 });
 
 app.post("/api/n8n/events", async (req, res) => {
-  if (!timingSafeSecretEquals(req.header("x-cgn-webhook-secret"), process.env.N8N_WEBHOOK_SECRET!)) {
+  if (!timingSafeSecretEquals(req.header("x-cgn-webhook-secret") ?? undefined, process.env.N8N_WEBHOOK_SECRET!)) {
     return res.status(401).json({ error: "Invalid webhook secret" });
   }
   const body = z.object({ event: z.string().min(1).max(100), payload: z.record(z.string(), z.unknown()).optional() }).safeParse(req.body);
@@ -278,7 +872,25 @@ app.post("/api/n8n/dispatch", auth, roles("owner", "admin", "editor"), async (re
 app.get("/", (_req, res) => res.redirect(process.env.CGN_COMMAND_DECK_URL ?? "http://localhost:3002/"));
 
 const port = Number(process.env.ARTIFACT_PORT ?? 3001);
-initDb().then(() => app.listen(port, "0.0.0.0", () => console.log(`CGN Artifact Hub listening on ${port}`))).catch((error: unknown) => {
+initDb().then(() => {
+  const stopAgentWorker = startAgentWorker();
+  const server = app.listen(port, "0.0.0.0", () => console.log(`CGN Artifact Hub listening on ${port}`));
+  let shuttingDown = false;
+  const shutdown = (): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    void (async () => {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await stopAgentWorker();
+      await pool.end();
+    })().catch((error: unknown) => {
+      console.error("Artifact Hub shutdown failed", error);
+      process.exitCode = 1;
+    });
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+}).catch((error: unknown) => {
   console.error("CGN Artifact Hub startup failed", error);
   process.exit(1);
 });

@@ -1,4 +1,4 @@
-# คู่มืออัปโหลดไฟล์และเชื่อมแต่ละระบบ CGN Ecosystem
+# คู่มือจัดเก็บไฟล์และเชื่อมระบบ CGNForce AI FinallyCore
 
 ## ภาพรวม: ไฟล์ชนิดใดอยู่ที่ไหน
 
@@ -8,12 +8,11 @@
 | Supabase Database | schema, seed และข้อมูล registry | SQL Editor หรือ Supabase CLI |
 | Supabase Storage | ภาพ, เสียง, วิดีโอ, character sheets และไฟล์ผลลัพธ์ | Storage bucket / API; บันทึก URL และ SHA-256 ใน Artifact Hub |
 | n8n | workflow JSON และ credentials ของ node | Import from File แล้วตั้งค่า credentials |
-| Base44 | UI และ API contract | สร้าง app แล้ว import OpenAPI; ใช้ JWT เรียก API |
+| AI Specialist Registry | role manifests, prompts, routing, tests | เก็บ versioned files ใน GitHub; seed ลง Artifact Hub PostgreSQL |
 | Google Drive / Sheets | เอกสาร, ไฟล์งาน และ spreadsheet ปฏิบัติการ | Drive web; เชื่อม OAuth ผ่าน n8n |
 | Workers | โค้ดประมวลผล asynchronous | เก็บโค้ดใน GitHub แล้ว deploy ไปยัง worker host |
 
-ไฟล์จาก repository นี้ไม่ได้อัปโหลดอัตโนมัติไปยัง Supabase, n8n, Base44 หรือ
-Drive การเชื่อมบัญชีและ deployment ต้องทำในบัญชีบริการนั้น ๆ โดยเจ้าของบัญชี
+ไฟล์จาก repository นี้ไม่ได้อัปโหลดอัตโนมัติไปยัง Supabase, n8n หรือ Drive การเชื่อมบัญชีและ deployment ต้องทำในบัญชีบริการนั้น ๆ โดยเจ้าของบัญชี ทั้งนี้ให้ GitHub เป็น source of truth สำหรับ AI Specialist; ห้ามสร้างหรือเก็บ Agent แยกใน Base44
 
 ## 1. GitHub — อัปโหลดโค้ดและตั้งค่า CI
 
@@ -97,25 +96,16 @@ backend `.env`; key ดังกล่าวไม่ใช่ user access token
 JSON นี้เป็น starter flow สำหรับ dispatch เท่านั้น; endpoint worker จริง,
 signature node และ LINE node ต้องตั้งตาม worker/บัญชีที่นำไปใช้.
 
-## 4. Base44 — ผูก control UI กับ API
+## 4. AI Specialist Registry และ Model Runtime (ไม่ใช้ Base44)
 
-1. สร้าง app ใน Base44 แล้วตั้งชื่อ เช่น `CGN Command Deck`.
-2. ดาวน์โหลด `apps/base44-specs/openapi.yaml` จาก GitHub; ใน Base44 เปิด
-   API/Integrations และ import OpenAPI 3.1 file (ถ้า workspace ไม่มี
-   OpenAPI import ให้เพิ่ม endpoint ตามไฟล์ contract ด้วยตนเอง).
-3. ตั้ง server URL เป็น URL HTTPS ของ CGN AI Center ที่ deploy แล้ว
-   (local dev ใช้ `http://localhost:3000` เฉพาะเครื่องเดียวกัน).
-4. สร้าง user ใน Supabase Auth. ให้ operator sign in แล้วส่ง Supabase
-   access token เป็น `Authorization: Bearer <user_access_token>`.
-5. เก็บ token ผ่าน Base44 auth/session secret mechanism; ห้ามใช้
-   `SUPABASE_SERVICE_ROLE_KEY` ใน client. Configure API URL และ auth flow
-   ใน preview ก่อน publish.
-6. ใช endpoints `GET /health`, `GET /api/v1/projects`,
-   `GET/POST /api/v1/jobs`, `GET/POST /api/v1/artifacts`. `POST /jobs`
-   ต้องรับ HTTP 202 และ job ID, UI ควร poll `GET /jobs/{id}`.
+1. เพิ่ม/แก้ role manifest, system instruction, routing keywords และ quality gates ใน `apps/artifact-hub/src/agent-workforce.ts` ผ่าน development branch และ Pull Request
+2. Artifact Hub จะ seed catalog ลง PostgreSQL ในตาราง `ai_agents`; การ seed ซ้ำเป็น idempotent และคงค่า enable/disable ที่ผู้ดูแลตั้งไว้
+3. ใช้ `docs/AI_RUNTIME_FREE_TIER_TH.md` ตั้งค่า Cloudflare Workers AI เป็น inference provider โดยเก็บ token ใน secret manager หรือ `.env` ฝั่ง server เท่านั้น
+4. เปิด `AI_PROVIDER_DATA_APPROVED=true` เฉพาะหลังเจ้าของข้อมูลอนุมัติการส่งข้อมูลไป provider และเปิด `AI_AGENT_WORKER_ENABLED=true` หลังทดสอบ E2E ผ่านเท่านั้น
+5. เปิด/ปิด specialist ผ่าน API ที่มี RBAC; ห้ามเปิดทุก Agent พร้อมกันโดยไม่มี quota, budget และ data policy
+6. Command Deck ที่อยู่ใน `apps/control-panel` เป็น operator UI หลักและเรียก Artifact Hub API โดยตรง
 
-OpenAPI file เป็น contract; Base44 UI app, hosting และ login flow ยังต้อง
-publish/configure แยก.
+ไฟล์ `apps/base44-specs/openapi.yaml` เป็น legacy API contract เท่านั้น ไม่ใช่ runtime, registry หรือ dependency ของระบบ AI ใหม่
 
 ## 5. Google Drive และ Google Sheets
 

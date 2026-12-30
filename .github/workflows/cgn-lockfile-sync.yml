@@ -1,0 +1,71 @@
+name: CGN Workforce Lockfile Sync
+
+on:
+  push:
+    branches:
+      - cgn/ai-specialist-workforce
+    paths:
+      - package.json
+      - package-lock.json
+      - apps/**/package.json
+      - packages/**/package.json
+      - workers/**/package.json
+      - .github/workflows/cgn-lockfile-sync.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cgn-workforce-lockfile-sync
+  cancel-in-progress: false
+
+jobs:
+  synchronize-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout workforce branch
+        uses: actions/checkout@v4
+        with:
+          ref: cgn/ai-specialist-workforce
+          persist-credentials: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Regenerate workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Verify clean reproducible installation
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Build all workspaces
+        run: npm run build
+
+      - name: Type check all workspaces
+        run: npm run typecheck
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Validate Docker Compose
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+      - name: Build deployment images
+        run: docker compose build
+
+      - name: Commit regenerated lockfile
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "Workspace lockfile already matches manifests."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore(deps): synchronize workspace lockfile"
+          git push origin HEAD:cgn/ai-specialist-workforce
