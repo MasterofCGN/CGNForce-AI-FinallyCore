@@ -7,6 +7,10 @@ on:
     branches: [main]
     paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "desktop-app/**", "scripts/build-desktop.ps1", ".github/workflows/build-desktop.yml"]
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
