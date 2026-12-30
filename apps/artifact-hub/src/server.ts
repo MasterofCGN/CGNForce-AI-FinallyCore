@@ -8,7 +8,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { pool, initDb } from "./db.js";
 import { buildArtifactListQuery } from "./artifact-query.js";
-import { buildSequentialAgentPlan, routeAgentTask } from "./agent-workforce.js";
+import { AGENT_CATALOG, buildSequentialAgentPlan, routeAgentTask } from "./agent-workforce.js";
 import { readAgentDailyRunLimit, readAgentProviderConfig, validateAgentContext, validateAgentTask } from "./agent-runtime.js";
 import { startAgentWorker } from "./agent-worker.js";
 
@@ -244,7 +244,7 @@ app.get("/api/agents/:slug", auth, async (req, res) => {
 const agentRouteRequestSchema = z.object({
   task: z.string().trim().min(8).max(20000),
   tags: z.array(z.string().trim().min(1).max(80)).max(24).optional(),
-  max_agents: z.number().int().min(1).max(16).optional()
+  max_agents: z.number().int().min(1).max(19).optional()
 });
 
 app.post("/api/agents/route", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
@@ -498,7 +498,7 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
   const routing = routeAgentTask({
     task,
     tags: parsed.data.tags,
-    maxAgents: 16
+    maxAgents: AGENT_CATALOG.length
   });
   if (!routing.candidates.length) {
     return res.status(422).json({
