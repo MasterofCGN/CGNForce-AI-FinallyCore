@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check Electron main-process syntax
+        run: node --check desktop-app/main.cjs
       - name: Build Windows installer
         shell: pwsh
         run: ./scripts/build-desktop.ps1
