@@ -108,8 +108,10 @@ export async function startWorkerService(options: WorkerServiceOptions): Promise
   const dataDir = path.resolve(options.dataDir ?? process.env.WORKER_DATA_DIR ?? "/data/queue");
   const queueDir = path.join(dataDir, "queued");
   const deadDir = path.join(dataDir, "dead-letter");
+  const completedDir = path.join(dataDir, "completed");
   await mkdir(queueDir, { recursive: true, mode: 0o700 });
   await mkdir(deadDir, { recursive: true, mode: 0o700 });
+  await mkdir(completedDir, { recursive: true, mode: 0o700 });
   const allowedTypes = new Set(options.jobTypes);
   const pollMs = options.pollMs ?? Number(process.env.CGN_WORKER_POLL_MS ?? 1000);
   if (!Number.isInteger(pollMs) || pollMs < 250 || pollMs > 15000) {
@@ -165,6 +167,11 @@ export async function startWorkerService(options: WorkerServiceOptions): Promise
 
       try {
         await postJobCallback(callbackUrl, job.callback, webhookSecret);
+        await writeFile(path.join(completedDir, `${job.envelope.job_id}.json`), JSON.stringify({
+          job_id: job.envelope.job_id,
+          status: job.callback.status,
+          completed_at: new Date().toISOString()
+        }), { encoding: "utf8", mode: 0o600 });
         await rm(filePath, { force: true });
         if (job.callback.status === "succeeded") completed += 1;
         else failed += 1;
@@ -193,6 +200,7 @@ export async function startWorkerService(options: WorkerServiceOptions): Promise
     if (request.method === "GET" && url.pathname === "/health") {
       const queued = (await readdir(queueDir)).filter((name) => name.endsWith(".json")).length;
       const deadLetter = (await readdir(deadDir)).length;
+      const completedStored = (await readdir(completedDir)).length;
       const configured = options.readiness?.() ?? true;
       return sendJson(response, configured ? 200 : 503, {
         service: options.serviceName,
@@ -201,6 +209,7 @@ export async function startWorkerService(options: WorkerServiceOptions): Promise
         queue_depth: queued,
         dead_letter_count: deadLetter,
         completed_since_start: completed,
+        completed_dedup_records: completedStored,
         failed_since_start: failed,
         processing,
         last_error: lastError
@@ -220,6 +229,7 @@ export async function startWorkerService(options: WorkerServiceOptions): Promise
       const body = await readBody(request);
       const envelope = parseEnvelope(JSON.parse(body) as unknown, allowedTypes);
       const filePath = path.join(queueDir, `${envelope.job_id}.json`);
+      const completedPath = path.join(completedDir, `${envelope.job_id}.json`);
       const item: StoredJob = {
         envelope,
         phase: "queued",
@@ -227,6 +237,13 @@ export async function startWorkerService(options: WorkerServiceOptions): Promise
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       };
+      try {
+        await readFile(completedPath, "utf8");
+        sendJson(response, 202, { job_id: envelope.job_id, status: "already_completed", duplicate_safe: true });
+        return;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
       try {
         await writeFile(filePath, JSON.stringify(item), { encoding: "utf8", mode: 0o600, flag: "wx" });
       } catch (error) {
