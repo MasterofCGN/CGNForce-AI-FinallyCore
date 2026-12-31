@@ -10,8 +10,13 @@ function required(name: string): string {
 
 function apiUrl(resource: string): URL {
   const base = required("CGNMETA_API_BASE_URL");
+  const parsed = new URL(base);
+  const localHost = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+  if ((parsed.protocol !== "https:" && !(localHost && parsed.protocol === "http:")) || parsed.username || parsed.password) {
+    throw new Error("CGNMeta API must use HTTPS (HTTP is allowed only for localhost) and contain no URL credentials");
+  }
   const normalized = base.endsWith("/") ? base : `${base}/`;
-  return new URL(resource.replace(/^\/+/, ""), normalized);
+  return new URL(resource.replace(/^\\/+/, ""), normalized);
 }
 
 function asProducts(response: Record<string, unknown>): Product[] {
