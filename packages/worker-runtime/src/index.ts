@@ -72,7 +72,7 @@ export async function runJob<
     status: "succeeded",
     result
   };
-  await postCallback(options.callbackUrl, callback, options.webhookSecret);
+  await postJobCallback(options.callbackUrl, callback, options.webhookSecret);
   return result;
 }
 
