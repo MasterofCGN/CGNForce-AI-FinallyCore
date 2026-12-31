@@ -185,7 +185,7 @@ export function startAgentWorker(): () => Promise<void> {
     return async () => undefined;
   }
 
-  let providerConfig;
+  let providerConfig: ReturnType<typeof readAgentProviderConfig>;
   try {
     providerConfig = readAgentProviderConfig();
   } catch (error) {
