@@ -110,7 +110,7 @@ When `scenes` is omitted, the AI provider generates the plan. When `scene_images
 
 ### 5. CGNReel — render a short video
 
-Place the source video under `WORKER_MEDIA_DIR` first, then submit its relative path:
+Place the source video under the host directory configured by `CGN_MEDIA_HOST_DIR` (default `./data/media`), then submit its relative path:
 
 ```json
 {
@@ -127,7 +127,7 @@ Place the source video under `WORKER_MEDIA_DIR` first, then submit its relative 
 }
 ```
 
-Rendering creates a 1080×1920 H.264 MP4. Publishing is draft-only unless `publish_approved=true`, `video_url` is a public HTTPS URL, and the publisher URL/token are configured. The adapter receives `job_id,platform,video_url,caption,idempotency_key`.
+Rendering creates a 1080×1920 H.264 MP4 under the same host media directory. For example, place the input at `./data/media/incoming/source.mp4` and use `incoming/source.mp4` in the job payload. Publishing is draft-only unless `publish_approved=true`, `video_url` is a public HTTPS URL, and the publisher URL/token are configured. The adapter receives `job_id,platform,video_url,caption,idempotency_key`.
 
 ### 6. Feline Universe — create an episode
 
@@ -174,7 +174,7 @@ Import `workflows/n8n/cgn-job-loop.json` into n8n and activate it after verifyin
 - Provider HTTP 401/403: wrong token, model permission, partner account approval or endpoint.
 - HTTP 503 from AI/image provider: retryable upstream outage; callback delivery and job callback are retried separately.
 - FFmpeg not found: use the supplied `workers/Dockerfile` image; local development must install FFmpeg and set `FFMPEG_PATH` if not on PATH.
-- Media path rejected: mount/copy the source file inside `/data/media`; absolute paths outside that directory are blocked.
+- Media path rejected: place the source file under the host `CGN_MEDIA_HOST_DIR` bind mount (default `./data/media`); absolute paths outside that directory are blocked.
 - Publisher not configured: reel remains a rendered draft; no external post is sent.
 - Dead letter count increases: inspect `docker compose exec <service> sh` and the `/data/queue/dead-letter` volume; repair callback connectivity before replay.
 
