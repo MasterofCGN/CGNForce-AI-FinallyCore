@@ -131,7 +131,9 @@ export async function generateImageFile(prompt: string, outputPath: string): Pro
   if (typeof item.b64_json === "string") {
     bytes = Buffer.from(item.b64_json, "base64");
   } else if (typeof item.url === "string") {
-    const imageResponse = await fetch(item.url, { redirect: "error", signal: AbortSignal.timeout(60_000) });
+    const imageUrl = new URL(item.url);
+    if (imageUrl.protocol !== "https:") throw new Error("Generated image URL must use HTTPS");
+    const imageResponse = await fetch(imageUrl, { redirect: "error", signal: AbortSignal.timeout(60_000) });
     if (!imageResponse.ok) throw new Error(`Could not download generated image: HTTP ${imageResponse.status}`);
     const declaredSize = Number(imageResponse.headers.get("content-length") ?? 0);
     if (declaredSize > 25_000_000) throw new Error("Generated image exceeds 25 MB");
@@ -157,8 +159,9 @@ export async function callApprovedJsonAdapter(
   timeoutMs = 45_000
 ): Promise<JsonObject> {
   const target = new URL(url);
-  if (!["https:", "http:"].includes(target.protocol) || target.username || target.password) {
-    throw new Error("Integration URL must be HTTP(S) without embedded credentials");
+  const localHost = ["localhost", "127.0.0.1", "::1"].includes(target.hostname);
+  if ((target.protocol !== "https:" && !(localHost && target.protocol === "http:")) || target.username || target.password) {
+    throw new Error("Integration URL must use HTTPS (HTTP is allowed only for localhost) without embedded credentials");
   }
   return requestJson(target, {
     method: "POST",
