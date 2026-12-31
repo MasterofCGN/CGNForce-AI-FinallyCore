@@ -63,20 +63,21 @@ export async function assertFfmpegAvailable(): Promise<boolean> {
 export async function renderVerticalSlideshow(
   imagePaths: string[],
   outputPath: string,
-  secondsPerImage = 3
+  secondsPerImage: number | number[] = 3
 ): Promise<string> {
   if (imagePaths.length < 1 || imagePaths.length > 20) {
     throw new Error("A film must contain between 1 and 20 scene images");
   }
-  if (!Number.isFinite(secondsPerImage) || secondsPerImage < 1 || secondsPerImage > 12) {
-    throw new Error("seconds_per_image must be between 1 and 12");
+  const durations = Array.isArray(secondsPerImage) ? secondsPerImage : imagePaths.map(() => secondsPerImage);
+  if (durations.length !== imagePaths.length || durations.some((value) => !Number.isFinite(value) || value < 1 || value > 12)) {
+    throw new Error("Each scene duration must be between 1 and 12 seconds and match the image count");
   }
   const safeImages = await Promise.all(imagePaths.map(resolveMediaPath));
   const output = await resolveMediaPath(outputPath);
   const filterParts = safeImages.map((_, index) =>
     `[${index}:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1,format=yuv420p[v${index}]`
   );
-  const inputs = safeImages.flatMap((file) => ["-loop", "1", "-t", String(secondsPerImage), "-i", file]);
+  const inputs = safeImages.flatMap((file, index) => ["-loop", "1", "-t", String(durations[index]), "-i", file]);
   const concatInputs = safeImages.map((_, index) => `[v${index}]`).join("");
   filterParts.push(`${concatInputs}concat=n=${safeImages.length}:v=1:a=0[outv]`);
   await mkdir(path.dirname(output), { recursive: true });
