@@ -201,9 +201,17 @@ app.post("/api/auth/login", async (req, res) => {
 app.get("/api/me", auth, (req: AuthReq, res) => res.json({ user: req.user }));
 
 app.get("/api/workforce/status", auth, async (_req, res) => {
-  const counts = await pool.query(
-    "SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS active FROM ai_agents"
-  );
+  const [counts, queue, workerRows] = await Promise.all([
+    pool.query(
+      "SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS active FROM ai_agents"
+    ),
+    pool.query(
+      "SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter,count(*) FILTER (WHERE status='failed')::integer AS failed FROM ai_agent_runs"
+    ),
+    pool.query(
+      "SELECT worker_id,status,current_run_id,started_at,last_seen_at,updated_at FROM ai_worker_heartbeats WHERE last_seen_at > now() - interval '24 hours' ORDER BY last_seen_at DESC LIMIT 10"
+    )
+  ]);
   let providerConfigured = false;
   try {
     readAgentProviderConfig(process.env, false);
@@ -213,14 +221,31 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
   }
   const workerEnabled = process.env.AI_AGENT_WORKER_ENABLED === "true";
   const dataApproved = process.env.AI_PROVIDER_DATA_APPROVED === "true";
+  const workers = workerRows.rows.map((worker: {
+    worker_id: string;
+    status: "idle" | "busy" | "stopping";
+    current_run_id: string | null;
+    started_at: string;
+    last_seen_at: string;
+    updated_at: string;
+  }) => ({
+    ...worker,
+    effective_status: Date.now() - new Date(worker.last_seen_at).getTime() <= 45000 ? worker.status : "offline"
+  }));
+  const workerOnline = workers.some((worker: { effective_status: string }) =>
+    worker.effective_status === "idle" || worker.effective_status === "busy"
+  );
   return res.json({
     registry_ready: true,
     worker_enabled: workerEnabled,
+    worker_online: workerOnline,
+    workers,
     provider_configured: providerConfigured,
     provider_data_approved: dataApproved,
-    inference_ready: workerEnabled && providerConfigured && dataApproved,
+    inference_ready: workerEnabled && workerOnline && providerConfigured && dataApproved,
     total_agents: counts.rows[0].total,
-    active_agents: counts.rows[0].active
+    active_agents: counts.rows[0].active,
+    queue: queue.rows[0]
   });
 });
 
