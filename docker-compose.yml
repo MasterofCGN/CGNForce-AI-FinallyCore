@@ -40,6 +40,10 @@ services:
       AI_AGENT_TIMEOUT_MS: ${AI_AGENT_TIMEOUT_MS:-90000}
       AI_AGENT_MAX_OUTPUT_TOKENS: ${AI_AGENT_MAX_OUTPUT_TOKENS:-3000}
       AI_AGENT_POLL_MS: ${AI_AGENT_POLL_MS:-1500}
+      CGN_META_WORKER_HEALTH_URL: http://cgnmeta-auto-bot:8080/health
+      CGN_FLOW_WORKER_HEALTH_URL: http://cgnflow-auto-gen:8080/health
+      CGN_REEL_WORKER_HEALTH_URL: http://cgnreel-auto-bot:8080/health
+      FELINE_UNIVERSE_WORKER_HEALTH_URL: http://feline-universe:8080/health
     ports:
       - "${ARTIFACT_BIND_HOST:-127.0.0.1}:3001:3001"
     healthcheck:
