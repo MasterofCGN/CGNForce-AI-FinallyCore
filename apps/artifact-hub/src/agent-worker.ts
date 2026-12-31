@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { pool } from "./db.js";
 import { getAgentProfile } from "./agent-workforce.js";
 import {
@@ -183,20 +184,55 @@ export function startAgentWorker(): () => Promise<void> {
   if (process.env.AI_AGENT_WORKER_ENABLED !== "true") {
     return async () => undefined;
   }
-  const providerConfig = readAgentProviderConfig();
+
+  let providerConfig;
+  try {
+    providerConfig = readAgentProviderConfig();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "AI provider configuration is invalid";
+    console.error("AI agent worker is not starting because provider configuration is incomplete:", message);
+    return async () => undefined;
+  }
+
   const pollMs = Number(process.env.AI_AGENT_POLL_MS ?? 1500);
   if (!Number.isInteger(pollMs) || pollMs < 500 || pollMs > 15000) {
     throw new Error("AI_AGENT_POLL_MS must be an integer from 500 to 15000");
   }
 
+  const workerId = randomUUID();
   let stopped = false;
   let activeTick: Promise<void> | null = null;
+  let currentRunId: string | null = null;
+  let workerState: "idle" | "busy" | "stopping" = "idle";
+
+  const recordHeartbeat = async (): Promise<void> => {
+    await pool.query(
+      `INSERT INTO ai_worker_heartbeats(worker_id,status,current_run_id,started_at,last_seen_at,updated_at)
+       VALUES($1,$2,$3,now(),now(),now())
+       ON CONFLICT(worker_id) DO UPDATE SET
+         status=EXCLUDED.status,
+         current_run_id=EXCLUDED.current_run_id,
+         last_seen_at=now(),
+         updated_at=now()`,
+      [workerId, workerState, currentRunId]
+    );
+  };
+
+  const reportHeartbeatFailure = (error: unknown): void => {
+    const message = error instanceof Error ? error.message : "Unknown heartbeat error";
+    console.error("AI agent worker heartbeat failed:", message);
+  };
+
   const tick = async (): Promise<void> => {
     if (activeTick || stopped) return;
     const current = (async (): Promise<void> => {
       try {
         const run = await claimNextRun();
         if (!run) return;
+        currentRunId = run.id;
+        workerState = "busy";
+        await recordHeartbeat();
+
         const profile = getAgentProfile(run.agent_slug);
         if (!profile) {
           await failRun(run, new Error("Agent profile is not present in this release"));
@@ -212,6 +248,14 @@ export function startAgentWorker(): () => Promise<void> {
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unknown queue worker error";
         console.error("AI agent worker tick failed:", message);
+      } finally {
+        currentRunId = null;
+        workerState = stopped ? "stopping" : "idle";
+        try {
+          await recordHeartbeat();
+        } catch (error) {
+          reportHeartbeatFailure(error);
+        }
       }
     })();
     activeTick = current;
@@ -225,11 +269,20 @@ export function startAgentWorker(): () => Promise<void> {
   const timer = setInterval(() => {
     void tick();
   }, pollMs);
+  const heartbeatTimer = setInterval(() => {
+    void recordHeartbeat().catch(reportHeartbeatFailure);
+  }, 15000);
+  void recordHeartbeat().catch(reportHeartbeatFailure);
   void tick();
+
   return async (): Promise<void> => {
     stopped = true;
     clearInterval(timer);
+    clearInterval(heartbeatTimer);
     const current = activeTick;
     if (current) await current;
+    workerState = "stopping";
+    currentRunId = null;
+    await recordHeartbeat();
   };
 }
