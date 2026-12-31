@@ -2,7 +2,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { postJobCallback, type JobCallback } from "./index.js";
+import { postJobCallback } from "./index.js";
+
+type JobCallback = { job_id: string; status: "succeeded" | "failed"; result?: Record<string, unknown>; error_message?: string };
 
 export interface WorkerEnvelope {
   job_id: string;
