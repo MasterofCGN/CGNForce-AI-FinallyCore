@@ -73,7 +73,7 @@ async function createFilm(job: WorkerEnvelope): Promise<Record<string, unknown>>
   }
   const output = path.join(job.job_id, "cgnflow-vertical-film.mp4");
   const duration = plan.scenes.reduce((sum, scene) => sum + (scene.duration_seconds ?? 3), 0);
-  const videoPath = await renderVerticalSlideshow(images, output, 3);
+  const videoPath = await renderVerticalSlideshow(images, output, plan.scenes.map((scene) => scene.duration_seconds ?? 3));
   return {
     title: plan.title,
     script: plan.script,
