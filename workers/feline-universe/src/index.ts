@@ -74,7 +74,7 @@ export async function processJob(job: WorkerEnvelope): Promise<Record<string, un
   if (Array.isArray(job.payload.scenes)) {
     scenes = validateShots(job.payload.scenes);
   } else {
-    const plan = await chatJson<{ scenes: Shot[] }>(
+    const plan = await chatJson<{ scenes: Shot[] } & Record<string, unknown>>(
       `Create 4 to 10 coherent storyboard shots for a family-friendly cat animation. Return JSON with scenes array. Keep the cast identity and visual continuity exactly aligned with this character bible. Story brief: ${brief}. Character bible: ${JSON.stringify(characters)}`,
       { system: "You are Feline Universe Studio. Preserve each named character's fixed fur colors, markings, eye color, accessories, body proportions and personality in every shot. Never add an unlisted character.", maxTokens: 2600 }
     );
