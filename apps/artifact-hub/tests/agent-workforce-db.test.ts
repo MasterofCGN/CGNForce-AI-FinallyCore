@@ -8,6 +8,7 @@ integrationSuite("Artifact Hub workforce PostgreSQL schema", () => {
   let database: typeof import("../src/db.js") | undefined;
   let ownerId = "";
   const createdWorkflowIds: string[] = [];
+  const heartbeatIds: string[] = [];
 
   beforeAll(async () => {
     if (!process.env.ADMIN_EMAIL) process.env.ADMIN_EMAIL = "cgn-workforce-ci@example.test";
@@ -27,6 +28,9 @@ integrationSuite("Artifact Hub workforce PostgreSQL schema", () => {
       for (const workflowId of createdWorkflowIds) {
         await database.pool.query("DELETE FROM ai_workforce_runs WHERE id=$1", [workflowId]);
       }
+      for (const workerId of heartbeatIds) {
+        await database.pool.query("DELETE FROM ai_worker_heartbeats WHERE worker_id=$1", [workerId]);
+      }
       await database.pool.end();
     }
   });
@@ -36,6 +40,24 @@ integrationSuite("Artifact Hub workforce PostgreSQL schema", () => {
       "SELECT to_regclass('public.internal_auth_nonces') AS relation"
     );
     expect(result.rows[0].relation).toBe("internal_auth_nonces");
+  });
+
+  it("stores live worker heartbeats and active run references", async () => {
+    const workerId = randomUUID();
+    heartbeatIds.push(workerId);
+    const inserted = await database!.pool.query(
+      "INSERT INTO ai_worker_heartbeats(worker_id,status,current_run_id) VALUES($1,'idle',NULL) RETURNING worker_id,status,last_seen_at",
+      [workerId]
+    );
+    expect(inserted.rowCount).toBe(1);
+    expect(inserted.rows[0].worker_id).toBe(workerId);
+    expect(inserted.rows[0].status).toBe("idle");
+
+    const updated = await database!.pool.query(
+      "UPDATE ai_worker_heartbeats SET status='busy',last_seen_at=now(),updated_at=now() WHERE worker_id=$1 RETURNING status",
+      [workerId]
+    );
+    expect(updated.rows[0].status).toBe("busy");
   });
 
   it("seeds all nineteen Distinguished specialists disabled by default", async () => {
