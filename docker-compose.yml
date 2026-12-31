@@ -78,6 +78,138 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+
+  cgnmeta-auto-bot:
+    build:
+      context: .
+      dockerfile: workers/Dockerfile
+    command: ["npm", "run", "start", "--workspace", "@cgn/worker-cgnmeta-auto-bot"]
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      CGN_WORKER_SIGNATURE: ${CGN_WORKER_SIGNATURE:?Set CGN_WORKER_SIGNATURE in .env}
+      CGN_WEBHOOK_SECRET: ${CGN_WEBHOOK_SECRET:?Set CGN_WEBHOOK_SECRET in .env}
+      CGN_AI_CENTER_URL: http://cgn-ai-center:3000
+      CGNMETA_API_BASE_URL: ${CGNMETA_API_BASE_URL:-}
+      CGNMETA_API_TOKEN: ${CGNMETA_API_TOKEN:-}
+      CGNMETA_PRODUCT_SEARCH_PATH: ${CGNMETA_PRODUCT_SEARCH_PATH:-products/search}
+      CGNMETA_LINK_CREATE_PATH: ${CGNMETA_LINK_CREATE_PATH:-affiliate/links}
+      AI_PROVIDER_BASE_URL: ${AI_PROVIDER_BASE_URL:-}
+      AI_PROVIDER_API_KEY: ${AI_PROVIDER_API_KEY:-}
+      AI_PROVIDER_MODEL: ${AI_PROVIDER_MODEL:-}
+      WORKER_DATA_DIR: /data/queue
+      WORKER_MEDIA_DIR: /data/media
+    volumes:
+      - cgnmeta_worker_data:/data
+    depends_on:
+      cgn-ai-center:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  cgnflow-auto-gen:
+    build:
+      context: .
+      dockerfile: workers/Dockerfile
+    command: ["npm", "run", "start", "--workspace", "@cgn/worker-cgnflow-auto-gen"]
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      CGN_WORKER_SIGNATURE: ${CGN_WORKER_SIGNATURE:?Set CGN_WORKER_SIGNATURE in .env}
+      CGN_WEBHOOK_SECRET: ${CGN_WEBHOOK_SECRET:?Set CGN_WEBHOOK_SECRET in .env}
+      CGN_AI_CENTER_URL: http://cgn-ai-center:3000
+      AI_PROVIDER_BASE_URL: ${AI_PROVIDER_BASE_URL:-}
+      AI_PROVIDER_API_KEY: ${AI_PROVIDER_API_KEY:-}
+      AI_PROVIDER_MODEL: ${AI_PROVIDER_MODEL:-}
+      CGN_IMAGE_BASE_URL: ${CGN_IMAGE_BASE_URL:-}
+      CGN_IMAGE_API_KEY: ${CGN_IMAGE_API_KEY:-}
+      CGN_IMAGE_MODEL: ${CGN_IMAGE_MODEL:-}
+      CGN_IMAGE_SIZE: ${CGN_IMAGE_SIZE:-1024x1536}
+      CGN_WORKER_PROVIDER_TIMEOUT_MS: ${CGN_WORKER_PROVIDER_TIMEOUT_MS:-180000}
+      FFMPEG_PRESET: ${FFMPEG_PRESET:-veryfast}
+      WORKER_DATA_DIR: /data/queue
+      WORKER_MEDIA_DIR: /data/media
+    volumes:
+      - cgnflow_worker_data:/data
+    depends_on:
+      cgn-ai-center:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  cgnreel-auto-bot:
+    build:
+      context: .
+      dockerfile: workers/Dockerfile
+    command: ["npm", "run", "start", "--workspace", "@cgn/worker-cgnreel-auto-bot"]
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      CGN_WORKER_SIGNATURE: ${CGN_WORKER_SIGNATURE:?Set CGN_WORKER_SIGNATURE in .env}
+      CGN_WEBHOOK_SECRET: ${CGN_WEBHOOK_SECRET:?Set CGN_WEBHOOK_SECRET in .env}
+      CGN_AI_CENTER_URL: http://cgn-ai-center:3000
+      AI_PROVIDER_BASE_URL: ${AI_PROVIDER_BASE_URL:-}
+      AI_PROVIDER_API_KEY: ${AI_PROVIDER_API_KEY:-}
+      AI_PROVIDER_MODEL: ${AI_PROVIDER_MODEL:-}
+      CGNREEL_PUBLISH_URL: ${CGNREEL_PUBLISH_URL:-}
+      CGNREEL_PUBLISH_TOKEN: ${CGNREEL_PUBLISH_TOKEN:-}
+      FFMPEG_PRESET: ${FFMPEG_PRESET:-veryfast}
+      WORKER_DATA_DIR: /data/queue
+      WORKER_MEDIA_DIR: /data/media
+    volumes:
+      - cgnreel_worker_data:/data
+    depends_on:
+      cgn-ai-center:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  feline-universe:
+    build:
+      context: .
+      dockerfile: workers/Dockerfile
+    command: ["npm", "run", "start", "--workspace", "@cgn/worker-feline-universe"]
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      CGN_WORKER_SIGNATURE: ${CGN_WORKER_SIGNATURE:?Set CGN_WORKER_SIGNATURE in .env}
+      CGN_WEBHOOK_SECRET: ${CGN_WEBHOOK_SECRET:?Set CGN_WEBHOOK_SECRET in .env}
+      CGN_AI_CENTER_URL: http://cgn-ai-center:3000
+      AI_PROVIDER_BASE_URL: ${AI_PROVIDER_BASE_URL:-}
+      AI_PROVIDER_API_KEY: ${AI_PROVIDER_API_KEY:-}
+      AI_PROVIDER_MODEL: ${AI_PROVIDER_MODEL:-}
+      CGN_IMAGE_BASE_URL: ${CGN_IMAGE_BASE_URL:-}
+      CGN_IMAGE_API_KEY: ${CGN_IMAGE_API_KEY:-}
+      CGN_IMAGE_MODEL: ${CGN_IMAGE_MODEL:-}
+      CGN_IMAGE_SIZE: ${CGN_IMAGE_SIZE:-1024x1536}
+      CGN_WORKER_PROVIDER_TIMEOUT_MS: ${CGN_WORKER_PROVIDER_TIMEOUT_MS:-180000}
+      FFMPEG_PRESET: ${FFMPEG_PRESET:-veryfast}
+      WORKER_DATA_DIR: /data/queue
+      WORKER_MEDIA_DIR: /data/media
+    volumes:
+      - feline_universe_data:/data
+    depends_on:
+      cgn-ai-center:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   n8n:
     image: n8nio/n8n:latest
     ports:
@@ -93,6 +225,10 @@ services:
       N8N_RUNNERS_ENABLED: "true"
       CGN_WORKER_WEBHOOK_URL: ${CGN_WORKER_WEBHOOK_URL:-}
       CGN_WORKER_SIGNATURE: ${CGN_WORKER_SIGNATURE:-}
+      CGN_META_WORKER_URL: http://cgnmeta-auto-bot:8080/jobs
+      CGN_FLOW_WORKER_URL: http://cgnflow-auto-gen:8080/jobs
+      CGN_REEL_WORKER_URL: http://cgnreel-auto-bot:8080/jobs
+      FELINE_UNIVERSE_WORKER_URL: http://feline-universe:8080/jobs
     volumes:
       - n8n_data:/home/node/.n8n
     restart: unless-stopped
@@ -100,3 +236,7 @@ services:
 volumes:
   artifact_db_data:
   n8n_data:
+  cgnmeta_worker_data:
+  cgnflow_worker_data:
+  cgnreel_worker_data:
+  feline_universe_data:
