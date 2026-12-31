@@ -45,7 +45,7 @@ These files are prepared for Artifact Hub registration and use by a compatible a
 2. Import and configure n8n workflows, set CGN_WORKER_WEBHOOK_URL and CGN_WORKER_SIGNATURE, then prove a signed job callback end-to-end.
 3. Implement and deploy real CGNMeta official affiliate API, CGNFlow/CGNReel media generation/rendering and Feline Universe provider adapters only after the relevant accounts, permissions and credentials are supplied.
 4. Implemented Artifact Hub AI worker process heartbeat, stale-worker detection, live queue counts and Command Deck liveness telemetry. Remaining: multi-instance worker capacity planning, domain-worker registration/heartbeat, watchdog alert delivery and retry/dead-letter operator actions.
-5. Extend system overview telemetry with provider quota/cost and recent audit events; current workforce endpoint reports agent counts, worker liveness and queue state.
+5. Extend system overview telemetry with provider quota/cost and recent audit events; current workforce endpoint reports agent counts, worker liveness, queue state and 24-hour run/token usage (provider cost is not estimated without an authoritative pricing contract).
 6. Add backup/restore automation and a tested recovery drill for PostgreSQL and n8n volumes.
 7. Add vector-store ingestion/retrieval, permission-scoped tool runtime and human review/approval UI as separate security-reviewed releases.
 
