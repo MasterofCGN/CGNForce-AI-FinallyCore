@@ -100,7 +100,8 @@ services:
       WORKER_DATA_DIR: /data/queue
       WORKER_MEDIA_DIR: /data/media
     volumes:
-      - cgnmeta_worker_data:/data
+      - cgnmeta_worker_queue:/data/queue
+      - ${CGN_MEDIA_HOST_DIR:-./data/media}:/data/media
     depends_on:
       cgn-ai-center:
         condition: service_healthy
@@ -134,7 +135,8 @@ services:
       WORKER_DATA_DIR: /data/queue
       WORKER_MEDIA_DIR: /data/media
     volumes:
-      - cgnflow_worker_data:/data
+      - cgnflow_worker_queue:/data/queue
+      - ${CGN_MEDIA_HOST_DIR:-./data/media}:/data/media
     depends_on:
       cgn-ai-center:
         condition: service_healthy
@@ -165,7 +167,8 @@ services:
       WORKER_DATA_DIR: /data/queue
       WORKER_MEDIA_DIR: /data/media
     volumes:
-      - cgnreel_worker_data:/data
+      - cgnreel_worker_queue:/data/queue
+      - ${CGN_MEDIA_HOST_DIR:-./data/media}:/data/media
     depends_on:
       cgn-ai-center:
         condition: service_healthy
@@ -199,7 +202,8 @@ services:
       WORKER_DATA_DIR: /data/queue
       WORKER_MEDIA_DIR: /data/media
     volumes:
-      - feline_universe_data:/data
+      - feline_universe_queue:/data/queue
+      - ${CGN_MEDIA_HOST_DIR:-./data/media}:/data/media
     depends_on:
       cgn-ai-center:
         condition: service_healthy
@@ -236,7 +240,7 @@ services:
 volumes:
   artifact_db_data:
   n8n_data:
-  cgnmeta_worker_data:
-  cgnflow_worker_data:
-  cgnreel_worker_data:
-  feline_universe_data:
+  cgnmeta_worker_queue:
+  cgnflow_worker_queue:
+  cgnreel_worker_queue:
+  feline_universe_queue:
