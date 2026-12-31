@@ -57,7 +57,7 @@ export async function runJob<
     };
 
     try {
-      await postCallback(options.callbackUrl, callback, options.webhookSecret);
+      await postJobCallback(options.callbackUrl, callback, options.webhookSecret);
     } catch (callbackError) {
       throw new AggregateError(
         [processingError, callbackError],
@@ -76,7 +76,7 @@ export async function runJob<
   return result;
 }
 
-async function postCallback(
+export async function postJobCallback(
   callbackUrl: string,
   payload: JobCallback,
   secret: string
