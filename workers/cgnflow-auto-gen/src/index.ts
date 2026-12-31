@@ -8,7 +8,7 @@ import {
 import path from "node:path";
 
 interface Scene { prompt: string; duration_seconds?: number; narration?: string; }
-interface FilmPlan { title: string; script: string; scenes: Scene[]; }
+interface FilmPlan extends Record<string, unknown> { title: string; script: string; scenes: Scene[]; }
 
 function scenesFrom(value: unknown): Scene[] {
   if (!Array.isArray(value) || value.length < 1 || value.length > 12) {
