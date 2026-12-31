@@ -110,7 +110,7 @@ export async function processJob(job: WorkerEnvelope): Promise<Record<string, un
       imagePaths.push(await generateImageFile(prompt, path.join(root, job.job_id, `shot-${String(index + 1).padStart(2, "0")}.png`)));
     }
   }
-  const videoPath = await renderVerticalSlideshow(imagePaths, path.join(job.job_id, "feline-universe-episode.mp4"), 3);
+  const videoPath = await renderVerticalSlideshow(imagePaths, path.join(job.job_id, "feline-universe-episode.mp4"), scenes.map((scene) => scene.duration_seconds ?? 3));
   return {
     title,
     character_count: characters.length,
