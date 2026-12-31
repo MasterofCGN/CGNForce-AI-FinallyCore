@@ -116,3 +116,7 @@ export async function postJobCallback(
 
   throw new CallbackDeliveryError(callbackUrl, lastError);
 }
+
+export { chatCompletion, chatJson, callApprovedJsonAdapter, generateImageFile, integrationConfigured, requestJson } from "./providers.js";
+export { assertFfmpegAvailable, ensureMediaRoot, readMediaFile, renderVerticalReel, renderVerticalSlideshow, resolveMediaPath, runFfmpeg, writeMediaJson } from "./media.js";
+export { startWorkerService, type WorkerEnvelope, type WorkerServiceOptions } from "./service.js";
