@@ -57,7 +57,7 @@ export async function runJob<
     };
 
     try {
-      await postCallback(options.callbackUrl, callback, options.webhookSecret);
+      await postJobCallback(options.callbackUrl, callback, options.webhookSecret);
     } catch (callbackError) {
       throw new AggregateError(
         [processingError, callbackError],
@@ -72,11 +72,11 @@ export async function runJob<
     status: "succeeded",
     result
   };
-  await postCallback(options.callbackUrl, callback, options.webhookSecret);
+  await postJobCallback(options.callbackUrl, callback, options.webhookSecret);
   return result;
 }
 
-async function postCallback(
+export async function postJobCallback(
   callbackUrl: string,
   payload: JobCallback,
   secret: string
@@ -116,3 +116,7 @@ async function postCallback(
 
   throw new CallbackDeliveryError(callbackUrl, lastError);
 }
+
+export { chatCompletion, chatJson, callApprovedJsonAdapter, generateImageFile, integrationConfigured, requestJson } from "./providers.js";
+export { assertFfmpegAvailable, ensureMediaRoot, readMediaFile, renderVerticalReel, renderVerticalSlideshow, resolveMediaPath, runFfmpeg, writeMediaJson } from "./media.js";
+export { startWorkerService, type WorkerEnvelope, type WorkerServiceOptions } from "./service.js";

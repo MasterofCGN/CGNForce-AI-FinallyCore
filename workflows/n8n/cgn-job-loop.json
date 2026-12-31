@@ -12,13 +12,16 @@
       "name": "Receive queued job",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [240, 300],
+      "position": [
+        240,
+        300
+      ],
       "webhookId": "cgn-job"
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CGN_WORKER_WEBHOOK_URL }}",
+        "url": "={{ ({ \"cgnmeta.sync_products\": $env.CGN_META_WORKER_URL, \"cgnmeta.create_affiliate_links\": $env.CGN_META_WORKER_URL, \"cgnmeta.draft_campaign\": $env.CGN_META_WORKER_URL, \"cgnflow.create_film\": $env.CGN_FLOW_WORKER_URL, \"cgnreel.render_reel\": $env.CGN_REEL_WORKER_URL, \"feline.create_episode\": $env.FELINE_UNIVERSE_WORKER_URL })[$json.job_type] || $env.CGN_WORKER_WEBHOOK_URL }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -40,8 +43,11 @@
       "name": "Dispatch to worker",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 300],
-      "notes": "Worker processes asynchronously and sends a signed callback to AI Center."
+      "position": [
+        500,
+        300
+      ],
+      "notes": "Routes each signed CGN job to its domain worker. Workers durably spool the job and return 202 immediately; each worker sends the signed completion callback to AI Center."
     }
   ],
   "connections": {

@@ -40,6 +40,10 @@ See [Build and packaging guide](docs/BUILD_PACKAGING_TH.md). GitHub Actions also
 
 Read [Thai local deployment guide](docs/LOCAL_RUN_TH.md), [AI Workforce architecture](docs/AI_WORKFORCE_TH.md), [free-tier AI runtime](docs/AI_RUNTIME_FREE_TIER_TH.md), [project skill integration](docs/PROJECT_SKILLS_INTEGRATION_TH.md), and [upload guide](docs/UPLOAD_GUIDE_TH.md).
 
+## Domain workers
+
+Operational guide: [`docs/DOMAIN_WORKERS_TH.md`](docs/DOMAIN_WORKERS_TH.md). CGNMeta, CGNFlow, CGNReel and Feline Universe run as authenticated, persistent Docker worker services with FFmpeg media processing and signed AI Center callbacks.
+
 ## Architecture
 
 - apps/cgn-ai-center: Fastify API gateway, authentication, idempotent job dispatch and signed callbacks.
