@@ -18,7 +18,7 @@ function endpoint(base: string, resource: string): URL {
     throw new Error("Provider base URL must use HTTPS (HTTP is allowed only for localhost) and contain no URL credentials");
   }
   const normalized = base.endsWith("/") ? base : `${base}/`;
-  return new URL(resource.replace(/^\\/+/, ""), normalized);
+  return new URL(resource.replace(/^\/+/, ""), normalized);
 }
 
 export async function requestJson(
