@@ -16,7 +16,7 @@ function apiUrl(resource: string): URL {
     throw new Error("CGNMeta API must use HTTPS (HTTP is allowed only for localhost) and contain no URL credentials");
   }
   const normalized = base.endsWith("/") ? base : `${base}/`;
-  return new URL(resource.replace(/^\\/+/, ""), normalized);
+  return new URL(resource.replace(/^\/+/, ""), normalized);
 }
 
 function asProducts(response: Record<string, unknown>): Product[] {
