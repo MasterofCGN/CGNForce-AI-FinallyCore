@@ -201,7 +201,7 @@ app.post("/api/auth/login", async (req, res) => {
 app.get("/api/me", auth, (req: AuthReq, res) => res.json({ user: req.user }));
 
 app.get("/api/workforce/status", auth, async (_req, res) => {
-  const [counts, queue, workerRows] = await Promise.all([
+  const [counts, queue, workerRows, usage] = await Promise.all([
     pool.query(
       "SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS active FROM ai_agents"
     ),
@@ -210,6 +210,9 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     ),
     pool.query(
       "SELECT worker_id,status,current_run_id,started_at,last_seen_at,updated_at FROM ai_worker_heartbeats WHERE last_seen_at > now() - interval '24 hours' ORDER BY last_seen_at DESC LIMIT 10"
+    ),
+    pool.query(
+      "SELECT count(*)::integer AS runs,count(*) FILTER (WHERE status='succeeded')::integer AS succeeded,count(*) FILTER (WHERE status IN ('failed','dead_letter'))::integer AS unsuccessful,COALESCE(sum(prompt_tokens),0)::bigint AS prompt_tokens,COALESCE(sum(completion_tokens),0)::bigint AS completion_tokens FROM ai_agent_runs WHERE created_at >= now() - interval '24 hours'"
     )
   ]);
   let providerConfigured = false;
@@ -245,7 +248,8 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     inference_ready: workerEnabled && workerOnline && providerConfigured && dataApproved,
     total_agents: counts.rows[0].total,
     active_agents: counts.rows[0].active,
-    queue: queue.rows[0]
+    queue: queue.rows[0],
+    usage_24h: usage.rows[0]
   });
 });
 
