@@ -238,6 +238,30 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
   const workerOnline = workers.some((worker: { effective_status: string }) =>
     worker.effective_status === "idle" || worker.effective_status === "busy"
   );
+  const domainWorkerDefinitions = [
+    { slug: "cgnmeta-auto-bot", env: "CGN_META_WORKER_HEALTH_URL" },
+    { slug: "cgnflow-auto-gen", env: "CGN_FLOW_WORKER_HEALTH_URL" },
+    { slug: "cgnreel-auto-bot", env: "CGN_REEL_WORKER_HEALTH_URL" },
+    { slug: "feline-universe", env: "FELINE_UNIVERSE_WORKER_HEALTH_URL" }
+  ];
+  const domainWorkers = await Promise.all(domainWorkerDefinitions.map(async (definition) => {
+    const healthUrl = process.env[definition.env];
+    if (!healthUrl) return { slug: definition.slug, status: "not_configured" };
+    try {
+      const response = await fetch(healthUrl, { signal: AbortSignal.timeout(2000), redirect: "error" });
+      const body = await response.json().catch(() => ({})) as Record<string, unknown>;
+      return {
+        slug: definition.slug,
+        status: response.ok && body.status === "ready" ? "online" : "degraded",
+        queue_depth: typeof body.queue_depth === "number" ? body.queue_depth : null,
+        dead_letter_count: typeof body.dead_letter_count === "number" ? body.dead_letter_count : null,
+        last_error: typeof body.last_error === "string" ? body.last_error : null
+      };
+    } catch {
+      return { slug: definition.slug, status: "offline", queue_depth: null, dead_letter_count: null, last_error: "Worker health endpoint unavailable" };
+    }
+  }));
+  const domainWorkersOnline = domainWorkers.filter((worker) => worker.status === "online").length;
   return res.json({
     registry_ready: true,
     worker_enabled: workerEnabled,
@@ -249,7 +273,10 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     total_agents: counts.rows[0].total,
     active_agents: counts.rows[0].active,
     queue: queue.rows[0],
-    usage_24h: usage.rows[0]
+    usage_24h: usage.rows[0],
+    domain_workers: domainWorkers,
+    domain_workers_online: domainWorkersOnline,
+    domain_workers_total: domainWorkerDefinitions.length
   });
 });
 
