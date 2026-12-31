@@ -454,9 +454,10 @@
         ? "AI Runtime พร้อมประมวลผล"
         : "Registry เชื่อมต่อแล้ว · AI Runtime ยังไม่พร้อม";
       $("#workforce-runtime-note").textContent =
-        "Worker " + (runtime.worker_enabled ? "ON" : "OFF") +
+        "Worker " + (runtime.worker_enabled ? (runtime.worker_online ? "ONLINE" : "ENABLED · OFFLINE") : "OFF") +
         " · Provider " + (runtime.provider_configured ? "CONFIGURED" : "MISSING") +
         " · Data approval " + (runtime.provider_data_approved ? "APPROVED" : "PENDING") +
+        " · Queue " + (runtime.queue?.queued ?? 0) + " queued / " + (runtime.queue?.running ?? 0) + " running / " + (runtime.queue?.dead_letter ?? 0) + " dead-letter" +
         " · Active agents " + runtime.active_agents + "/" + runtime.total_agents;
       $("#workforce-agent-count").textContent = runtime.active_agents + " ACTIVE · " +
         state.workforceAgents.length + " / " + runtime.total_agents + " ROLES";
