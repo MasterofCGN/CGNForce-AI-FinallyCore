@@ -215,6 +215,31 @@ export async function startWorkerService(options: WorkerServiceOptions): Promise
         last_error: lastError
       });
     }
+    if (request.method === "POST" && url.pathname.startsWith("/dead-letter/") && url.pathname.endsWith("/replay")) {
+      if (!equalSecret(String(request.headers["x-cgn-signature"] ?? ""), signature)) {
+        return sendJson(response, 401, { error: "Invalid worker signature" });
+      }
+      const jobId = url.pathname.slice("/dead-letter/".length, -"/replay".length);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
+        return sendJson(response, 400, { error: "job_id must be a UUID" });
+      }
+      const deadPath = path.join(deadDir, `${jobId}.json`);
+      const queuePath = path.join(queueDir, `${jobId}.json`);
+      try {
+        const stored = JSON.parse(await readFile(deadPath, "utf8")) as StoredJob;
+        stored.callback_attempts = 0;
+        stored.updated_at = new Date().toISOString();
+        await atomicWrite(queuePath, stored);
+        await rm(deadPath, { force: true });
+        void processQueue();
+        return sendJson(response, 202, { job_id: jobId, status: "replay_queued" });
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        return sendJson(response, code === "ENOENT" ? 404 : 409, {
+          error: code === "ENOENT" ? "Dead-letter job not found" : "Dead-letter job could not be replayed"
+        });
+      }
+    }
     if (request.method !== "POST" || url.pathname !== "/jobs") {
       return sendJson(response, 404, { error: "Route not found" });
     }
