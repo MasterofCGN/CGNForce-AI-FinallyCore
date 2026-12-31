@@ -115,6 +115,17 @@ export async function initDb(): Promise<void> {
       CREATE INDEX IF NOT EXISTS ai_agents_discipline_idx
         ON ai_agents(discipline);
 
+      CREATE TABLE IF NOT EXISTS ai_worker_heartbeats (
+        worker_id UUID PRIMARY KEY,
+        status TEXT NOT NULL CHECK (status IN ('idle', 'busy', 'stopping')),
+        current_run_id UUID REFERENCES ai_agent_runs(id) ON DELETE SET NULL,
+        started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS ai_worker_heartbeats_last_seen_idx
+        ON ai_worker_heartbeats(last_seen_at DESC);
+
       CREATE TABLE IF NOT EXISTS ai_workforce_runs (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         requested_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
