@@ -12,8 +12,13 @@ function requiredEnv(name: string): string {
 }
 
 function endpoint(base: string, resource: string): URL {
+  const parsed = new URL(base);
+  const localHost = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+  if ((parsed.protocol !== "https:" && !(localHost && parsed.protocol === "http:")) || parsed.username || parsed.password) {
+    throw new Error("Provider base URL must use HTTPS (HTTP is allowed only for localhost) and contain no URL credentials");
+  }
   const normalized = base.endsWith("/") ? base : `${base}/`;
-  return new URL(resource.replace(/^\/+/, ""), normalized);
+  return new URL(resource.replace(/^\\/+/, ""), normalized);
 }
 
 export async function requestJson(
