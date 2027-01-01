@@ -16,6 +16,12 @@ describe("MIRIN v2 governance policy", () => {
     expect(result.actionDigest).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it("detects destructive operations declared inside payloads", () => {
+    const result = assessMirinAction({ actionType: "execute.task", target: "staging-api", environment: "staging", payload: { operation: "delete_records", scope: "customer-data" } });
+    expect(result.riskTier).toBe("L3");
+    expect(result.decision).toBe("REQUIRE_APPROVAL");
+  });
+
   it("blocks destructive production actions", () => {
     const result = assessMirinAction({ actionType: "delete.database", target: "production-db", environment: "production", payload: { database: "primary" } });
     expect(result.riskTier).toBe("L4");
