@@ -22,6 +22,25 @@ describe("MIRIN v2 governance policy", () => {
     expect(result.decision).toBe("REQUIRE_APPROVAL");
   });
 
+  it("rejects credential-like fields before approval payloads can be persisted", () => {
+    expect(() => assessMirinAction({
+      actionType: "deploy.service",
+      target: "staging-api",
+      environment: "staging",
+      payload: { nested: { refresh_token: "not-a-real-token" } }
+    })).toThrow("credential-like field name");
+  });
+
+  it("rejects deeply nested approval payloads", () => {
+    const payload = { a: { b: { c: { d: { e: { f: { g: { h: { i: true } } } } } } } };
+    expect(() => assessMirinAction({
+      actionType: "deploy.service",
+      target: "staging-api",
+      environment: "staging",
+      payload
+    })).toThrow("nesting exceeds 8 levels");
+  });
+
   it("blocks destructive production actions", () => {
     const result = assessMirinAction({ actionType: "delete.database", target: "production-db", environment: "production", payload: { database: "primary" } });
     expect(result.riskTier).toBe("L4");
