@@ -2,7 +2,7 @@ import { canonical, isObject, isUuid, jobTypes, runJob, validJob, type JsonObjec
 
 const base = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const webhook = "https://cgnworkflow.app.n8n.cloud/webhook/cgn-job-cloud";
+const webhook = "https://cgnworkflow.app.n8n.cloud/webhook/9fd6b27f-598d-4827-8d2b-86a298c1fb83";
 const allowedOrigins = new Set([
   "https://masterofcgn.github.io", "https://localhost", "http://localhost", "capacitor://localhost"
 ]);

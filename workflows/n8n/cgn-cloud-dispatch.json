@@ -4,7 +4,7 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "cgn-job-cloud",
+        "path": "9fd6b27f-598d-4827-8d2b-86a298c1fb83",
         "responseMode": "lastNode",
         "options": {}
       },
@@ -16,7 +16,7 @@
         240,
         300
       ],
-      "webhookId": "cgn-job-cloud"
+      "webhookId": "9fd6b27f-598d-4827-8d2b-86a298c1fb83"
     },
     {
       "parameters": {
@@ -35,7 +35,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.CGN_AI_CENTER_DISPATCH_URL }}",
+        "url": "https://izegvdqxufqcovvazgks.supabase.co/functions/v1/cgn-ai-center-free/api/v1/workers/dispatch",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
