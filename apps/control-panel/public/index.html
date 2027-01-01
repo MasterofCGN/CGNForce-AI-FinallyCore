@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#050817" />
     <meta name="application-name" content="CGNForce AI FinallyCore" />
+    <meta name="application-version" content="0.3.0" />
     <link rel="apple-touch-icon" href="/cgnforce-mark.svg" />
     <meta
       name="description"
@@ -392,6 +393,27 @@
               <div><div class="eyebrow"><span class="eyebrow-line"></span> PLATFORM CONTROL PLANE</div><h1>Settings <span class="gradient-text">& Connections</span></h1><p class="hero-subtitle">ตรวจสอบการเชื่อมต่อ สิทธิ์ และความพร้อมของ AI Runtime โดยไม่เปิดเผย Secret ใน Browser</p></div>
               <button class="secondary-button" id="settings-refresh-button" type="button">⟳ ตรวจสอบสถานะ</button>
             </div>
+            <section class="version-center panel" aria-labelledby="version-center-title">
+              <div class="panel-heading">
+                <div><span class="section-kicker">RELEASE & UPDATE CENTER</span><h2 id="version-center-title">เวอร์ชันและการอัปเดตโปรแกรม</h2></div>
+                <span class="workforce-run-state" id="update-state">ยังไม่ได้ตรวจสอบ</span>
+              </div>
+              <div class="version-overview">
+                <div class="version-current"><span>INSTALLED VERSION</span><strong id="installed-version">v0.3.0</strong><small id="installed-build">Build 20270101</small></div>
+                <div class="version-latest"><span>LATEST RELEASE</span><strong id="latest-version">ยังไม่ได้ตรวจสอบ</strong><small id="latest-release-date">ตรวจสอบเวอร์ชันล่าสุดจาก GitHub Releases</small></div>
+              </div>
+              <div class="version-actions">
+                <button class="primary-button" id="check-updates-button" type="button">⟳ ตรวจสอบเวอร์ชันล่าสุด</button>
+                <button class="secondary-button" id="install-update-button" type="button" disabled>ดาวน์โหลดอัปเดต</button>
+                <a class="settings-doc-link" href="https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/releases" target="_blank" rel="noopener noreferrer">เปิด Release ทั้งหมด ↗</a>
+              </div>
+              <p class="settings-help" id="update-message" role="status" aria-live="polite">ตรวจสอบ Release จาก GitHub เพื่อดูเวอร์ชันใหม่ ประวัติการแก้ไข และไฟล์ติดตั้งที่ตรงกับอุปกรณ์นี้</p>
+              <div class="version-history">
+                <div class="version-history-heading"><h3>ประวัติการปรับปรุง (Release History)</h3><span>ล่าสุด 10 เวอร์ชัน</span></div>
+                <div id="version-history-list" class="version-history-list"><p class="settings-help">กด “ตรวจสอบเวอร์ชันล่าสุด” เพื่อโหลดประวัติการปรับปรุง</p></div>
+              </div>
+              <p class="settings-help">การอัปเดตจะดาวน์โหลดตัวติดตั้งอย่างเป็นทางการ: Windows ใช้ไฟล์ EXE และ Android ใช้ APK จากนั้นให้ยืนยันการติดตั้งกับระบบปฏิบัติการ ไม่มีการติดตั้งเงียบหรือข้ามสิทธิ์ความปลอดภัย</p>
+            </section>
             <section class="connection-wizard panel" aria-labelledby="connection-wizard-title">
               <div class="panel-heading">
                 <div><span class="section-kicker">FIRST-RUN CONNECTION WIZARD</span><h2 id="connection-wizard-title">ศูนย์ตั้งค่าและเชื่อมต่อทุกบริการ</h2></div>
