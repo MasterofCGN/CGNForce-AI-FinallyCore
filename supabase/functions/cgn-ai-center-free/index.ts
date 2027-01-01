@@ -2,7 +2,7 @@ import { canonical, isObject, isUuid, jobTypes, runJob, validJob, type JsonObjec
 
 const base = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const webhook = "https://cgnworkflow.app.n8n.cloud/webhook/9fd6b27f-598d-4827-8d2b-86a298c1fb83";
+const webhook = "https://cloud.activepieces.com/api/v1/webhooks/GFRbh8Yt1qt8DBopcW04D/sync";
 const allowedOrigins = new Set([
   "https://masterofcgn.github.io", "https://localhost", "http://localhost", "capacitor://localhost"
 ]);
@@ -112,8 +112,11 @@ async function verify(raw: string, signature: string | null): Promise<boolean> {
 }
 
 async function dispatch(raw: string, signature: string | null): Promise<JsonObject> {
-  if (!await verify(raw, signature)) throw new HttpError(401, "Invalid dispatch signature");
+  if (!signature || !/^[0-9a-f]{64}$/i.test(signature)) throw new HttpError(401, "Invalid dispatch signature");
   const input = parse(raw);
+  if (!await verify(raw, signature) && !await verify(canonical(input), signature)) {
+    throw new HttpError(401, "Invalid dispatch signature");
+  }
   if (typeof input.job_id !== "string" || !isUuid(input.job_id) ||
       typeof input.project_id !== "string" || !isUuid(input.project_id) ||
       typeof input.idempotency_key !== "string" || !validJob(input.job_type, input.payload)) {
@@ -205,11 +208,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const raw = JSON.stringify({ job_id: job.id, project_id: project.id, project_slug: project.slug,
         job_type: input.job_type, idempotency_key: input.idempotency_key, payload: input.payload });
       try {
-        const response = await fetch(webhook, { method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
-          headers: { "content-type": "application/json", "x-cgn-signature": await sign(raw) }, body: raw });
+        const response = await fetch(webhook, { method: "POST", redirect: "error", signal: AbortSignal.timeout(25000),
+          headers: { "content-type": "application/json", "x-cgn-signature": await sign(canonical(parse(raw))) }, body: raw });
         if (!response.ok) throw new Error("Webhook rejected");
       } catch {
-        return json({ job_id: job.id, status: "queued", error: "n8n unavailable; retry with the same idempotency_key" }, 503, origin);
+        return json({ job_id: job.id, status: "queued", error: "Activepieces unavailable; retry with the same idempotency_key" }, 503, origin);
       }
       const current = await rows("jobs", { id: "eq." + job.id, select: "id,status", limit: "1" });
       return json({ job_id: job.id, status: current[0]?.status ?? "queued" }, 202, origin);
