@@ -1,47 +1,37 @@
-# CGNForce AI FinallyCore — Roadmap เร่งเปิดตัว
+# CGNForce AI FinallyCore — Roadmap เปิดตัว
 
-อัปเดต: 26 ธันวาคม 2026  
-เป้าหมาย: เปิด Artifact Hub MVP ให้เร็ว โดยใช้ UI และโครงสร้างที่มีอยู่ในรีโปก่อน
+ปรับปรุง 1 มกราคม 2027 อ้างอิงโค้ด main ที่ commit `b6b0fa1` และสถานะ GitHub ณ เวลาจัดทำ
 
-## สถานะตอนนี้
+## สถานะและหลักฐาน
 
-- หน้า `localhost:3001` ส่งต่อไปยัง Command Deck เดิมใน GitHub ที่ `localhost:3002`; ไม่ใช้หน้า Artifact Hub โทนม่วงที่เขียนแยก
-- Artifact Hub และ PostgreSQL ใน Docker ตอบ health ปกติ
-- n8n ตอบ health ปกติ; workflow starter ยังไม่ active และยังต้องกำหนด worker URL/signature
-- AI Center UI เปิดได้ แต่ `/health` รายงาน Supabase/database unavailable
-- มอนิเตอร์ Dashboard ซิงก์ API และ job ทุก 5 วินาที เป็น near-real-time; ยังไม่มี event stream แบบ push
-- โค้ดล่าสุดอยู่ใน `cgn/fullsystem-hardening` และ remote ใช้ชื่อ repo ใหม่ `MasterofCGN/CGNForce-AI-FinallyCore`
+| ส่วน | สถานะใน repository | เกณฑ์ยืนยันการใช้งาน |
+|---|---|---|
+| Command Deck | มี UI กลางและหน้าควบคุม MIRIN | เชื่อม API ด้วย user token และตรวจหน้าสถานะจากอุปกรณ์จริง |
+| Supabase | มี Free Edge API สำหรับ health, projects, jobs และ capability | ตรวจ health ของ URL ที่ deploy และอ่านข้อมูลด้วยบัญชีที่มีสิทธิ์ |
+| n8n | มี workflow สำหรับ signed dispatch และคู่มือ Cloud | ตรวจ execution และสถานะ job จนสำเร็จด้วยงานที่ได้รับอนุญาต |
+| AI Workforce | มี 19 โปรไฟล์และ runtime ที่ควบคุมสิทธิ์ | ตั้ง provider ฝั่ง server อนุมัติข้อมูล เปิดเฉพาะบทบาทที่ต้องใช้ แล้วตรวจผล run |
+| MIRIN v2 | มี API ประเมินคำสั่งและ release gate | ตรวจผลประเมินและหลักฐาน release ในสภาพแวดล้อมที่ได้รับอนุญาต |
+| Windows / Android | มี workflow สร้าง EXE และ APK | ดาวน์โหลด artifact จาก build สำเร็จและตรวจบนอุปกรณ์เป้าหมาย |
 
-## แผนเปิดตัวที่เร็วที่สุด
+CI ของ commit ที่อ้างอิงสำเร็จทั้ง Node.js, CI, Windows, Android และ hourly audit สถานะนี้ยืนยันการสร้างจากโค้ด ยังต้องตรวจการติดตั้งและบัญชีจริงแยกกัน
 
-| ช่วง | เป้าหมาย | งานหลัก | เกณฑ์ผ่าน |
-|---|---|---|---|
-| 0 · เสร็จแล้ว | ใช้ UI หลักจาก GitHub | route หน้า Artifact Hub ไป Command Deck, ล็อกชื่อระบบ, ใส่ Putty launcher | เปิด 3001 แล้วเห็น Command Deck |
-| 1 · 1–2 วัน | ทำฐานข้อมูลกลางให้พร้อม | ตรวจ Supabase URL/สิทธิ์, ใช้ migration และ seed ที่มี, ทำ `/health` และ sign-in ให้ผ่าน | API health เป็น `ok`, อ่าน project/job ได้ |
-| 2 · 2–4 วัน | ปิด Artifact MVP | ผูก search, version, upload metadata, roles และ activity เข้ากับแหล่งข้อมูลเดียว | สร้าง/ค้น/ดู version ได้จาก UI |
-| 3 · 2–3 วัน | เปิด automation runtime | import n8n starter, กำหนด worker URL และ signature, เพิ่ม retries และ callback, ทดสอบ workflow ก่อน activate | job ผ่าน queued → worker → callback |
-| 4 · 2–4 วัน | ต่อบริการภายนอก | ทำ Google Drive OAuth ใน n8n, ทดลองเก็บไฟล์, ทำ Google Drive OAuth ผ่าน n8n และทดสอบ Cloudflare Workers AI ผ่าน Artifact Hub | ทดลองอ่าน/เขียนไฟล์และเรียก API ได้ |
-| 5 · 1–2 วัน | เตรียมเปิดใช้ | เปลี่ยน polling เป็น event push เมื่อฐานข้อมูลพร้อม, ตรวจ backup/logs, ทดสอบเส้นทางหลักและเปิด MVP | dashboard และงาน async ตรวจสอบย้อนหลังได้ |
+## ลำดับงานเปิดตัว
 
-**เป้าหมายเชิงรุก:** 10–15 วันทำงานหลังสิทธิ์ Supabase, Google OAuth และ Cloudflare API Token พร้อม ตัวเลขนี้เป็นเป้าหมายจากโค้ดที่มีอยู่ ไม่ใช่การประเมินจากเริ่มศูนย์; การอนุมัติบัญชีภายนอกและปัญหา database อาจเพิ่มเวลา
+1. ตรวจและรวม [PR #28](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/pull/28) เมื่อผ่านการพิจารณา เพื่อให้ Command Deck เก็บ API base path ของ Edge ได้ จากนั้นตรวจ health และการอ่าน projects/jobs ด้วย user token
+2. แก้ [Issue #24](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/issues/24) ด้วย migration ที่ผ่านการตรวจและขั้นตอน release ของฐานข้อมูล ตรวจคำเตือน Supabase หลังได้รับอนุญาตให้ใช้กับฐานข้อมูลจริง
+3. ยืนยัน n8n Cloud workflow และ URL ตาม [คู่มือ Free Edge](FREE_EDGE_TH.md) ทดลองงาน metadata ด้วย idempotency key ใหม่ในสภาพแวดล้อมที่ได้รับอนุญาต ตรวจสถานะ queued ถึง succeeded
+4. ตั้งค่า Google Drive OAuth ใน n8n ด้วยสิทธิ์เท่าที่จำเป็น และตรวจการเข้าถึงโฟลเดอร์ที่อนุญาตก่อนเปิด workflow
+5. ตั้ง provider สำหรับ AI Workforce ตาม [คู่มือ](AI_WORKFORCE_TH.md) หลังผู้รับผิดชอบอนุมัติการส่งข้อมูล เปิดบทบาทที่จำเป็นและตรวจผล MIRIN กับ specialist
+6. ตรวจ Artifact Hub, สื่อ และการเผยแพร่ผ่านระบบ server เต็มตาม [คู่มือกลาง](CENTRAL_SETUP_TH.md) เพราะ Free Edge รองรับเฉพาะงานที่ประกาศไว้
+7. ตรวจการกู้คืนข้อมูล บันทึกเหตุการณ์ การเชื่อมต่อจากมือถือ และการติดตามงาน ก่อนอนุมัติเปิดใช้งาน
 
-## AI, automation และ realtime
+## งานที่ต้องใช้เจ้าของบัญชี
 
-- ใช้ n8n ที่มีอยู่เป็น orchestration/runtime; ยังไม่ activate workflow จน worker URL, signature และ callback ทดสอบผ่าน
-- ทำ AI worker ผ่าน provider credential ใน n8n; เก็บ key ใน credential vault เท่านั้น และบันทึก input/output/status ใน job log
-- ช่วงแรกใช้ 5-second polling เพื่อลดความเสี่ยง; หลัง Supabase พร้อมให้เปลี่ยนเป็น Supabase Realtime หรือ SSE/WebSocket ตาม event source ที่เลือก
-- ใช้ human approval สำหรับการเขียน/เผยแพร่ไฟล์หรือเปลี่ยนข้อมูลที่มีผลต่อผู้ใช้
+- ตั้งค่า Supabase user role ผ่าน app metadata ที่ผู้ดูแลควบคุม
+- อนุญาต Google OAuth และกำหนดขอบเขตไฟล์ใน n8n
+- ตั้ง provider credentials และอนุมัติประเภทข้อมูลก่อนเปิด AI
+- อนุมัติการ deploy และ migration ของระบบจริงตามขั้นตอน release
 
-## สิ่งที่ต้องทำฝั่งบัญชี
+## ขอบเขตและการติดตาม
 
-1. สร้าง/เลือก Supabase Free project สำหรับ Postgres/Auth/Storage (คำนึงถึงการ pause หลังไม่มี activity)
-2. สร้าง Cloudflare API Token ที่อนุญาต Workers AI invocation; เก็บใน GitHub Actions Secrets หรือ runtime secret store
-3. เพิ่ม Google OAuth client ใน n8n Credential UI; ไม่ต้องส่ง secret ในแชต
-
-Google Drive plugin ในไดเรกทอรีถูกปิดโดย admin; ใช้ Google Drive node ใน n8n หลัง OAuth แทน
-
-## Trade-offs
-
-- เลือก Supabase เป็นข้อมูลกลางจะลดงานทำ auth/API ซ้ำ แต่ต้องแก้ health/database blocker ก่อน
-- ใช้ 5-second polling เปิด demo ได้เร็ว; event push ลด latency และคำขอซ้ำ แต่ต้องเพิ่ม subscription/server stream และทดสอบ reconnect
-- ใช้ Command Deck ที่อยู่ใน repository เป็น operator UI เดียว ลดระบบซ้ำซ้อนและไม่ผูก Agent registry กับ Base44
+Free Edge รองรับ `cgn.system.health` และ `cgn.metadata.normalize` เท่านั้น งานสื่อและ Workforce ต้องใช้ runtime ที่เกี่ยวข้อง ดูสถานะล่าสุดจาก GitHub Actions และบันทึกหลักฐานใน issue หรือ PR ของงานนั้น
