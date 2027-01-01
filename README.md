@@ -81,4 +81,4 @@ Configure the central server once for Android APK, Windows EXE and Web clients. 
 ## Brand assets
 - `apps/control-panel/public/cgnforce-mark.svg` — app mark and favicon.
 - `apps/control-panel/public/cgnforce-wordmark.svg` — horizontal product wordmark.
-- `desktop-app/assets/cgnforce.ico` — 256×256 Windows application and installer icon; Android launcher densities are generated from this source during APK builds.
+- `desktop-app/assets/cgnforce-icon-256.png` — 256×256 master icon used by Electron Builder and Android launcher generation.
