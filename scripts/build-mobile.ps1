@@ -3,13 +3,13 @@ $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 $WebRoot = Join-Path $Root "apps\control-panel\public"
 $IndexFile = Join-Path $WebRoot "index.html"
-$RequiredAssets = @("control-panel.css", "cgn-neon.css", "control-panel.js", "cgn-logo.jpg")
+$RequiredAssets = @("control-panel.css", "cgn-neon.css", "control-panel.js", "cgnforce-mark.svg", "cgnforce-wordmark.svg")
 if (-not (Test-Path $IndexFile)) { throw "Control Deck entry point is missing: $IndexFile" }
 foreach ($Asset in $RequiredAssets) {
   if (-not (Test-Path (Join-Path $WebRoot $Asset))) { throw "Required mobile web asset is missing: $Asset" }
 }
 $IndexHtml = Get-Content $IndexFile -Raw
-foreach ($AssetUrl in @("/control-panel.css", "/cgn-neon.css", "/control-panel.js", "/cgn-logo.jpg")) {
+foreach ($AssetUrl in @("/control-panel.css", "/cgn-neon.css", "/control-panel.js", "/cgnforce-mark.svg", "/cgnforce-wordmark.svg")) {
   if (-not $IndexHtml.Contains($AssetUrl)) { throw "Control Deck references a missing packaged asset URL: $AssetUrl" }
 }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js 20+ is required." }
@@ -34,6 +34,29 @@ try {
   }
   npx cap sync android
   if ($LASTEXITCODE -ne 0) { throw "Capacitor Android sync failed." }
+  $IconPath = Join-Path $Root "desktop-app\assets\cgnforce.ico"
+  if (-not (Test-Path $IconPath)) { throw "CGNForce launcher icon is missing: $IconPath" }
+  Add-Type -AssemblyName System.Drawing
+  $SourceIcon = [System.Drawing.Image]::FromFile($IconPath)
+  try {
+    $DensitySizes = @{ "mipmap-mdpi" = 48; "mipmap-hdpi" = 72; "mipmap-xhdpi" = 96; "mipmap-xxhdpi" = 144; "mipmap-xxxhdpi" = 192 }
+    foreach ($Density in $DensitySizes.Keys) {
+      $ResourceDir = Join-Path $Android ("app\src\main\res\" + $Density)
+      New-Item -ItemType Directory -Path $ResourceDir -Force | Out-Null
+      $Size = [int]$DensitySizes[$Density]
+      $Bitmap = [System.Drawing.Bitmap]::new($Size, $Size)
+      try {
+        $Graphics = [System.Drawing.Graphics]::FromImage($Bitmap)
+        try {
+          $Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+          $Graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+          $Graphics.DrawImage($SourceIcon, 0, 0, $Size, $Size)
+        } finally { $Graphics.Dispose() }
+        $Bitmap.Save((Join-Path $ResourceDir "ic_launcher.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+        $Bitmap.Save((Join-Path $ResourceDir "ic_launcher_round.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+      } finally { $Bitmap.Dispose() }
+    }
+  } finally { $SourceIcon.Dispose() }
   Remove-Item $Stage -Recurse -Force
   Push-Location $Android
   try {
