@@ -35,7 +35,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CGN_AI_CENTER_DISPATCH_URL }}",
+        "url": "http://cgn-ai-center:3000/api/v1/workers/dispatch",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
