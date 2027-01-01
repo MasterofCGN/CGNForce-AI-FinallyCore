@@ -22,10 +22,10 @@
   ];
 
   const studioWorkspaces = [
-    { id:"cgnmeta", name:"CGNMeta", subtitle:"Affiliate Commerce Studio", description:"จัดการสินค้า แคมเปญ และลิงก์ Affiliate ผ่าน Partner API ที่ได้รับอนุญาต", accent:"#ff69c8", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 8h18l-1.5 12h-15z'/><path d='M8 8a4 4 0 0 1 8 0M8 13h8M10 17h4'/></svg>", tags:["Product Sync","Campaign Draft","Affiliate Links"], detail:"วางแผนแคมเปญ ตรวจข้อมูลสินค้า และเตรียมโพสต์สำหรับช่องทาง Affiliate" },
-    { id:"cgnflow", name:"CGNFlow", subtitle:"AI Film & Production Studio", description:"พัฒนาแนวคิด บทภาพยนตร์ ฉาก และงานผลิตวิดีโอแบบเป็นขั้นตอน", accent:"#65dff5", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='3' y='5' width='18' height='14' rx='2'/><path d='m10 9 5 3-5 3zM7 2v3m10-3v3M7 19v3m10-3v3'/></svg>", tags:["Story & Script","Scene Planning","Film Render"], detail:"ออกแบบเรื่องราว สร้าง Scene Plan และส่งงานผลิตไปยัง media worker" },
-    { id:"cgnreel", name:"CGNReel", subtitle:"Short-form Video Studio", description:"จัดเตรียมคลิปสั้น แนวตั้ง คำบรรยาย และคิวเผยแพร่", accent:"#9d8cff", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='6' y='2' width='12' height='20' rx='3'/><path d='M10 6h4m-4 12h4m-1-8 3 2-3 2z'/></svg>", tags:["Vertical Video","Captions","Publish Approval"], detail:"วางแผนคลิปสั้น ปรับรูปแบบแนวตั้ง และตรวจอนุมัติก่อนเผยแพร่จริง" },
-    { id:"feline-universe", name:"Feline Universe", subtitle:"Character & Story Universe", description:"สร้าง Character Bible วางตอน และจัดการความต่อเนื่องของจักรวาลเรื่องราว", accent:"#f2c56a", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='m4 10 1-6 5 4h4l5-4 1 6v5a8 8 0 0 1-16 0z'/><path d='M9 13h.01M15 13h.01M10 17q2 2 4 0'/></svg>", tags:["Character Bible","Episode Planning","Story Continuity"], detail:"ดูแลตัวละคร โครงเรื่องรายตอน และแนวทางภาพเพื่อรักษาความต่อเนื่องของเรื่อง" }
+    { id:"cgnmeta", name:"CGNMeta", subtitle:"Affiliate Commerce Studio", description:"จัดการสินค้า แคมเปญ และลิงก์ Affiliate ผ่าน Partner API ที่ได้รับอนุญาต", tasks:[{type:"cgnmeta.sync_products",label:"ซิงก์ข้อมูลสินค้า"},{type:"cgnmeta.create_affiliate_links",label:"สร้าง Affiliate Links"},{type:"cgnmeta.draft_campaign",label:"ร่างแคมเปญ"}], accent:"#ff69c8", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 8h18l-1.5 12h-15z'/><path d='M8 8a4 4 0 0 1 8 0M8 13h8M10 17h4'/></svg>", tags:["Product Sync","Campaign Draft","Affiliate Links"], detail:"วางแผนแคมเปญ ตรวจข้อมูลสินค้า และเตรียมโพสต์สำหรับช่องทาง Affiliate" },
+    { id:"cgnflow", name:"CGNFlow", subtitle:"AI Film & Production Studio", description:"พัฒนาแนวคิด บทภาพยนตร์ ฉาก และงานผลิตวิดีโอแบบเป็นขั้นตอน", tasks:[{type:"cgnflow.create_film",label:"สร้างงานภาพยนตร์"}], accent:"#65dff5", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='3' y='5' width='18' height='14' rx='2'/><path d='m10 9 5 3-5 3zM7 2v3m10-3v3M7 19v3m10-3v3'/></svg>", tags:["Story & Script","Scene Planning","Film Render"], detail:"ออกแบบเรื่องราว สร้าง Scene Plan และส่งงานผลิตไปยัง media worker" },
+    { id:"cgnreel", name:"CGNReel", subtitle:"Short-form Video Studio", description:"จัดเตรียมคลิปสั้น แนวตั้ง คำบรรยาย และคิวเผยแพร่", tasks:[{type:"cgnreel.render_reel",label:"เรนเดอร์คลิปสั้น"}], accent:"#9d8cff", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='6' y='2' width='12' height='20' rx='3'/><path d='M10 6h4m-4 12h4m-1-8 3 2-3 2z'/></svg>", tags:["Vertical Video","Captions","Publish Approval"], detail:"วางแผนคลิปสั้น ปรับรูปแบบแนวตั้ง และตรวจอนุมัติก่อนเผยแพร่จริง" },
+    { id:"feline-universe", name:"Feline Universe", subtitle:"Character & Story Universe", description:"สร้าง Character Bible วางตอน และจัดการความต่อเนื่องของจักรวาลเรื่องราว", tasks:[{type:"feline.create_episode",label:"สร้างตอนใหม่"}], accent:"#f2c56a", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='m4 10 1-6 5 4h4l5-4 1 6v5a8 8 0 0 1-16 0z'/><path d='M9 13h.01M15 13h.01M10 17q2 2 4 0'/></svg>", tags:["Character Bible","Episode Planning","Story Continuity"], detail:"ดูแลตัวละคร โครงเรื่องรายตอน และแนวทางภาพเพื่อรักษาความต่อเนื่องของเรื่อง" }
   ];
   let selectedStudio = "cgnflow";
   function renderCreativeStudios() {
@@ -51,6 +51,30 @@
     $("#studio-detail-title").textContent = studio.name + " Studio";
     $("#studio-detail-description").textContent = studio.detail;
     $("#studio-capabilities").innerHTML = studio.tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join("");
+    const taskSelect = $("#studio-task-select");
+    taskSelect.innerHTML = studio.tasks.map((task) => `<option value="${escapeHtml(task.type)}">${escapeHtml(task.label)}</option>`).join("");
+    taskSelect.dataset.studio = studio.id;
+  }
+
+  async function startStudioJob() {
+    const studio = studioWorkspaces.find((item) => item.id === selectedStudio);
+    if (!studio) return;
+    if (!token()) { openModal("connect-modal"); return; }
+    try {
+      if (!state.projects.length) await loadProjects();
+      if (!state.projects.length) throw new Error("ไม่พบโปรเจกต์ใน Registry — สร้างโปรเจกต์ก่อนส่งงาน");
+      const projectSelect = $("#job-project");
+      const preferred = state.projects.find((project) => project.slug === studio.id || project.slug === studio.id.replace(/-/g, "_"));
+      if (preferred) projectSelect.value = preferred.slug;
+      $("#job-type").value = $("#studio-task-select").value;
+      $("#job-entity").value = "";
+      $("#job-platform").value = "internal";
+      $("#job-slot").value = "studio-" + studio.id + "-" + new Date().toISOString().slice(0, 10);
+      $("#job-payload").value = JSON.stringify({studio:studio.id,operation:$("#studio-task-select").value,requested_from:"creative-studios",approval_required:studio.id === "cgnreel"}, null, 2);
+      $("#job-form-message").textContent = "ตรวจสอบโปรเจกต์และกรอกรหัส Entity ก่อนส่งงาน";
+      $("#job-form-message").className = "form-message";
+      openModal("job-modal");
+    } catch (error) { showToast(error.message || "เปิดงาน Studio ไม่สำเร็จ", "error"); }
   }
 
   const workflowModules = [
@@ -993,7 +1017,8 @@
   function bindEvents() {
     document.addEventListener("click", (event) => {
       const studioButton = event.target.closest("[data-studio]");
-      if (studioButton) selectStudio(studioButton.dataset.studio);
+      if (studioButton && studioButton.id !== "studio-create-job") selectStudio(studioButton.dataset.studio);
+      if (event.target.closest("#studio-create-job")) void startStudioJob();
       const nav = event.target.closest("[data-page]");
       if (nav) navigate(nav.dataset.page);
       const go = event.target.closest("[data-go]");
