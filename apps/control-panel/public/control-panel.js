@@ -838,6 +838,15 @@
     }
   }
 
+  function updateConnectionProgress() {
+    const items = $("[data-connection-step]");
+    const complete = items.filter((item) => item.checked).length;
+    const progress = $("#connection-progress");
+    const bar = $("#connection-progress-bar");
+    if (progress) progress.textContent = complete + " / " + items.length + " ขั้นตอน";
+    if (bar) bar.style.width = (items.length ? complete / items.length * 100 : 0) + "%";
+  }
+
   function bindEvents() {
     document.addEventListener("click", (event) => {
       const nav = event.target.closest("[data-page]");
@@ -848,7 +857,19 @@
         openModal("connect-modal");
       }
       if (event.target.closest("#settings-button")) navigate("settings");
-      if (event.target.closest("#settings-change-api")) openModal("connect-modal");
+      if (event.target.closest("#settings-change-api, #wizard-connect-api")) openModal("connect-modal");
+      if (event.target.closest("#wizard-verify")) {
+        void loadHealth().then(() => {
+          if (state.health?.status === "ok" && state.health?.database === "ok") {
+            $("#connection-wizard-note").textContent = "API และ Database ตอบสนองแล้ว — ตรวจสอบตัวตนด้วย Access Token ต่อได้";
+            showToast("API และ Database พร้อม");
+          } else {
+            $("#connection-wizard-note").textContent = "ยังไม่ผ่าน Health Check: ตรวจ URL, Supabase และ Server Logs";
+            showToast("Health Check ยังไม่ผ่าน", "error");
+          }
+          updateConnectionProgress();
+        });
+      }
       if (event.target.closest("#settings-refresh-button")) void loadSettings();
       if (event.target.closest("#settings-disconnect")) {
         sessionStorage.removeItem(TOKEN_KEY);
@@ -884,6 +905,14 @@
       if (agentToggle) void toggleWorkforceAgent(agentToggle.dataset.agentToggle, agentToggle.dataset.enabled === "true");
     });
 
+    $("[data-connection-step]").forEach((input) => {
+      const key = "cgn.connectionStep." + input.dataset.connectionStep;
+      input.checked = localStorage.getItem(key) === "true";
+      input.addEventListener("change", () => {
+        localStorage.setItem(key, String(input.checked));
+        updateConnectionProgress();
+      });
+    });
     $("#save-token-button").addEventListener("click", setTokenFromInput);
     $("#api-token").addEventListener("keydown", (event) => {
       if (event.key === "Enter") setTokenFromInput();
