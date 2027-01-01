@@ -34,7 +34,7 @@ try {
   }
   npx cap sync android
   if ($LASTEXITCODE -ne 0) { throw "Capacitor Android sync failed." }
-  $IconPath = Join-Path $Root "desktop-app\assets\cgnforce.ico"
+  $IconPath = Join-Path $Root "desktop-app\assets\cgnforce-icon-256.png"
   if (-not (Test-Path $IconPath)) { throw "CGNForce launcher icon is missing: $IconPath" }
   Add-Type -AssemblyName System.Drawing
   $SourceIcon = [System.Drawing.Image]::FromFile($IconPath)
