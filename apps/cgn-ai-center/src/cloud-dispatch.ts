@@ -47,12 +47,14 @@ export function workerUrl(type: string, config: CloudWorkerConfig): string | und
 
 export function matchesCloudJob(stored: {
   project_id: string;
+  project_slug: string;
   job_type: string;
   idempotency_key: string;
   payload: unknown;
   callback_url: string | null;
 }, envelope: CloudEnvelope): boolean {
   return stored.project_id === envelope.project_id &&
+    stored.project_slug === envelope.project_slug &&
     stored.job_type === envelope.job_type &&
     stored.idempotency_key === envelope.idempotency_key &&
     isDeepStrictEqual(stored.payload, envelope.payload) &&
@@ -82,13 +84,18 @@ export function registerCloudDispatch(
     }
 
     const { data: job, error } = await supabase.from("jobs")
-      .select("project_id,job_type,idempotency_key,payload,callback_url,status")
+      .select("project_id,job_type,idempotency_key,payload,callback_url,status,projects!inner(slug)")
       .eq("id", envelope.job_id).maybeSingle();
     if (error) {
       request.log.error({ jobId: envelope.job_id }, "Could not load dispatch job");
       return reply.code(503).send({ error: "Job store unavailable" });
     }
-    if (!job || !matchesCloudJob(job, envelope)) {
+    const projectRelation = job?.projects;
+    const project = Array.isArray(projectRelation) ? projectRelation[0] : projectRelation;
+    const storedJob = job && project
+      ? { ...job, project_slug: project.slug }
+      : null;
+    if (!storedJob || !matchesCloudJob(storedJob, envelope)) {
       return reply.code(409).send({ error: "Dispatch does not match stored job" });
     }
     if (job.status !== "queued") {
