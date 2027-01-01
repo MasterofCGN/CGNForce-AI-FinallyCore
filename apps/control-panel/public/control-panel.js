@@ -3,6 +3,9 @@
 
   const TOKEN_KEY = "cgn.accessToken";
   const API_BASE_KEY = "cgn.apiBaseUrl";
+  const APP_VERSION = document.querySelector('meta[name="application-version"]')?.content || "0.3.0";
+  const RELEASES_API = "https://api.github.com/repos/MasterofCGN/CGNForce-AI-FinallyCore/releases";
+  let latestUpdateUrl = "";
   const modules = [
     { slug: "cgn-ai-center", name: "CGN AI Center", symbol: "⌘", color: "var(--cyan)" },
     { slug: "artifact-hub", name: "Artifact Hub", symbol: "◈", color: "var(--gold)" },
@@ -847,6 +850,113 @@
     if (bar) bar.style.width = (items.length ? complete / items.length * 100 : 0) + "%";
   }
 
+
+  function compareVersions(left, right) {
+    const parse = (value) => String(value || "").replace(/^v/i, "").split(/[.+-]/).slice(0, 3).map((part) => Number.parseInt(part, 10) || 0);
+    const a = parse(left);
+    const b = parse(right);
+    for (let index = 0; index < 3; index += 1) {
+      if ((a[index] || 0) > (b[index] || 0)) return 1;
+      if ((a[index] || 0) < (b[index] || 0)) return -1;
+    }
+    return 0;
+  }
+
+  function platformAsset(release) {
+    const assets = Array.isArray(release?.assets) ? release.assets : [];
+    const android = /Android/i.test(navigator.userAgent) || window.Capacitor?.getPlatform?.() === "android";
+    const asset = assets.find((item) => android ? /\\.apk$/i.test(item.name) : /\\.exe$/i.test(item.name));
+    return asset?.browser_download_url || release?.html_url || "";
+  }
+
+  async function openUpdateUrl(url) {
+    const safeUrl = safeHttpUrl(url);
+    if (!safeUrl) throw new Error("ลิงก์ดาวน์โหลดไม่ถูกต้อง");
+    const browser = window.Capacitor?.Plugins?.Browser;
+    if (browser?.open) {
+      await browser.open({ url: safeUrl });
+      return;
+    }
+    const opened = window.open(safeUrl, "_blank", "noopener,noreferrer");
+    if (!opened) window.location.assign(safeUrl);
+  }
+
+  function renderReleaseHistory(releases) {
+    const list = $("#version-history-list");
+    if (!list) return;
+    if (!Array.isArray(releases) || releases.length === 0) {
+      list.innerHTML = '<p class="settings-help">ยังไม่มี GitHub Release ที่เผยแพร่ ประวัติจะปรากฏเมื่อมีการเผยแพร่เวอร์ชัน</p>';
+      return;
+    }
+    list.innerHTML = releases.slice(0, 10).map((release) => {
+      const date = release.published_at ? formatDate(release.published_at) : "ไม่ระบุวันที่";
+      const notes = String(release.body || "ไม่มีรายละเอียดการเปลี่ยนแปลง").trim();
+      const summary = notes.length > 420 ? notes.slice(0, 420) + "…" : notes;
+      const releaseUrl = safeHttpUrl(release.html_url) || "#";
+      return '<article class="version-history-item"><div class="version-history-top"><strong>' +
+        escapeHtml(release.tag_name || release.name || "Release") + '</strong><time>' + escapeHtml(date) +
+        '</time></div><p>' + escapeHtml(summary) + '</p><a href="' + escapeHtml(releaseUrl) +
+        '" target="_blank" rel="noopener noreferrer">รายละเอียดและไฟล์ ↗</a></article>';
+    }).join("");
+  }
+
+  async function checkForUpdates() {
+    const button = $("#check-updates-button");
+    const install = $("#install-update-button");
+    const status = $("#update-state");
+    const message = $("#update-message");
+    button.disabled = true;
+    install.disabled = true;
+    latestUpdateUrl = "";
+    status.textContent = "กำลังตรวจสอบ";
+    message.textContent = "กำลังติดต่อ GitHub Releases…";
+    try {
+      const response = await fetch(RELEASES_API + "?per_page=10", {
+        headers: { Accept: "application/vnd.github+json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!response.ok) throw new Error("GitHub Releases ตอบกลับ HTTP " + response.status);
+      const releases = await response.json();
+      const stable = releases.filter((release) => !release.draft && !release.prerelease && release.tag_name);
+      renderReleaseHistory(stable);
+      const latest = stable[0];
+      $("#installed-version").textContent = "v" + APP_VERSION;
+      if (!latest) {
+        status.textContent = "ไม่พบ Release";
+        $("#latest-version").textContent = "ยังไม่มี Release";
+        message.textContent = "Repository ยังไม่มี Release ที่เผยแพร่ จึงยังไม่มีตัวติดตั้งให้อัปเดต";
+        return;
+      }
+      const latestVersion = String(latest.tag_name).replace(/^v/i, "");
+      $("#latest-version").textContent = latest.tag_name;
+      $("#latest-release-date").textContent = latest.published_at
+        ? "เผยแพร่ " + formatDate(latest.published_at) : "วันที่เผยแพร่ไม่ระบุ";
+      const updateUrl = platformAsset(latest);
+      const comparison = compareVersions(latestVersion, APP_VERSION);
+      if (comparison > 0) {
+        latestUpdateUrl = updateUrl;
+        install.disabled = !updateUrl;
+        status.textContent = "มีเวอร์ชันใหม่";
+        const platform = /Android/i.test(navigator.userAgent) ? "Android APK" : "Windows EXE";
+        message.textContent = updateUrl
+          ? "พบ " + latest.tag_name + " สำหรับ " + platform + " — กดดาวน์โหลดอัปเดตเพื่อติดตั้ง"
+          : "พบเวอร์ชันใหม่ แต่ Release ยังไม่มีไฟล์ติดตั้งสำหรับอุปกรณ์นี้";
+      } else {
+        status.textContent = comparison === 0 ? "เป็นเวอร์ชันล่าสุด" : "ติดตั้งใหม่กว่า Release";
+        message.textContent = comparison === 0
+          ? "โปรแกรมเป็นเวอร์ชันล่าสุดแล้ว"
+          : "เวอร์ชันที่ติดตั้งใหม่กว่า Release ล่าสุดในช่อง Stable";
+      }
+    } catch (error) {
+      status.textContent = "ตรวจสอบไม่สำเร็จ";
+      message.textContent = (error.message || "ไม่สามารถตรวจสอบ Release ได้") + " — ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง";
+      showToast("ตรวจสอบอัปเดตไม่สำเร็จ", "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   function bindEvents() {
     document.addEventListener("click", (event) => {
       const nav = event.target.closest("[data-page]");
@@ -871,6 +981,8 @@
         });
       }
       if (event.target.closest("#settings-refresh-button")) void loadSettings();
+      if (event.target.closest("#check-updates-button")) void checkForUpdates();
+      if (event.target.closest("#install-update-button")) void openUpdateUrl(latestUpdateUrl).catch((error) => showToast(error.message || "เปิดหน้าดาวน์โหลดไม่สำเร็จ", "error"));
       if (event.target.closest("#settings-disconnect")) {
         sessionStorage.removeItem(TOKEN_KEY);
         state.workforceIdentity = null;
