@@ -32,7 +32,7 @@ describe("MIRIN v2 governance policy", () => {
   });
 
   it("rejects deeply nested approval payloads", () => {
-    const payload = { a: { b: { c: { d: { e: { f: { g: { h: { i: true } } } } } } } };
+    const payload = JSON.parse('{"a":{"b":{"c":{"d":{"e":{"f":{"g":{"h":{"i":true}}}}}}}}}') as Record<string, unknown>;
     expect(() => assessMirinAction({
       actionType: "deploy.service",
       target: "staging-api",
