@@ -29,13 +29,13 @@ Base URL `https://izegvdqxufqcovvazgks.supabase.co/functions/v1/cgn-ai-center-fr
 
 ## n8n
 
-ตั้ง project variable `CGN_AI_CENTER_DISPATCH_URL` เป็น Base URL ตามด้วย `/api/v1/workers/dispatch` แล้ว Publish workflow `CGN | Cloud | Signed job dispatch` ที่ import จาก `workflows/n8n/cgn-cloud-dispatch.json` ตรวจว่า production webhook เป็น `https://cgnworkflow.app.n8n.cloud/webhook/cgn-job-cloud`
+ตั้ง URL ใน node `Forward to CGN AI Center` เป็น Base URL ตามด้วย `/api/v1/workers/dispatch` แล้ว Publish workflow `CGN | Cloud | Signed job dispatch` จาก `workflows/n8n/cgn-cloud-dispatch.json` หลัง import ให้คัดลอก Production URL ของ node `Receive signed job` ไปตั้งค่า `webhook` ใน Edge Function แล้ว deploy ใหม่ ค่าใน repository ตรงกับ workflow ปัจจุบันของ CGNWorkFlow
 
 Edge Function ลงลายเซ็น HMAC ด้วยคีย์ที่ derive ภายในจาก service role key ของ Supabase จึงไม่ต้องใส่คีย์นั้นใน n8n งานที่ถูกส่งกลับจะถูกตรวจลายเซ็นและเทียบกับงานในฐานข้อมูลก่อนเปลี่ยนสถานะ หาก n8n ใช้งานไม่ได้ งานจะคง queued และสามารถส่งซ้ำด้วย idempotency key เดิม
 
 ## ค่าใช้จ่ายและข้อจำกัด
 
-Supabase Free มีโควตาและอาจหยุดเมื่อไม่มีการใช้งาน n8n Cloud เป็นบริการมีค่าใช้จ่ายหลังช่วงทดลอง ใช้ n8n แบบ self-host บนเครื่องของตนเองหากต้องการหลีกเลี่ยงค่าบริการรายเดือน โดยต้องตั้ง webhook URL ที่เข้าถึงได้และปรับค่าใน Edge Function ก่อน deploy ห้ามเปิดแผนเสียเงินโดยอัตโนมัติ
+Supabase Free มีโควตาและอาจหยุดเมื่อไม่มีการใช้งาน n8n Cloud เป็นบริการมีค่าใช้จ่ายหลังช่วงทดลอง ใช้ n8n แบบ self-host บนเครื่องของตนเองหากต้องการหลีกเลี่ยงค่าบริการรายเดือน โดยต้องตั้ง webhook URL ที่เข้าถึงได้และปรับค่า webhook ใน Edge Function ก่อน deploy ห้ามเปิดแผนเสียเงินโดยอัตโนมัติ
 
 ## Deploy
 
