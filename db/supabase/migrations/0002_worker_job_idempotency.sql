@@ -44,8 +44,8 @@ begin
   begin
     insert into public.worker_job_executions(job_id, idempotency_key, worker_name, state)
     values (p_job_id, p_idempotency_key, p_worker_name, 'processing')
-    on conflict (job_id) do nothing
-    returning true into v_inserted;
+    on conflict (job_id) do nothing;
+    v_inserted := found;
   exception when unique_violation then
     return jsonb_build_object('outcome', 'conflict');
   end;
