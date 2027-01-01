@@ -8,18 +8,18 @@
 
 | อุปกรณ์ | ไฟล์ | วิธีติดตั้ง |
 |---|---|---|
-| Windows 10/11 x64 | CGNForce-AI-FinallyCore-Setup-0.5.0-x64.exe | ดาวน์โหลดแล้วเปิด Installer |
+| Windows 10/11 x64 | CGNForce-AI-FinallyCore-Setup-0.6.2-x64.exe | ดาวน์โหลดแล้วเปิด Installer |
 | Android 12+ | CGNForce-AI-FinallyCore-debug.apk | ดาวน์โหลด APK แล้วติดตั้งผ่าน Android Package Installer |
 | Web | Control Deck deployment | เปิด URL ของระบบที่ deploy ไว้ |
 
-> เวอร์ชันชุดปรับปรุงนี้: **0.5.0** — Neon Cat identity, Command Deck UI refresh และไอคอนแอปชุดใหม่ ไฟล์ติดตั้งเวอร์ชันนี้จะพร้อมดาวน์โหลดหลัง GitHub Actions ผ่านและ PR merge เข้า main แล้ว
+> เวอร์ชันชุดปรับปรุงนี้: **0.6.2** — Neon Cat identity, Command Deck UI refresh และไอคอนแอปชุดใหม่ ไฟล์ติดตั้ง Stable จะเผยแพร่เมื่อ Release workflow สร้าง GitHub Release สำเร็จ
 
 ## ติดตั้งบน Android (รวม Infinix XOS / Android 12)
 
 1. เปิดหน้า [Build Android APK – GitHub Actions](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/actions/workflows/build-mobile.yml)
-2. เลือก workflow run ล่าสุดที่สถานะ **Success** และอยู่บน branch main
+2. เลือก workflow run ล่าสุดที่สถานะ **Success** จาก tag หรือการสั่ง workflow_dispatch
 3. เลื่อนลงไปที่ **Artifacts** แล้วดาวน์โหลด CGNForce-AI-FinallyCore-Android-APK
-4. แตกไฟล์ ZIP ที่ดาวน์โหลด จะได้ไฟล์ APK
+4. แตกไฟล์ ZIP ที่ดาวน์โหลด จะได้ไฟล์ APK (workflow นี้เป็น Debug APK สำหรับทดสอบ; ไฟล์ Release ที่ลงลายเซ็นจะอยู่ใน GitHub Releases หลังตั้งค่า Android signing secrets ครบ)
 5. แตะไฟล์ APK แล้วเลือก **Package Installer → Install**
 6. หาก Android ถามเรื่องแหล่งที่ไม่รู้จัก ให้เปิดอนุญาตเฉพาะแอปที่ใช้เปิดไฟล์ (เช่น Chrome หรือ Files) แล้วกลับมาติดตั้งอีกครั้ง จากนั้นปิดสิทธิ์ดังกล่าวได้
 7. เปิด CGNForce AI FinallyCore จากหน้า Apps
@@ -36,7 +36,7 @@
 ## ติดตั้งบน Windows (.exe)
 
 1. เปิดหน้า [Build Windows Desktop – GitHub Actions](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/actions/workflows/build-desktop.yml)
-2. เลือก workflow run ล่าสุดที่สถานะ **Success** บน branch main
+2. เลือก workflow run ล่าสุดที่สถานะ **Success** จาก tag หรือการสั่ง workflow_dispatch
 3. ดาวน์โหลด Artifact CGNForce-AI-FinallyCore-Windows-x64 แล้วแตก ZIP
 4. เปิดไฟล์ CGNForce-AI-FinallyCore-Setup-<version>-x64.exe
 5. ทำตามขั้นตอน Installer และเปิดโปรแกรมจาก Desktop shortcut หรือ Start Menu
@@ -89,10 +89,10 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\build-mobile.ps1
 ~~~
 
-- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-0.5.0-x64.exe
+- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-0.6.2-x64.exe
 - Android debug APK: dist/mobile/CGNForce-AI-FinallyCore-debug.apk
 
-ดู [Build and packaging guide](docs/BUILD_PACKAGING_TH.md). GitHub Actions builds both packages and publishes downloadable workflow artifacts (retention 14 days).
+ดู [Build and packaging guide](docs/BUILD_PACKAGING_TH.md). GitHub Actions สร้าง Windows installer และ Android Debug APK เป็น workflow artifacts สำหรับทดสอบ (retention 14 วัน); Stable Release ใช้ tag vX.Y.Z และ Publish CGNForce Release workflow โดยต้องตั้ง Android signing secrets ครบก่อน
 
 ---
 ## Local endpoints
@@ -152,4 +152,4 @@ Configure the central server once for Android APK, Windows EXE and Web clients. 
 
 ## Version history and in-app updates
 
-Current app version: **0.5.0**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
+Current app version: **0.6.2**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
