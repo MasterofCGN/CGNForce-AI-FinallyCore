@@ -72,3 +72,7 @@ The CI pipeline additionally builds both API images and runs PostgreSQL, health 
 ## Security and capability boundary
 
 Never commit .env, Supabase service-role keys, JWT secrets, OAuth tokens or provider credentials. Use HTTPS, restricted CORS and a secret manager for hosted APIs. Desktop EXE and Android APK package the operator UI; they do not bundle or deploy backend infrastructure. Worker adapters are not video-generation or social-publishing providers. n8n workflows must be imported/configured/activated by an authorized operator.
+
+## Central first-run setup
+
+Configure the central server once for Android APK, Windows EXE and Web clients. See [Central Setup Guide (Thai)](docs/CENTRAL_SETUP_TH.md) and run `scripts/setup-cgn.ps1` from the repository root on the server.
