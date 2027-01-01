@@ -145,6 +145,7 @@ async function createWindow() {
     title: "CGNForce AI FinallyCore",
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true }
   });
+  window.setContentProtection(true);
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith(localOrigin + "/")) return { action: "allow" };
     if (url.startsWith("https://")) void shell.openExternal(url);

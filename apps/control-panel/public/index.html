@@ -3,27 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#07111d" />
+    <meta name="theme-color" content="#050817" />
+    <meta name="application-name" content="CGNForce AI FinallyCore" />
+    <meta name="application-version" content="0.4.0" />
+    <link rel="apple-touch-icon" href="/cgnforce-mark.svg" />
     <meta
       name="description"
       content="CGNForce AI FinallyCore - ศูนย์ควบคุมระบบ AI, workflow และคลัง artifacts"
     />
     <title>CGNForce AI FinallyCore — CGN AI Center</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><circle cx=%2232%22 cy=%2232%22 r=%2230%22 fill=%22%23050611%22 stroke=%22%2357dff7%22/><text x=%2232%22 y=%2242%22 text-anchor=%22middle%22 font-size=%2228%22 fill=%22%23ff61c8%22>CG</text></svg>" />
+    <link rel="icon" href="/cgnforce-mark.svg" />
     <link rel="stylesheet" href="/control-panel.css" />
     <link rel="stylesheet" href="/cgn-neon.css" />
   </head>
   <body>
     <div class="app-shell">
       <aside class="sidebar">
-        <a class="brand" href="#" aria-label="CGNForce AI FinallyCore home" data-page="overview">
-          <span class="brand-mark" aria-hidden="true">
-            <img src="/cgn-logo.jpg" alt="" />
-          </span>
-          <span class="brand-copy">
-            <strong>CGNForce AI FinallyCore</strong>
-            <small>CGN AI Center · COMMAND DECK v0.2</small>
-          </span>
+        <a class="brand" href="#" aria-label="CGNForce AI FinallyCore COMMAND DECK home" data-page="overview">
+          <img class="brand-wordmark" src="/cgnforce-wordmark.svg" alt="CGNForce AI FinallyCore" />
         </a>
 
         <div class="workspace-chip"><span class="pulse-dot"></span> ECOSYSTEM ONLINE</div>
@@ -396,6 +393,39 @@
               <div><div class="eyebrow"><span class="eyebrow-line"></span> PLATFORM CONTROL PLANE</div><h1>Settings <span class="gradient-text">& Connections</span></h1><p class="hero-subtitle">ตรวจสอบการเชื่อมต่อ สิทธิ์ และความพร้อมของ AI Runtime โดยไม่เปิดเผย Secret ใน Browser</p></div>
               <button class="secondary-button" id="settings-refresh-button" type="button">⟳ ตรวจสอบสถานะ</button>
             </div>
+            <section class="version-center panel" aria-labelledby="version-center-title">
+              <div class="panel-heading">
+                <div><span class="section-kicker">RELEASE & UPDATE CENTER</span><h2 id="version-center-title">เวอร์ชันและการอัปเดตโปรแกรม</h2></div>
+                <span class="workforce-run-state" id="update-state">ยังไม่ได้ตรวจสอบ</span>
+              </div>
+              <div class="version-overview">
+                <div class="version-current"><span>INSTALLED VERSION</span><strong id="installed-version">v0.4.0</strong><small id="installed-build">Build 20270101</small></div>
+                <div class="version-latest"><span>LATEST RELEASE</span><strong id="latest-version">ยังไม่ได้ตรวจสอบ</strong><small id="latest-release-date">ตรวจสอบเวอร์ชันล่าสุดจาก GitHub Releases</small></div>
+              </div>
+              <div class="version-actions">
+                <button class="primary-button" id="check-updates-button" type="button">⟳ ตรวจสอบเวอร์ชันล่าสุด</button>
+                <button class="secondary-button" id="install-update-button" type="button" disabled>ดาวน์โหลดอัปเดต</button>
+                <a class="settings-doc-link" href="https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/releases" target="_blank" rel="noopener noreferrer">เปิด Release ทั้งหมด ↗</a>
+              </div>
+              <p class="settings-help" id="update-message" role="status" aria-live="polite">ตรวจสอบ Release จาก GitHub เพื่อดูเวอร์ชันใหม่ ประวัติการแก้ไข และไฟล์ติดตั้งที่ตรงกับอุปกรณ์นี้</p>
+              <div class="version-history">
+                <div class="version-history-heading"><h3>ประวัติการปรับปรุง (Release History)</h3><span>ล่าสุด 10 เวอร์ชัน</span></div>
+                <div id="version-history-list" class="version-history-list"><p class="settings-help">กด “ตรวจสอบเวอร์ชันล่าสุด” เพื่อโหลดประวัติการปรับปรุง</p></div>
+              </div>
+              <p class="settings-help">การอัปเดตจะดาวน์โหลดตัวติดตั้งอย่างเป็นทางการ: Windows ใช้ไฟล์ EXE และ Android ใช้ APK จากนั้นให้ยืนยันการติดตั้งกับระบบปฏิบัติการ ไม่มีการติดตั้งเงียบหรือข้ามสิทธิ์ความปลอดภัย</p>
+            </section>
+            <section class="security-center panel" aria-labelledby="security-center-title">
+              <div class="panel-heading">
+                <div><span class="section-kicker">APP PROTECTION</span><h2 id="security-center-title">ระบบป้องกันการบันทึกหน้าจอและการดัดแปลง</h2></div>
+                <span class="workforce-run-state">PROTECTION ENABLED</span>
+              </div>
+              <div class="security-feature-list">
+                <article><strong>Android · FLAG_SECURE</strong><p>บล็อกภาพหน้าจอและการบันทึกหน้าจอผ่าน Android รวมถึงซ่อนหน้าตัวอย่างใน Recent Apps</p></article>
+                <article><strong>Windows · Content Protection</strong><p>ขอให้ Windows กันหน้าต่างโปรแกรมออกจาก screen capture ที่รองรับ โดยผลขึ้นกับ Windows และโปรแกรมจับภาพ</p></article>
+                <article><strong>API & Secrets</strong><p>เก็บ Provider API keys และสิทธิ์ระดับระบบไว้ฝั่ง Server เท่านั้น ไม่ฝัง Secret ลง APK หรือ EXE</p></article>
+              </div>
+              <p class="settings-help">ข้อจำกัดด้านความปลอดภัย: ไม่มีวิธีป้องกันการคัดลอกไฟล์ติดตั้งหรือการโคลนได้ 100% บนอุปกรณ์ที่ผู้ใช้ควบคุม และไม่สามารถกันการถ่ายภาพด้วยกล้องภายนอกได้ การบังคับสิทธิ์ใช้งานข้ามเครื่องต้องเพิ่มระบบ License/Device Attestation ฝั่ง Server แยกต่างหาก</p>
+            </section>
             <section class="connection-wizard panel" aria-labelledby="connection-wizard-title">
               <div class="panel-heading">
                 <div><span class="section-kicker">FIRST-RUN CONNECTION WIZARD</span><h2 id="connection-wizard-title">ศูนย์ตั้งค่าและเชื่อมต่อทุกบริการ</h2></div>

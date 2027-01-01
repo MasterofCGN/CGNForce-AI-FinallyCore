@@ -14,3 +14,7 @@ desktop-app/dist/
 
 # Local worker media and queue data
 data/
+
+# Android release signing material — never commit
+*.keystore
+*.jks
