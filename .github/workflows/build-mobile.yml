@@ -52,6 +52,29 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+      - name: Enable Android screenshot and recording protection
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          candidates = list(Path('android/app/src/main/java').rglob('MainActivity.java'))
+          if len(candidates) != 1:
+              raise SystemExit(f'Expected exactly one Capacitor MainActivity.java, found {len(candidates)}')
+          path = candidates[0]
+          source = path.read_text(encoding='utf-8')
+          if 'FLAG_SECURE' not in source:
+              source = source.replace('import com.getcapacitor.BridgeActivity;', 'import android.os.Bundle;\\nimport android.view.WindowManager;\\nimport com.getcapacitor.BridgeActivity;')
+              declaration = 'public class MainActivity extends BridgeActivity {'
+              if declaration not in source:
+                  raise SystemExit('Unknown MainActivity template; refusing to ship without FLAG_SECURE')
+              override = declaration + '\\n    @Override\\n    public void onCreate(Bundle savedInstanceState) {\\n        super.onCreate(savedInstanceState);\\n        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);\\n    }'
+              source = source.replace(declaration, override, 1)
+          if 'FLAG_SECURE' not in source:
+              raise SystemExit('FLAG_SECURE was not applied')
+          path.write_text(source, encoding='utf-8')
+          print('Android FLAG_SECURE protection verified')
+          PY
       - name: Set Android app version from Control Deck metadata
         shell: bash
         run: |
