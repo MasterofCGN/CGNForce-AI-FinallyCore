@@ -44,16 +44,14 @@
         }
       ],
       "artifactName": "CGNForce-AI-FinallyCore-Setup-${version}-${arch}.${ext}",
-      "icon": "assets/cgnforce.ico"
+      "icon": "assets/cgnforce-icon-256.png"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "installerIcon": "assets/cgnforce.ico",
-      "uninstallerIcon": "assets/cgnforce.ico"
+      "createStartMenuShortcut": true
     }
   }
 }
