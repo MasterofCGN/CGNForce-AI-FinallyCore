@@ -3,7 +3,7 @@
 
   const TOKEN_KEY = "cgn.accessToken";
   const API_BASE_KEY = "cgn.apiBaseUrl";
-  const APP_VERSION = document.querySelector('meta[name="application-version"]')?.content || "0.5.0";
+  const APP_VERSION = document.querySelector('meta[name="application-version"]')?.content || "0.6.2";
   const RELEASES_API = "https://api.github.com/repos/MasterofCGN/CGNForce-AI-FinallyCore/releases";
   let latestUpdateUrl = "";
   const modules = [
@@ -20,6 +20,78 @@
     { slug: "publish-telemetry", name: "Publish Telemetry", symbol: "⌁", color: "var(--magenta)" },
     { slug: "grooming-bridge", name: "Grooming Bridge", symbol: "⌘", color: "var(--cyan)" }
   ];
+
+  const studioWorkspaces = [
+    { id:"cgnmeta", name:"CGNMeta", subtitle:"Affiliate Commerce Studio", description:"จัดการสินค้า แคมเปญ และลิงก์ Affiliate ผ่าน Partner API ที่ได้รับอนุญาต", tasks:[{type:"cgnmeta.sync_products",label:"ซิงก์ข้อมูลสินค้า"},{type:"cgnmeta.create_affiliate_links",label:"สร้าง Affiliate Links"},{type:"cgnmeta.draft_campaign",label:"ร่างแคมเปญ"}], accent:"#ff69c8", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 8h18l-1.5 12h-15z'/><path d='M8 8a4 4 0 0 1 8 0M8 13h8M10 17h4'/></svg>", tags:["Product Sync","Campaign Draft","Affiliate Links"], detail:"วางแผนแคมเปญ ตรวจข้อมูลสินค้า และเตรียมโพสต์สำหรับช่องทาง Affiliate" },
+    { id:"cgnflow", name:"CGNFlow", subtitle:"AI Film & Production Studio", description:"พัฒนาแนวคิด บทภาพยนตร์ ฉาก และงานผลิตวิดีโอแบบเป็นขั้นตอน", tasks:[{type:"cgnflow.create_film",label:"สร้างงานภาพยนตร์"}], accent:"#65dff5", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='3' y='5' width='18' height='14' rx='2'/><path d='m10 9 5 3-5 3zM7 2v3m10-3v3M7 19v3m10-3v3'/></svg>", tags:["Story & Script","Scene Planning","Film Render"], detail:"ออกแบบเรื่องราว สร้าง Scene Plan และส่งงานผลิตไปยัง media worker" },
+    { id:"cgnreel", name:"CGNReel", subtitle:"Short-form Video Studio", description:"จัดเตรียมคลิปสั้น แนวตั้ง คำบรรยาย และคิวเผยแพร่", tasks:[{type:"cgnreel.render_reel",label:"เรนเดอร์คลิปสั้น"}], accent:"#9d8cff", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='6' y='2' width='12' height='20' rx='3'/><path d='M10 6h4m-4 12h4m-1-8 3 2-3 2z'/></svg>", tags:["Vertical Video","Captions","Publish Approval"], detail:"วางแผนคลิปสั้น ปรับรูปแบบแนวตั้ง และตรวจอนุมัติก่อนเผยแพร่จริง" },
+    { id:"feline-universe", name:"Feline Universe", subtitle:"Character & Story Universe", description:"สร้าง Character Bible วางตอน และจัดการความต่อเนื่องของจักรวาลเรื่องราว", tasks:[{type:"feline.create_episode",label:"สร้างตอนใหม่"}], accent:"#f2c56a", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='m4 10 1-6 5 4h4l5-4 1 6v5a8 8 0 0 1-16 0z'/><path d='M9 13h.01M15 13h.01M10 17q2 2 4 0'/></svg>", tags:["Character Bible","Episode Planning","Story Continuity"], detail:"ดูแลตัวละคร โครงเรื่องรายตอน และแนวทางภาพเพื่อรักษาความต่อเนื่องของเรื่อง" }
+  ];
+  let selectedStudio = "cgnflow";
+  function renderCreativeStudios() {
+    const grid = $("#studio-grid");
+    if (!grid) return;
+    grid.innerHTML = studioWorkspaces.map((studio) => `
+      <button class="studio-card" type="button" data-studio="${studio.id}" aria-pressed="${studio.id === selectedStudio}" style="--studio-accent:${studio.accent}">
+        <span class="studio-card-icon">${studio.icon}</span>
+        <h3>${studio.name}</h3><p>${studio.subtitle}</p>
+        <div class="studio-card-foot"><span>OPEN WORKSPACE</span><b>↗</b></div>
+      </button>`).join("");
+    selectStudio(selectedStudio);
+  }
+  function selectStudio(id) {
+    const studio = studioWorkspaces.find((item) => item.id === id);
+    if (!studio) return;
+    selectedStudio = id;
+    $(".studio-card").forEach((card) => card.setAttribute("aria-pressed", String(card.dataset.studio === id)));
+    $("#studio-detail-mark").innerHTML = studio.icon;
+    $("#studio-detail-mark").style.color = studio.accent;
+    $("#studio-detail-mark").style.borderColor = studio.accent;
+    $("#studio-detail-kicker").textContent = studio.subtitle.toUpperCase();
+    $("#studio-detail-title").textContent = studio.name + " Studio";
+    $("#studio-detail-description").textContent = studio.detail;
+    $("#studio-capabilities").innerHTML = studio.tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join("");
+    const taskSelect = $("#studio-task-select");
+    taskSelect.innerHTML = studio.tasks.map((task) => `<option value="${escapeHtml(task.type)}">${escapeHtml(task.label)}</option>`).join("");
+    taskSelect.dataset.studio = studio.id;
+  }
+
+  function studioPayloadTemplate(jobType) {
+    const templates = {
+      "cgnmeta.sync_products": {keyword:"",page:1,limit:30},
+      "cgnmeta.create_affiliate_links": {approved:false,approval_id:"",campaign_id:"",product_ids:[]},
+      "cgnmeta.draft_campaign": {platform:"facebook",tone:"helpful",products:[{name:"",price:"",url:""}]},
+      "cgnflow.create_film": {brief:"",scenes:[{prompt:"",duration_seconds:5,narration:""}]},
+      "cgnreel.render_reel": {source_video:"incoming/source.mp4",start_seconds:0,duration_seconds:20,platform:"reels",topic:""},
+      "feline.create_episode": {title:"",brief:"",characters:[{id:"character-1",name:"",description:"",visual_traits:[]}],scenes:[{prompt:"",duration_seconds:5}]}
+    };
+    return JSON.stringify(templates[jobType] || {}, null, 2);
+  }
+
+  async function startStudioJob() {
+    const studio = studioWorkspaces.find((item) => item.id === selectedStudio);
+    if (!studio) return;
+    if (!token()) { openModal("connect-modal"); return; }
+    try {
+      if (!state.projects.length) await loadProjects();
+      if (!state.projects.length) throw new Error("ไม่พบโปรเจกต์ใน Registry — สร้างโปรเจกต์ก่อนส่งงาน");
+      const projectSelect = $("#job-project");
+      const previousProject = projectSelect.value;
+      projectSelect.value = "";
+      if (previousProject && state.projects.some((project) => project.id === previousProject || project.slug === previousProject)) projectSelect.value = previousProject;
+      if (!projectSelect.value && projectSelect.options.length > 1) projectSelect.selectedIndex = 1;
+      const jobType = $("#studio-task-select").value;
+      $("#job-type").value = jobType;
+      $("#job-entity").value = "";
+      $("#job-platform").value = studio.id === "cgnreel" ? "reels" : (studio.id === "cgnmeta" ? "facebook" : "internal");
+      $("#job-slot").value = "studio-" + studio.id + "-" + new Date().toISOString().slice(0, 10);
+      $("#job-payload").value = studioPayloadTemplate(jobType);
+      $("#job-form-message").textContent = "แก้ไข Payload ให้เป็นข้อมูลจริงก่อนส่งงาน · Entity ID ต้องไม่ซ้ำใน Slot เดียวกัน";
+      $("#job-form-message").className = "form-message";
+      openModal("job-modal");
+    } catch (error) { showToast(error.message || "เปิดงาน Studio ไม่สำเร็จ", "error"); }
+  }
+
   const workflowModules = [
     { slug: "cgn-ai-center", name: "CGN AI Center", group: "Orchestration", description: "API gateway, auth, job queue และ webhook callbacks", steps: ["รับคำสั่ง", "ตรวจสอบ/จัดคิว", "ส่งต่อ worker"], path: "apps/cgn-ai-center" },
     { slug: "artifact-hub", name: "Artifact Hub", group: "Storage", description: "ลงทะเบียน asset แบบ versioned พร้อม SHA-256 และ metadata", steps: ["รับ metadata", "กำหนด version", "ค้นหา asset"], path: "apps/artifact-hub" },
@@ -161,7 +233,7 @@
 
   function renderModuleSidebar() {
     $("#sidebar-modules").innerHTML = modules.map((module) => `
-      <button class="nav-item" data-page="projects" title="${escapeHtml(module.name)}">
+      <button class="nav-item" data-page="${["cgnflow-auto-gen","cgnmeta-auto-bot","cgnreel-auto-bot","feline-universe"].includes(module.slug) ? "creative" : "projects"}" title="${escapeHtml(module.name)}">
         <span class="nav-icon">${module.symbol}</span><span>${escapeHtml(module.name)}</span><i class="module-status"></i>
       </button>`).join("");
   }
@@ -733,7 +805,7 @@
     $$(".main-nav .nav-item, .module-nav .nav-item, .help-link").forEach((button) => {
       button.classList.toggle("active", button.dataset.page === page);
     });
-    const labels = { overview: "ภาพรวมระบบ", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", settings: "Settings & Connections" };
+    const labels = { overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", settings: "Settings & Connections" };
     $("#breadcrumb-current").textContent = labels[page] || page;
     if (page === "projects" && token()) loadProjects().catch((error) => showToast(error.message, "error"));
     if (page === "jobs" && token()) loadJobs().catch((error) => showToast(error.message, "error"));
@@ -829,7 +901,8 @@
     const entityId = $("#job-entity").value.trim();
     const platform = $("#job-platform").value;
     const slot = $("#job-slot").value.trim();
-    const idempotencyKey = `${projectSlug}:${entityId}:${platform}:${slot}`;
+    const jobType = $("#job-type").value.trim();
+    const idempotencyKey = `${projectSlug}:${jobType}:${entityId}:${platform}:${slot}`;
     let payload;
     try {
       payload = JSON.parse($("#job-payload").value || "{}");
@@ -1029,6 +1102,9 @@
 
   function bindEvents() {
     document.addEventListener("click", (event) => {
+      const studioButton = event.target.closest("[data-studio]");
+      if (studioButton && studioButton.id !== "studio-create-job") selectStudio(studioButton.dataset.studio);
+      if (event.target.closest("#studio-create-job")) void startStudioJob();
       const nav = event.target.closest("[data-page]");
       if (nav) navigate(nav.dataset.page);
       const go = event.target.closest("[data-go]");
@@ -1147,6 +1223,7 @@
   }
 
   renderModuleSidebar();
+  renderCreativeStudios();
   renderOverviewModules();
   renderWorkflowModules();
   bindEvents();
