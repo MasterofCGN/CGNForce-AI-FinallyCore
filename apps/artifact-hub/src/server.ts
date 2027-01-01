@@ -11,6 +11,7 @@ import { buildArtifactListQuery } from "./artifact-query.js";
 import { AGENT_CATALOG, buildSequentialAgentPlan, routeAgentTask } from "./agent-workforce.js";
 import { invokeAgent, readAgentDailyRunLimit, readAgentProviderConfig, validateAgentContext, validateAgentTask } from "./agent-runtime.js";
 import { startAgentWorker } from "./agent-worker.js";
+import { assessMirinAction, assessMirinReleaseGate } from "./mirin-governance.js";
 
 const required = ["DATABASE_URL", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"] as const;
 for (const key of required) {
@@ -278,6 +279,127 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     domain_workers_online: domainWorkersOnline,
     domain_workers_total: domainWorkerDefinitions.length
   });
+});
+
+const mirinCommandSchema = z.object({
+  task: z.string().trim().min(8).max(20000),
+  tags: z.array(z.string().trim().min(1).max(80)).max(24).default([]),
+  max_agents: z.number().int().min(1).max(5).default(4),
+  action: z.object({
+    action_type: z.string().trim().min(2).max(100),
+    target: z.string().trim().min(1).max(240),
+    environment: z.enum(["development", "staging", "production"]),
+    payload: z.record(z.string(), z.unknown()).default({})
+  }).optional()
+});
+
+app.get("/api/mirin/status", auth, async (_req, res) => {
+  const [agents, queue, latest] = await Promise.all([
+    pool.query("SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS enabled FROM ai_agents"),
+    pool.query("SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter FROM ai_agent_runs"),
+    pool.query("SELECT id,status,created_at,completed_at FROM ai_workforce_runs ORDER BY created_at DESC LIMIT 5")
+  ]);
+  const keys = ["mirin-chief-of-staff","chief-analyst-engineer","fullbuild-promax-agent","qa-sdet","security-iam","devops-release","ai-evaluation-redteam"];
+  const profiles = await pool.query(
+    "SELECT slug,name,status,is_enabled,version FROM ai_agents WHERE slug=ANY($1::text[]) ORDER BY array_position($1::text[],slug)",
+    [keys]
+  );
+  return res.json({
+    policy_version: "mirin-governance-v2",
+    orchestration: "modular-capability-routing",
+    pyramid_mode: false,
+    catalog_total: agents.rows[0].total,
+    enabled_agents: agents.rows[0].enabled,
+    queue: queue.rows[0],
+    core_governance_profiles: profiles.rows,
+    recent_workforce_runs: latest.rows,
+    execution_ready: process.env.AI_AGENT_WORKER_ENABLED === "true" && process.env.AI_PROVIDER_DATA_APPROVED === "true"
+  });
+});
+
+app.post("/api/mirin/command", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const parsed = mirinCommandSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  let risk = null;
+  try {
+    if (parsed.data.action) {
+      risk = assessMirinAction({
+        actionType: parsed.data.action.action_type,
+        target: parsed.data.action.target,
+        environment: parsed.data.action.environment,
+        payload: parsed.data.action.payload
+      });
+    }
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid action assessment" });
+  }
+  let plan: ReturnType<typeof routeAgentTask>;
+  try {
+    plan = routeAgentTask({ task: parsed.data.task, tags: parsed.data.tags, maxAgents: parsed.data.max_agents });
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid command" });
+  }
+  const rankedSlugs = plan.candidates.map((candidate) => candidate.agent.slug);
+  const enabled = rankedSlugs.length
+    ? await pool.query("SELECT slug FROM ai_agents WHERE slug=ANY($1::text[]) AND status='active' AND is_enabled=true", [rankedSlugs])
+    : { rows: [] as Array<{ slug: string }> };
+  const enabledSet = new Set(enabled.rows.map((row: { slug: string }) => row.slug));
+  const candidates = plan.candidates.map((candidate) => ({
+    slug: candidate.agent.slug,
+    name: candidate.agent.name,
+    discipline: candidate.agent.discipline,
+    score: candidate.score,
+    reasons: candidate.reasons,
+    enabled: enabledSet.has(candidate.agent.slug),
+    deliverables: candidate.agent.deliverables,
+    handoff_to: candidate.agent.handoffTo
+  }));
+  const policyBlocked = risk?.decision === "BLOCK";
+  const approvalRequired = risk?.decision === "REQUIRE_APPROVAL";
+  await log(req.user!.id, "mirin.command.assessed", "mirin_command", undefined, {
+    candidate_slugs: rankedSlugs,
+    risk_tier: risk?.riskTier ?? "L1",
+    decision: risk?.decision ?? "ALLOW_PLANNING",
+    action_digest: risk?.actionDigest ?? null
+  });
+  return res.json({
+    commander: "mirin-chief-of-staff",
+    policy_version: "mirin-governance-v2",
+    execution_mode: "planning-only",
+    requires_human_triage: plan.requiresHumanTriage,
+    policy_blocked: policyBlocked,
+    approval_required: approvalRequired,
+    risk_assessment: risk,
+    candidates,
+    enabled_candidates: candidates.filter((candidate) => candidate.enabled).length,
+    next_step: policyBlocked ? "BLOCKED_BY_GOVERNANCE" : approvalRequired ? "OWNER_APPROVAL_REQUIRED" : candidates.some((candidate) => candidate.enabled) ? "DISPATCH_THROUGH_WORKFORCE_RUNS_AFTER_OPERATOR_CONFIRMATION" : "ENABLE_APPROVED_SPECIALISTS_AND_PROVIDER_RUNTIME"
+  });
+});
+
+const mirinReleaseGateSchema = z.object({
+  build_passed: z.boolean(),
+  tests_passed: z.boolean(),
+  security_reviewed: z.boolean(),
+  evidence_digests: z.array(z.string().regex(/^[a-f0-9]{64}$/i)).max(100),
+  aegis_decision: z.enum(["PASS", "CONDITIONAL", "FAIL", "UNVERIFIED"])
+});
+
+app.post("/api/mirin/release-gate", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
+  const parsed = mirinReleaseGateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const gate = assessMirinReleaseGate({
+    buildPassed: parsed.data.build_passed,
+    testsPassed: parsed.data.tests_passed,
+    securityReviewed: parsed.data.security_reviewed,
+    evidenceDigests: parsed.data.evidence_digests,
+    aegisDecision: parsed.data.aegis_decision
+  });
+  await log(req.user!.id, "mirin.release_gate.evaluated", "release_gate", undefined, {
+    status: gate.status,
+    evidence_count: parsed.data.evidence_digests.length,
+    aegis_decision: parsed.data.aegis_decision
+  });
+  return res.json({ policy_version: "mirin-governance-v2", ...gate });
 });
 
 const baemooConversationSchema = z.object({

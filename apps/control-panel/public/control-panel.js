@@ -485,6 +485,76 @@
     }
   }
 
+  async function loadMirinStatus() {
+    const stateNode = $("#mirin-policy-state");
+    if (!token()) {
+      stateNode.textContent = "ต้องเชื่อมต่อ API";
+      $("#mirin-command-message").textContent = "เชื่อมต่อ Access Token ก่อนใช้งาน MIRIN";
+      return;
+    }
+    try {
+      const result = await api("/api/mirin/status");
+      const queue = result.queue || {};
+      $("#mirin-metrics").innerHTML = [
+        [result.catalog_total ?? 0, "Agent ทั้งหมด"],
+        [result.enabled_agents ?? 0, "เปิดใช้งาน"],
+        [queue.queued ?? 0, "Queued"],
+        [queue.dead_letter ?? 0, "Dead letter"]
+      ].map(([value, label]) => '<div><strong>' + escapeHtml(value) + '</strong><span>' + escapeHtml(label) + '</span></div>').join("");
+      stateNode.textContent = result.execution_ready ? "RUNTIME CONFIGURED" : "RUNTIME GATED";
+      stateNode.title = "Policy " + result.policy_version + " · " + result.orchestration;
+      $("#mirin-command-message").textContent = "MIRIN Governance เชื่อมต่อแล้ว · " + result.core_governance_profiles.length + " core profiles";
+    } catch (error) {
+      stateNode.textContent = "API ยังไม่พร้อม";
+      $("#mirin-command-message").textContent = error.message + " · ตรวจสอบว่า API Base URL ชี้ไปยัง Artifact Hub";
+    }
+  }
+
+  async function submitMirinCommand(event) {
+    event.preventDefault();
+    const submit = $("#mirin-submit");
+    const task = $("#mirin-task").value.trim();
+    if (task.length < 8) return;
+    const tags = $("#mirin-tags").value.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 24);
+    const payload = {
+      task,
+      tags,
+      max_agents: Number($("#mirin-max-agents").value)
+    };
+    if ($("#mirin-assess-action").checked) {
+      payload.action = {
+        action_type: $("#mirin-action-type").value.trim(),
+        target: $("#mirin-action-target").value.trim(),
+        environment: $("#mirin-environment").value,
+        payload: {}
+      };
+    }
+    submit.disabled = true;
+    $("#mirin-command-message").textContent = "กำลังประเมินคำสั่งและจัดอันดับ Specialist…";
+    $("#mirin-command-result").innerHTML = '<div class="empty-state compact">MIRIN กำลังวิเคราะห์…</div>';
+    try {
+      const result = await api("/api/mirin/command", { method: "POST", body: JSON.stringify(payload) });
+      const risk = result.risk_assessment;
+      const riskMarkup = risk
+        ? '<div class="mirin-risk-summary"><strong>' + escapeHtml(risk.riskTier) + ' · ' + escapeHtml(risk.decision) + '</strong><span>Digest: ' + escapeHtml(risk.actionDigest) + '</span><p>' + risk.reasons.map(escapeHtml).join(" · ") + '</p></div>'
+        : '<div class="mirin-risk-summary"><strong>L1 · PLANNING</strong><span>ไม่มี Action side-effect แนบมากับคำสั่ง</span></div>';
+      const cards = result.candidates.map((agent, index) =>
+        '<article class="mirin-agent-row"><span class="mirin-agent-rank">' + String(index + 1).padStart(2, "0") + '</span><div><strong>' + escapeHtml(agent.name) + '</strong><small>' + escapeHtml(agent.slug) + ' · ' + escapeHtml(agent.discipline) + '</small><p>' + agent.reasons.map(escapeHtml).join(" · ") + '</p></div><span class="workforce-agent-state ' + (agent.enabled ? "is-active" : "") + '">' + (agent.enabled ? "ENABLED" : "DISABLED") + '</span></article>'
+      ).join("");
+      $("#mirin-command-result").innerHTML = riskMarkup +
+        '<div class="mirin-result-heading"><strong>ทีมที่ MIRIN แนะนำ</strong><span>' + result.enabled_candidates + ' / ' + result.candidates.length + ' เปิดใช้งาน</span></div>' +
+        (cards || '<div class="empty-state compact">ไม่พบ Specialist ที่ตรงกับคำสั่ง</div>') +
+        '<p class="security-note">โหมด Planning เท่านั้น · ' + escapeHtml(result.next_step) + '</p>';
+      $("#mirin-command-message").textContent = result.policy_blocked ? "คำสั่งถูกบล็อกโดย Governance" : result.approval_required ? "ต้องได้รับอนุมัติก่อนดำเนินการ" : "วิเคราะห์เสร็จแล้ว · ยังไม่มีการส่งงานหรือเปลี่ยนสถานะระบบ";
+    } catch (error) {
+      $("#mirin-command-message").textContent = error.message;
+      $("#mirin-command-result").textContent = "MIRIN ไม่สามารถประเมินคำสั่งได้";
+      showToast(error.message, "error");
+    } finally {
+      submit.disabled = false;
+    }
+  }
+
   function renderWorkforceAgents() {
     const container = $("#workforce-agents");
     if (!state.workforceAgents.length) {
@@ -667,7 +737,7 @@
     $("#breadcrumb-current").textContent = labels[page] || page;
     if (page === "projects" && token()) loadProjects().catch((error) => showToast(error.message, "error"));
     if (page === "jobs" && token()) loadJobs().catch((error) => showToast(error.message, "error"));
-    if (page === "workforce") void loadWorkforce();
+    if (page === "workforce") { void loadWorkforce(); void loadMirinStatus(); }
     if (page === "settings") void loadSettings();
   }
 
@@ -1068,7 +1138,8 @@
     $("#job-form").addEventListener("submit", createJob);
     $("#artifact-form").addEventListener("submit", createArtifact);
     $("#workforce-form").addEventListener("submit", createWorkforceRun);
-    $("#workforce-refresh").addEventListener("click", () => void loadWorkforce());
+    $("#workforce-refresh").addEventListener("click", () => { void loadWorkforce(); void loadMirinStatus(); });
+    $("#mirin-command-form").addEventListener("submit", submitMirinCommand);
     $("#workforce-cancel-run").addEventListener("click", () => void cancelWorkforceRun());
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") $$(".modal-backdrop:not([hidden])").forEach(closeModal);

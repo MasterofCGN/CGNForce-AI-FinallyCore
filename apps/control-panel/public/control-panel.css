@@ -515,3 +515,29 @@ select.form-input { appearance: auto; }
 .security-feature-list article strong { color: var(--cyan); font-size: 12px; }
 .security-feature-list article p { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
 @media (max-width: 760px) { .security-center { padding: 15px; } .security-feature-list { grid-template-columns: 1fr; } }
+
+
+/* MIRIN Fullsystem v2 command and governance surface */
+.mirin-command-panel { margin: 22px 0 30px; padding: 20px; }
+.mirin-command-panel > .hero-subtitle { margin: 8px 0 18px; }
+.mirin-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0 20px; }
+.mirin-metrics > div { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--stroke); border-radius: 7px; background: rgba(17, 39, 55, .45); }
+.mirin-metrics strong { color: var(--cyan); font: 20px "IBM Plex Mono", monospace; }
+.mirin-metrics span, .mirin-agent-row small, .mirin-result-heading span { color: var(--muted); font-size: 10px; }
+.mirin-command-form { display: grid; gap: 12px; }
+.mirin-risk-fields { padding: 12px; border: 1px solid var(--stroke); border-radius: 7px; background: rgba(9, 23, 36, .42); }
+.mirin-check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--text); font-size: 11px; }
+.mirin-check input { accent-color: var(--cyan); }
+.form-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mirin-command-result { display: grid; gap: 10px; margin-top: 16px; }
+.mirin-risk-summary { display: grid; gap: 5px; padding: 12px; border: 1px solid rgba(242, 197, 106, .3); border-radius: 7px; background: rgba(92, 66, 24, .12); overflow-wrap: anywhere; }
+.mirin-risk-summary strong { color: var(--gold); font: 11px "IBM Plex Mono", monospace; }
+.mirin-risk-summary span { color: var(--muted); font: 9px "IBM Plex Mono", monospace; }
+.mirin-risk-summary p, .mirin-agent-row p { margin: 3px 0 0; color: var(--muted); font-size: 10px; }
+.mirin-result-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.mirin-agent-row { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--stroke); border-radius: 7px; background: rgba(13, 31, 46, .5); }
+.mirin-agent-row > div { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.mirin-agent-row strong { font-size: 12px; }
+.mirin-agent-row small { overflow-wrap: anywhere; }
+.mirin-agent-rank { color: var(--cyan); font: 12px "IBM Plex Mono", monospace; }
+@media (max-width: 760px) { .mirin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .form-three { grid-template-columns: 1fr; } .mirin-command-panel { padding: 14px; } .mirin-agent-row { align-items: flex-start; flex-wrap: wrap; } }
