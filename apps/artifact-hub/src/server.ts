@@ -335,7 +335,7 @@ app.post("/api/mirin/command", auth, roles("owner", "admin", "editor"), async (r
   }
   let plan: ReturnType<typeof routeAgentTask>;
   try {
-    plan = routeAgentTask({ task: parsed.data.task, tags: parsed.data.tags, maxAgents: AGENT_CATALOG.length });
+    plan = routeAgentTask({ task: parsed.data.task, tags: parsed.data.tags, maxAgents: parsed.data.max_agents });
   } catch (error) {
     return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid command" });
   }
