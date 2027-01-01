@@ -76,3 +76,9 @@ Never commit .env, Supabase service-role keys, JWT secrets, OAuth tokens or prov
 ## Central first-run setup
 
 Configure the central server once for Android APK, Windows EXE and Web clients. See [Central Setup Guide (Thai)](docs/CENTRAL_SETUP_TH.md) and run `scripts/setup-cgn.ps1` from the repository root on the server.
+
+
+## Brand assets
+- `apps/control-panel/public/cgnforce-mark.svg` — app mark and favicon.
+- `apps/control-panel/public/cgnforce-wordmark.svg` — horizontal product wordmark.
+- `desktop-app/assets/cgnforce.ico` — 256×256 Windows application and installer icon; Android launcher densities are generated from this source during APK builds.
