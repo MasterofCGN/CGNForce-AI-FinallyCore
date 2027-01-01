@@ -14,7 +14,7 @@ foreach ($Asset in $RequiredAssets) {
   if (-not (Test-Path (Join-Path $WebRoot $Asset))) { throw "Required mobile web asset is missing: $Asset" }
 }
 $IndexHtml = Get-Content $IndexFile -Raw
-foreach ($AssetUrl in @("/control-panel.css", "/cgn-neon.css", "/control-panel.js", "/cgnforce-mark.svg", "/cgnforce-wordmark.svg")) {
+foreach ($AssetUrl in @("./control-panel.css", "./cgn-neon.css", "./control-panel.js", "./cgnforce-mark.svg", "./cgnforce-wordmark.svg", "./workflow-architecture.jpg")) {
   if (-not $IndexHtml.Contains($AssetUrl)) { throw "Control Deck references a missing packaged asset URL: $AssetUrl" }
 }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js 20+ is required." }
