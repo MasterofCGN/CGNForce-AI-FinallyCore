@@ -41,7 +41,7 @@ jobs:
           test "$LICENSE_STATUS" -eq 0
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Install Capacitor toolchain
-        run: npm install --no-save --no-package-lock --no-audit --no-fund @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7 @capacitor/browser@7
       - name: Stage companion app
         run: |
           mkdir -p apps/control-panel/public/baemoo-ai
@@ -52,6 +52,27 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+      - name: Set Android app version from Control Deck metadata
+        shell: bash
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("apps/control-panel/public/index.html").read_text(encoding="utf-8")
+          match = re.search(r'<meta name="application-version" content="(\\d+)\\.(\\d+)\\.(\\d+)"', html)
+          if not match:
+              raise SystemExit("Application version metadata is missing")
+          major, minor, patch = map(int, match.groups())
+          version = f"{major}.{minor}.{patch}"
+          code = major * 10000 + minor * 100 + patch
+          gradle = Path("android/app/build.gradle")
+          content = gradle.read_text(encoding="utf-8")
+          content, code_count = re.subn(r"versionCode\\s+\\d+", f"versionCode {code}", content, count=1)
+          content, name_count = re.subn(r"versionName\\s+['\\\"][^'\\\"]+['\\\"]", f'versionName "{version}"', content, count=1)
+          if code_count != 1 or name_count != 1:
+              raise SystemExit("Could not set Android versionCode/versionName")
+          gradle.write_text(content, encoding="utf-8")
+          PY
       - name: Apply CGNForce launcher icon to Android resources
         run: |
           python - <<'PY'
