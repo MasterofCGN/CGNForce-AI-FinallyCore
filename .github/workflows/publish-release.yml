@@ -138,7 +138,7 @@ jobs:
               }
           '''
           if "signingConfigs" not in content:
-              content = content.replace("android {", "android {\\n" + signing, 1)
+              content = content.replace("android {", "android {\n" + signing, 1)
           release_marker = "release {"
           index = content.find(release_marker, content.find("buildTypes"))
           if index < 0:
