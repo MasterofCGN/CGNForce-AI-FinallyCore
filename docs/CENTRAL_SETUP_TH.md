@@ -14,30 +14,30 @@
 ## ตั้งค่าครั้งเดียว
 เปิด PowerShell ที่โฟลเดอร์ Repository:
 
-\`\`\`powershell
+powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\\scripts\\setup-cgn.ps1
-\`\`\`
+.\scripts\setup-cgn.ps1
+
 
 สคริปต์ถามค่า Supabase, Owner, n8n และ Provider ที่เลือกใช้ ช่องรหัสผ่าน/API Key ไม่แสดงตัวอักษร สร้าง secrets ภายในเครื่อง และเขียนไฟล์ .env ที่ root
 
 สร้างไฟล์ .env อย่างเดียวก่อน ยังไม่สั่ง Docker:
 
-\`\`\`powershell
-.\\scripts\\setup-cgn.ps1 -SkipDocker
-\`\`\`
+powershell
+.\scripts\setup-cgn.ps1 -SkipDocker
+
 
 สคริปต์ไม่เขียนทับ .env เดิม หากต้องเริ่มใหม่ให้สำรองไฟล์ก่อน แล้วใช้ -Force อย่างระมัดระวัง
 
 ## เปิดระบบและตรวจสอบ
 หากใช้ -SkipDocker ให้รัน:
 
-\`\`\`powershell
+powershell
 docker compose config --quiet
 docker compose up -d --build
 docker compose ps
 docker compose logs --tail=150 cgn-ai-center artifact-hub n8n
-\`\`\`
+
 
 Health checks:
 - CGN AI Center: http://127.0.0.1:3000/health
