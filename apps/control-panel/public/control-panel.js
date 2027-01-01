@@ -865,7 +865,7 @@
   function platformAsset(release) {
     const assets = Array.isArray(release?.assets) ? release.assets : [];
     const android = /Android/i.test(navigator.userAgent) || window.Capacitor?.getPlatform?.() === "android";
-    const asset = assets.find((item) => android ? /\\.apk$/i.test(item.name) : /\\.exe$/i.test(item.name));
+    const asset = assets.find((item) => android ? /\.apk$/i.test(item.name) : /\.exe$/i.test(item.name));
     return asset?.browser_download_url || release?.html_url || "";
   }
 
