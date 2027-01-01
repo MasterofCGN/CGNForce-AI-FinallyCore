@@ -6,7 +6,9 @@
         "httpMethod": "POST",
         "path": "cgn-job",
         "responseMode": "onReceived",
-        "options": {}
+        "options": {
+          "rawBody": true
+        }
       },
       "id": "cgn-trigger",
       "name": "Receive queued job",
@@ -21,7 +23,7 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const signature = $json.headers?.[\"x-cgn-signature\"] ?? $json.headers?.[\"X-CGN-Signature\"];\nif (typeof signature !== \"string\" || !/^(sha256=)?[a-f0-9]{64}$/i.test(signature)) throw new Error(\"Missing or invalid HMAC signature format\");\nif (!$json.body || typeof $json.body !== \"object\" || Array.isArray($json.body)) throw new Error(\"Invalid job envelope\");\nconst body = $json.body;\nif (typeof body.job_id !== \"string\" || typeof body.project_id !== \"string\" || typeof body.job_type !== \"string\" || typeof body.idempotency_key !== \"string\" || typeof body.payload !== \"object\" || body.payload === null || Array.isArray(body.payload)) throw new Error(\"Incomplete job envelope\");\nreturn { json: { signature, body } };"
+        "jsCode": "const signature = $json.headers?.[\"x-cgn-signature\"] ?? $json.headers?.[\"X-CGN-Signature\"];\nif (typeof signature !== \"string\" || !/^(sha256=)?[a-f0-9]{64}$/i.test(signature)) throw new Error(\"Missing or invalid signature format\");\nconst rawBody = (await this.helpers.getBinaryDataBuffer(0, \"data\")).toString(\"utf8\");\nlet body;\ntry { body = JSON.parse(rawBody); } catch { throw new Error(\"Invalid raw JSON job envelope\"); }\nif (!body || typeof body !== \"object\" || Array.isArray(body)) throw new Error(\"Invalid job envelope\");\nif (typeof body.job_id !== \"string\" || typeof body.project_id !== \"string\" || typeof body.job_type !== \"string\" || typeof body.idempotency_key !== \"string\" || typeof body.payload !== \"object\" || body.payload === null || Array.isArray(body.payload)) throw new Error(\"Incomplete job envelope\");\nreturn { json: { signature, body, rawBody } };"
       },
       "id": "verify-envelope-shape",
       "name": "Validate signed envelope",
@@ -48,7 +50,7 @@
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify($json.body) }}",
+        "body": "={{ $json.rawBody }}",
         "options": {
           "timeout": 15000
         }
