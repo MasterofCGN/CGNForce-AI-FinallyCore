@@ -3,6 +3,7 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { postJobCallback } from "./index.js";
+import { SupabaseDurableWorkerStore, type DurableWorkerStore } from "./durable-store.js";
 
 type JobCallback = { job_id: string; status: "succeeded" | "failed"; result?: Record<string, unknown>; error_message?: string };
 
@@ -33,6 +34,7 @@ export interface WorkerServiceOptions {
   port?: number;
   pollMs?: number;
   dataDir?: string;
+  durableStore?: DurableWorkerStore;
 }
 
 function sendJson(response: ServerResponse, status: number, body: Record<string, unknown>): void {
@@ -105,6 +107,10 @@ export async function startWorkerService(options: WorkerServiceOptions): Promise
     throw new Error("CGN_CALLBACK_URL must be an HTTP(S) URL without embedded credentials");
   }
 
+  const durableStore = options.durableStore ?? new SupabaseDurableWorkerStore(
+    process.env.CGN_SUPABASE_URL ?? "",
+    process.env.CGN_SUPABASE_SERVICE_ROLE_KEY ?? ""
+  );
   const dataDir = path.resolve(options.dataDir ?? process.env.WORKER_DATA_DIR ?? "/data/queue");
   const queueDir = path.join(dataDir, "queued");
   const deadDir = path.join(dataDir, "dead-letter");
@@ -145,13 +151,38 @@ export async function startWorkerService(options: WorkerServiceOptions): Promise
       }
 
       if (job.phase === "queued") {
-        try {
-          const result = await options.processor(job.envelope);
-          job.callback = { job_id: job.envelope.job_id, status: "succeeded", result };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Worker processor failed";
-          job.callback = { job_id: job.envelope.job_id, status: "failed", error_message: message.slice(0, 4000) };
-          lastError = message.slice(0, 500);
+        const idempotencyKey = job.envelope.idempotency_key?.trim() || job.envelope.job_id;
+        const claim = await durableStore.claim(job.envelope.job_id, idempotencyKey, options.serviceName);
+
+        if (claim.outcome === "processing") {
+          lastError = `Job ${job.envelope.job_id} is already claimed by another worker instance`;
+          return;
+        }
+        if (claim.outcome === "manual_reconciliation") {
+          lastError = `Job ${job.envelope.job_id} has an expired processing claim and requires operator reconciliation`;
+          await rename(filePath, path.join(deadDir, `${job.envelope.job_id}.manual-reconciliation.json`));
+          failed += 1;
+          return;
+        }
+        if (claim.outcome === "conflict") {
+          lastError = `Job ${job.envelope.job_id} conflicts with an existing idempotency record`;
+          await rename(filePath, path.join(deadDir, `${job.envelope.job_id}.idempotency-conflict.json`));
+          failed += 1;
+          return;
+        }
+
+        if (claim.outcome === "completed") {
+          job.callback = claim.callback as unknown as JobCallback;
+        } else {
+          try {
+            const result = await options.processor(job.envelope);
+            job.callback = { job_id: job.envelope.job_id, status: "succeeded", result };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Worker processor failed";
+            job.callback = { job_id: job.envelope.job_id, status: "failed", error_message: message.slice(0, 4000) };
+            lastError = message.slice(0, 500);
+          }
+          await durableStore.complete(job.envelope.job_id, idempotencyKey, options.serviceName, job.callback);
         }
         job.phase = "callback_pending";
         job.updated_at = new Date().toISOString();
