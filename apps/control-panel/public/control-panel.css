@@ -455,3 +455,25 @@ select.form-input { appearance: auto; }
 .settings-security-list { display: grid; gap: 10px; padding-left: 18px; color: var(--muted); font-size: 11px; line-height: 1.65; }
 .settings-runtime-note { margin-top: 14px; color: var(--muted); font-size: 11px; }
 @media (max-width: 900px) { .settings-grid { grid-template-columns: 1fr; } }
+
+
+.connection-wizard { margin: 0 0 22px; padding: 22px; }
+.connection-wizard > .panel-heading h2 { margin: 5px 0 0; font-size: 20px; }
+.connection-progress-track { height: 6px; margin: 15px 0 18px; overflow: hidden; border-radius: 9px; background: rgba(112,165,190,.14); }
+.connection-progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg,var(--cyan),var(--green)); transition: width .25s ease; }
+.connection-steps { display: grid; gap: 10px; }
+.connection-step { padding: 15px; border: 1px solid var(--stroke); border-radius: 9px; background: rgba(10,27,42,.55); }
+.connection-step-head { display: flex; align-items: flex-start; gap: 12px; }
+.connection-step-number { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border: 1px solid rgba(87,225,247,.3); border-radius: 8px; color: var(--cyan); font: 11px "IBM Plex Mono",monospace; }
+.connection-step h3 { margin: 0 0 4px; color: var(--text); font-size: 14px; }
+.connection-step p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.connection-step-actions,.connection-provider-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 15px; margin: 13px 0 0 46px; }
+.connection-step-actions label { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; cursor: pointer; }
+.connection-step-actions input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--green); }
+.connection-provider-links a { color: var(--cyan); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 680px) {
+ .connection-wizard { padding: 15px; }
+ .connection-step-actions,.connection-provider-links { margin-left: 0; }
+ .connection-step-actions { align-items: flex-start; flex-direction: column; }
+ .connection-step-head { gap: 9px; }
+}
