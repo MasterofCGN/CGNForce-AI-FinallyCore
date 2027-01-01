@@ -396,6 +396,47 @@
               <div><div class="eyebrow"><span class="eyebrow-line"></span> PLATFORM CONTROL PLANE</div><h1>Settings <span class="gradient-text">& Connections</span></h1><p class="hero-subtitle">ตรวจสอบการเชื่อมต่อ สิทธิ์ และความพร้อมของ AI Runtime โดยไม่เปิดเผย Secret ใน Browser</p></div>
               <button class="secondary-button" id="settings-refresh-button" type="button">⟳ ตรวจสอบสถานะ</button>
             </div>
+            <section class="connection-wizard panel" aria-labelledby="connection-wizard-title">
+              <div class="panel-heading">
+                <div><span class="section-kicker">FIRST-RUN CONNECTION WIZARD</span><h2 id="connection-wizard-title">ศูนย์ตั้งค่าและเชื่อมต่อทุกบริการ</h2></div>
+                <span class="workforce-run-state" id="connection-progress">0 / 6 ขั้นตอน</span>
+              </div>
+              <p class="settings-help">ทำตามลำดับจากบนลงล่างได้จากในแอป ทั้ง Android และ Windows ปุ่ม “ขอ API / เปิดหน้าเว็บ” จะเปิดหน้าเว็บไซต์ทางการในเบราว์เซอร์ ระบบจะไม่ขอให้วาง Secret ลงในแอป</p>
+              <div class="connection-progress-track"><span id="connection-progress-bar"></span></div>
+              <div class="connection-steps">
+                <article class="connection-step">
+                  <div class="connection-step-head"><span class="connection-step-number">01</span><div><h3>Supabase — Auth & Database</h3><p>สร้าง Project แล้วคัดลอก Project URL และ service_role key ไปกรอกในตัวช่วยตั้งค่าบน Server เท่านั้น</p></div></div>
+                  <div class="connection-step-actions"><a class="secondary-button" href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer">เปิด Supabase Dashboard ↗</a><label><input type="checkbox" data-connection-step="supabase"> ตั้งค่า Supabase บน Server แล้ว</label></div>
+                </article>
+                <article class="connection-step">
+                  <div class="connection-step-head"><span class="connection-step-number">02</span><div><h3>AI Provider — API Key</h3><p>เลือกผู้ให้บริการ สร้าง API Key และ Model ID แล้วเก็บไว้ใน .env ฝั่ง Server ห้ามใส่ใน APK/EXE</p></div></div>
+                  <div class="connection-provider-links">
+                    <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI API Keys ↗</a>
+                    <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic API Keys ↗</a>
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio ↗</a>
+                    <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare Dashboard ↗</a>
+                  </div>
+                  <div class="connection-step-actions"><label><input type="checkbox" data-connection-step="ai"> ตั้งค่า Provider URL / Key / Model บน Server แล้ว</label></div>
+                </article>
+                <article class="connection-step">
+                  <div class="connection-step-head"><span class="connection-step-number">03</span><div><h3>Domain & HTTPS — เชื่อมมือถือ/คอมพิวเตอร์</h3><p>ตั้ง DNS และ HTTPS Reverse Proxy ให้ชี้ไปยัง CGN AI Center port 3000 จากนั้นใช้ URL https:// ของคุณ</p></div></div>
+                  <div class="connection-step-actions"><a class="secondary-button" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">เปิด DNS / Cloudflare ↗</a><label><input type="checkbox" data-connection-step="https"> API Domain เปิดผ่าน HTTPS ได้แล้ว</label></div>
+                </article>
+                <article class="connection-step">
+                  <div class="connection-step-head"><span class="connection-step-number">04</span><div><h3>เชื่อม API Gateway ในแอปนี้</h3><p>ใส่ HTTPS API Base URL และ Supabase User Access Token เพื่อยืนยันตัวตน ไม่ใช้ service_role key</p></div></div>
+                  <div class="connection-step-actions"><button class="primary-button" id="wizard-connect-api" type="button">ตั้งค่า API / Access Token →</button><label><input type="checkbox" data-connection-step="gateway"> บันทึก URL และเชื่อมต่อ API สำเร็จ</label></div>
+                </article>
+                <article class="connection-step">
+                  <div class="connection-step-head"><span class="connection-step-number">05</span><div><h3>Automation — n8n & Worker</h3><p>เปิด n8n บน Server, นำเข้า workflows/n8n/cgn-job-loop.json และตั้ง Credentials ก่อน Activate workflow</p></div></div>
+                  <div class="connection-step-actions"><a class="secondary-button" href="https://docs.n8n.io/workflows/" target="_blank" rel="noopener noreferrer">คู่มือ n8n Workflows ↗</a><label><input type="checkbox" data-connection-step="automation"> Import และทดสอบ Workflow แล้ว</label></div>
+                </article>
+                <article class="connection-step">
+                  <div class="connection-step-head"><span class="connection-step-number">06</span><div><h3>ตรวจสุขภาพและเปิด AI Runtime</h3><p>ตรวจ API, Database, Provider และ Worker ให้พร้อมก่อนอนุมัติ Data Processing และเปิด AI Worker จาก Server</p></div></div>
+                  <div class="connection-step-actions"><button class="secondary-button" id="wizard-verify" type="button">ตรวจสอบการเชื่อมต่อ ↻</button><label><input type="checkbox" data-connection-step="runtime"> ตรวจ Health และอนุมัติเปิด Runtime แล้ว</label></div>
+                </article>
+              </div>
+              <p class="settings-runtime-note" id="connection-wizard-note" role="status" aria-live="polite">ความคืบหน้าจะบันทึกในอุปกรณ์นี้เท่านั้น ไม่บันทึก API Secret</p>
+            </section>
             <div class="settings-grid">
               <article class="panel settings-card">
                 <div class="panel-heading"><div><span class="section-kicker">API GATEWAY</span><h2>การเชื่อมต่อ API</h2></div><span id="settings-auth-state" class="workforce-run-state">ยังไม่เชื่อมต่อ</span></div>
