@@ -290,6 +290,38 @@
               <span class="workforce-role-pill" id="workforce-role">ยังไม่ยืนยันสิทธิ์</span>
             </div>
 
+            <section class="panel mirin-command-panel" aria-labelledby="mirin-title">
+              <div class="panel-heading">
+                <div><span class="section-kicker">MIRIN FULLSYSTEM v2.0</span><h2 id="mirin-title">MIRIN Commander & Governance</h2></div>
+                <span class="workforce-run-state" id="mirin-policy-state">กำลังตรวจสอบ</span>
+              </div>
+              <p class="hero-subtitle">วิเคราะห์คำสั่ง จัดอันดับ Specialist และประเมินความเสี่ยงก่อนส่งเข้าคิว Workforce</p>
+              <div class="mirin-metrics" id="mirin-metrics" aria-live="polite">
+                <div><strong>—</strong><span>Agent ทั้งหมด</span></div>
+                <div><strong>—</strong><span>เปิดใช้งาน</span></div>
+                <div><strong>—</strong><span>Queued</span></div>
+                <div><strong>—</strong><span>Dead letter</span></div>
+              </div>
+              <form id="mirin-command-form" class="mirin-command-form">
+                <label class="form-label" for="mirin-task">คำสั่งถึง MIRIN Commander</label>
+                <textarea class="form-input" id="mirin-task" rows="3" minlength="8" maxlength="20000" required placeholder="เช่น วิเคราะห์ระบบทั้งหมด จัดลำดับงานแก้ไข และเสนอทีม Specialist ที่เหมาะสม"></textarea>
+                <div class="form-two">
+                  <div><label class="form-label" for="mirin-tags">สายงาน / Keywords</label><input class="form-input" id="mirin-tags" maxlength="1200" placeholder="architecture, security, qa, devops" /></div>
+                  <div><label class="form-label" for="mirin-max-agents">จำนวน Specialist สูงสุด</label><select class="form-input" id="mirin-max-agents"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></div>
+                </div>
+                <div class="mirin-risk-fields">
+                  <label class="mirin-check"><input id="mirin-assess-action" type="checkbox" /> ประเมินความเสี่ยงของ Action เพิ่มเติม</label>
+                  <div class="form-three">
+                    <div><label class="form-label" for="mirin-action-type">Action type</label><input class="form-input" id="mirin-action-type" value="inspect.repository" maxlength="100" /></div>
+                    <div><label class="form-label" for="mirin-action-target">Target</label><input class="form-input" id="mirin-action-target" value="main" maxlength="240" /></div>
+                    <div><label class="form-label" for="mirin-environment">Environment</label><select class="form-input" id="mirin-environment"><option value="development">Development</option><option value="staging">Staging</option><option value="production">Production</option></select></div>
+                  </div>
+                </div>
+                <div class="modal-actions"><span id="mirin-command-message" class="form-message" role="status"></span><button id="mirin-submit" class="primary-button" type="submit">วิเคราะห์ด้วย MIRIN →</button></div>
+              </form>
+              <div id="mirin-command-result" class="mirin-command-result" aria-live="polite"><div class="empty-state compact">ผลการจัดทีมและ Governance จะแสดงที่นี่</div></div>
+            </section>
+
             <div class="section-heading">
               <div><span class="section-kicker">SPECIALIST REGISTRY</span><h2>ผู้เชี่ยวชาญทั้งหมด</h2></div>
               <span class="data-caption" id="workforce-agent-count">กำลังโหลดทะเบียน</span>
