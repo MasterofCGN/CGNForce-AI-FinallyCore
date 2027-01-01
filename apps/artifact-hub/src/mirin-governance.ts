@@ -21,6 +21,34 @@ export interface MirinPolicyAssessment {
 
 const destructivePattern = /delete|destroy|drop|purge|revoke|rotate.?secret|permission|credential|payment|purchase|publish|deploy|release|migration/i;
 const productionPattern = /production|prod/i;
+const sensitivePayloadKey = /(api.?key|secret|password|passwd|authorization|cookie|private.?key|access.?token|refresh.?token)/i;
+const secretValuePatterns = [
+  /-----BEGIN (?:RSA|EC|OPENSSH|PRIVATE) KEY-----/i,
+  /\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{20,})\b/,
+  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/
+];
+
+function validatePayloadSafety(value: unknown, depth = 0): void {
+  if (depth > 8) throw new Error("payload nesting exceeds 8 levels");
+  if (Array.isArray(value)) {
+    if (value.length > 100) throw new Error("payload arrays may contain at most 100 items");
+    for (const item of value) validatePayloadSafety(item, depth + 1);
+    return;
+  }
+  if (typeof value === "object" && value !== null) {
+    for (const [key, child] of Object.entries(value)) {
+      if (sensitivePayloadKey.test(key)) {
+        throw new Error("payload contains a credential-like field name");
+      }
+      validatePayloadSafety(child, depth + 1);
+    }
+    return;
+  }
+  if (typeof value === "string" && secretValuePatterns.some((pattern) => pattern.test(value))) {
+    throw new Error("payload appears to contain credential material");
+  }
+}
 
 export function assessMirinAction(action: MirinAction): MirinPolicyAssessment {
   const actionType = action.actionType.trim();
@@ -30,6 +58,7 @@ export function assessMirinAction(action: MirinAction): MirinPolicyAssessment {
   if (!action.payload || typeof action.payload !== "object" || Array.isArray(action.payload)) {
     throw new Error("payload must be a JSON object");
   }
+  validatePayloadSafety(action.payload);
   const serialized = JSON.stringify(action.payload);
   if (serialized.length > 30000) throw new Error("payload must not exceed 30000 serialized characters");
 
