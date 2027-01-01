@@ -33,6 +33,7 @@ set search_path = public
 as $$
 declare
   v_row public.worker_job_executions%rowtype;
+  v_inserted boolean := false;
 begin
   if p_idempotency_key is null or length(trim(p_idempotency_key)) = 0
      or length(p_idempotency_key) > 500
@@ -43,7 +44,8 @@ begin
   begin
     insert into public.worker_job_executions(job_id, idempotency_key, worker_name, state)
     values (p_job_id, p_idempotency_key, p_worker_name, 'processing')
-    on conflict (job_id) do nothing;
+    on conflict (job_id) do nothing
+    returning true into v_inserted;
   exception when unique_violation then
     return jsonb_build_object('outcome', 'conflict');
   end;
@@ -61,6 +63,9 @@ begin
   end if;
   if v_row.state = 'completed' then
     return jsonb_build_object('outcome', 'completed', 'callback', v_row.callback_payload);
+  end if;
+  if v_inserted then
+    return jsonb_build_object('outcome', 'claimed');
   end if;
   if v_row.claimed_at > now() - interval '10 minutes' then
     return jsonb_build_object('outcome', 'processing');
