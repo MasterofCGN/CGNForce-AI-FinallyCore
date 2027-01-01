@@ -164,3 +164,11 @@ Current app version: **0.5.0**. Open **Settings & Connections → Version & Upda
 - Studio actions now open the existing authenticated Job Queue flow with the corresponding documented worker operation and a structured payload.
 - The operator must select a registered project and enter an entity identifier before dispatch.
 - Dispatch still depends on the API, worker, provider and any required partner/publisher credentials being configured; this UI does not claim those external services are connected.
+
+
+## Release 0.6.2 — Studio Payload Templates
+
+- Studio dispatch now preloads an operation-specific JSON payload template based on the documented worker contract.
+- Added safer project selection and a reminder to replace template values before dispatch.
+- Idempotency keys now include the job type so distinct operations for the same entity and slot do not collide.
+- CGNReel remains an approval-gated workflow; a template does not grant publish approval or enable a publisher integration.
