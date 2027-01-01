@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#050817" />
     <meta name="application-name" content="CGNForce AI FinallyCore" />
-    <meta name="application-version" content="0.5.0" />
+    <meta name="application-version" content="0.6.0" />
     <link rel="apple-touch-icon" href="./cgnforce-mark.svg" />
     <meta
       name="description"
       content="CGNForce AI FinallyCore - ศูนย์ควบคุมระบบ AI, workflow และคลัง artifacts"
     />
-    <title>CGNForce AI FinallyCore — CGN AI Center</title>
+    <title>CGNForce AI FinallyCore — Creative Command Deck</title>
     <link rel="icon" type="image/svg+xml" href="./cgnforce-mark.svg" />
     <link rel="stylesheet" href="./control-panel.css" />
     <link rel="stylesheet" href="./cgn-neon.css" />
@@ -29,6 +29,9 @@
         <nav class="main-nav" aria-label="Main navigation">
           <button class="nav-item active" data-page="overview">
             <span class="nav-icon">⌂</span><span>ภาพรวมระบบ</span><kbd>01</kbd>
+          </button>
+          <button class="nav-item" data-page="creative">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5 12 2l8 3.5v13L12 22l-8-3.5z"/><path d="m4 5.5 8 4 8-4M12 9.5V22"/></svg></span><span>Creative Studios</span><kbd>02</kbd>
           </button>
           <button class="nav-item" data-page="workflow">
             <span class="nav-icon">⌘</span><span>Workflow & Skill Tree</span><kbd>02</kbd>
@@ -525,6 +528,26 @@
               <article class="guide-card"><div class="guide-number">06</div><span class="guide-icon gold-text">⌬</span><h3>Workers — job processors</h3><p>worker templates อยู่ใน repo; ต้องตั้ง runner/hosting ก่อนประมวลผลจริง</p><a href="https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/blob/main/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Workers ↗</a></article>
               <article class="guide-card"><div class="guide-number">07</div><span class="guide-icon magenta-text">✦</span><h3>BaeMoo AI — companion workspace</h3><p>เปิดแอป BaeMoo AI ที่อยู่ใน repository เดียวกัน</p><a href="./baemoo-ai/" rel="noreferrer">เปิด BaeMoo AI ↗</a></article>
             </div>
+          </section>
+
+          <section class="page-section" id="page-creative">
+            <div class="creative-hero">
+              <div class="creative-hero-copy">
+                <span class="section-kicker">CGN CREATIVE ECOSYSTEM / STUDIO SUITE</span>
+                <h1>สร้างสรรค์ทุกไอเดีย<br><span class="gradient-text">ให้เป็นผลงานจริง</span></h1>
+                <p>พื้นที่ทำงานรวมสำหรับ Affiliate, Film, Short-form และ Feline Storytelling</p>
+                <div class="creative-hero-actions"><button class="primary-button" data-studio="cgnflow">เริ่มสร้างผลงาน <span>↗</span></button><button class="secondary-button" data-page="settings">ตรวจสอบการเชื่อมต่อ</button></div>
+              </div>
+              <div class="creative-orbit" aria-hidden="true"><div class="orbit-ring ring-one"></div><div class="orbit-ring ring-two"></div><div class="orbit-core"><img src="./cgnforce-mark.svg" alt=""></div><span class="orbit-node node-one">META</span><span class="orbit-node node-two">FLOW</span><span class="orbit-node node-three">REEL</span><span class="orbit-node node-four">FELINE</span></div>
+            </div>
+            <div class="creative-section-heading"><div><span class="section-kicker">YOUR CREATIVE WORKSPACES</span><h2>เลือก Studio ที่ต้องการ</h2><p>แต่ละ Studio มีขอบเขตงานและขั้นตอนผลิตเฉพาะทาง</p></div><span class="studio-count">04 WORKSPACES</span></div>
+            <div class="studio-grid" id="studio-grid"></div>
+            <section class="studio-detail panel" id="studio-detail" aria-live="polite">
+              <div class="studio-detail-mark" id="studio-detail-mark"></div>
+              <div class="studio-detail-copy"><span class="section-kicker" id="studio-detail-kicker">SELECTED WORKSPACE</span><h2 id="studio-detail-title">CGNFlow Film Studio</h2><p id="studio-detail-description">วางโครงเรื่อง สร้างฉาก และเตรียมงานผลิตวิดีโอ</p><div class="studio-capabilities" id="studio-capabilities"></div></div>
+              <div class="studio-detail-actions"><span class="runtime-label"><i></i> RUNTIME STATUS ต้องตรวจสอบจาก API</span><button class="primary-button" id="studio-open-projects" data-page="projects">เปิดโปรเจกต์ <span>→</span></button><button class="text-button" data-page="workflow">ดู Workflow</button></div>
+            </section>
+            <p class="studio-disclaimer"><span>ⓘ</span> หน้านี้เป็น Creative Workspace UI รุ่นใหม่ สถานะการเชื่อมต่อ AI Provider, Worker และ Publisher จะแสดงตามผลตรวจสอบจริง ไม่แสดงสถานะ Ready ล่วงหน้า</p>
           </section>
         </div>
       </main>
