@@ -45,7 +45,7 @@
           <button class="nav-item" data-page="workforce">
             <span class="nav-icon">✧</span><span>AI Workforce</span><kbd>06</kbd>
           </button>
-          <a class="nav-item" href="/baemoo-ai/"><span class="nav-icon">✦</span><span>BaeMoo AI</span><kbd>07</kbd></a>
+          <a class="nav-item" href="./baemoo-ai/"><span class="nav-icon">✦</span><span>BaeMoo AI</span><kbd>07</kbd></a>
           <button class="nav-item" data-page="settings" aria-label="Settings and connections">
             <span class="nav-icon">⚙</span><span>Settings & Connections</span><kbd>08</kbd>
           </button>
@@ -255,7 +255,7 @@
               <span class="data-caption"><i class="status-light good"></i> REPOSITORY MAP</span>
             </div>
             <figure class="workflow-architecture panel">
-              <img src="/assets/workflow-architecture.jpg" alt="แผนผัง Workflow และ Skill Tree ของ CGN AI Center, Artifact Hub และโมดูล automation" />
+              <img src="./workflow-architecture.jpg" alt="แผนผัง Workflow และ Skill Tree ของ CGN AI Center, Artifact Hub และโมดูล automation" />
               <figcaption>Architecture reference · CGN AI Center เป็นศูนย์กลางจัดคิวและเชื่อมต่อคลัง Artifact Hub กับโมดูลสร้างสื่อและ automation</figcaption>
             </figure>
             <div class="workflow-legend">
@@ -486,7 +486,7 @@
                   <div class="settings-meta"><span>Specialists enabled</span><strong id="settings-agent-count">—</strong></div>
                 </div>
                 <p class="settings-help">Provider keys ถูกอ่านจาก Server Environment เท่านั้น การเปิดใช้งาน inference ต้องผ่านการอนุมัติข้อมูลและการตั้งค่าของผู้ดูแลระบบ</p>
-                <a class="settings-doc-link" href="/docs/SETTINGS_CONNECTIONS_TH.md" target="_blank" rel="noreferrer">คู่มือ Settings & Connections ↗</a>
+                <a class="settings-doc-link" href="https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/blob/main/docs/SETTINGS_CONNECTIONS_TH.md" target="_blank" rel="noreferrer">คู่มือ Settings & Connections ↗</a>
               </article>
               <article class="panel settings-card">
                 <div class="panel-heading"><div><span class="section-kicker">PLATFORM SERVICES</span><h2>บริการที่เชื่อมต่อ</h2></div></div>
@@ -517,13 +517,13 @@
               <div><div class="eyebrow"><span class="eyebrow-line"></span> DEPLOYMENT PLAYBOOK</div><h1>คู่มือ <span class="gradient-text">อัปโหลดระบบ</span></h1><p class="hero-subtitle">ขั้นตอนนำโค้ด, schema, workflow และไฟล์งานเข้าแต่ละบริการ</p></div>
             </div>
             <div class="guide-grid">
-              <article class="guide-card"><div class="guide-number">01</div><span class="guide-icon cyan-text">⌘</span><h3>GitHub — source of truth</h3><p>อัปโหลดโค้ดทั้งหมดเข้า repository พร้อมตั้งค่า Actions secrets</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">เปิดคู่มือฉบับเต็ม ↗</a></article>
-              <article class="guide-card"><div class="guide-number">02</div><span class="guide-icon gold-text">▤</span><h3>Supabase — database & files</h3><p>รัน migration/seed ใน SQL Editor แล้วอัปโหลด asset เข้า Storage bucket</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Supabase ↗</a></article>
-              <article class="guide-card"><div class="guide-number">03</div><span class="guide-icon magenta-text">⇄</span><h3>n8n — workflow automation</h3><p>นำเข้า JSON starter แล้วตั้งค่า credentials และ worker webhook</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน n8n ↗</a></article>
-              <article class="guide-card"><div class="guide-number">04</div><span class="guide-icon blue-text">✧</span><h3>AI Registry & Runtime</h3><p>เก็บ Specialist ใน GitHub และเรียกโมเดลผ่าน Cloudflare Workers AI</p><a href="/docs/AI_RUNTIME_FREE_TIER_TH.md" target="_blank" rel="noreferrer">ดูคู่มือตั้งค่า AI Runtime ↗</a></article>
-              <article class="guide-card"><div class="guide-number">05</div><span class="guide-icon cyan-text">▧</span><h3>Drive & Sheets — file bridge</h3><p>เก็บไฟล์งานและ operational sheets แล้วเชื่อมผ่าน Google credentials ใน n8n</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Google ↗</a></article>
-              <article class="guide-card"><div class="guide-number">06</div><span class="guide-icon gold-text">⌬</span><h3>Workers — job processors</h3><p>worker templates อยู่ใน repo; ต้องตั้ง runner/hosting ก่อนประมวลผลจริง</p><a href="/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Workers ↗</a></article>
-              <article class="guide-card"><div class="guide-number">07</div><span class="guide-icon magenta-text">✦</span><h3>BaeMoo AI — companion workspace</h3><p>เปิดแอป BaeMoo AI ที่อยู่ใน repository เดียวกัน</p><a href="/baemoo-ai/" rel="noreferrer">เปิด BaeMoo AI ↗</a></article>
+              <article class="guide-card"><div class="guide-number">01</div><span class="guide-icon cyan-text">⌘</span><h3>GitHub — source of truth</h3><p>อัปโหลดโค้ดทั้งหมดเข้า repository พร้อมตั้งค่า Actions secrets</p><a href="https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/blob/main/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">เปิดคู่มือฉบับเต็ม ↗</a></article>
+              <article class="guide-card"><div class="guide-number">02</div><span class="guide-icon gold-text">▤</span><h3>Supabase — database & files</h3><p>รัน migration/seed ใน SQL Editor แล้วอัปโหลด asset เข้า Storage bucket</p><a href="https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/blob/main/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Supabase ↗</a></article>
+              <article class="guide-card"><div class="guide-number">03</div><span class="guide-icon magenta-text">⇄</span><h3>n8n — workflow automation</h3><p>นำเข้า JSON starter แล้วตั้งค่า credentials และ worker webhook</p><a href="https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/blob/main/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน n8n ↗</a></article>
+              <article class="guide-card"><div class="guide-number">04</div><span class="guide-icon blue-text">✧</span><h3>AI Registry & Runtime</h3><p>เก็บ Specialist ใน GitHub และเรียกโมเดลผ่าน Cloudflare Workers AI</p><a href="https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/blob/main/docs/AI_RUNTIME_FREE_TIER_TH.md" target="_blank" rel="noreferrer">ดูคู่มือตั้งค่า AI Runtime ↗</a></article>
+              <article class="guide-card"><div class="guide-number">05</div><span class="guide-icon cyan-text">▧</span><h3>Drive & Sheets — file bridge</h3><p>เก็บไฟล์งานและ operational sheets แล้วเชื่อมผ่าน Google credentials ใน n8n</p><a href="https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/blob/main/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Google ↗</a></article>
+              <article class="guide-card"><div class="guide-number">06</div><span class="guide-icon gold-text">⌬</span><h3>Workers — job processors</h3><p>worker templates อยู่ใน repo; ต้องตั้ง runner/hosting ก่อนประมวลผลจริง</p><a href="https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/blob/main/docs/UPLOAD_GUIDE_TH.md" target="_blank" rel="noreferrer">ดูขั้นตอน Workers ↗</a></article>
+              <article class="guide-card"><div class="guide-number">07</div><span class="guide-icon magenta-text">✦</span><h3>BaeMoo AI — companion workspace</h3><p>เปิดแอป BaeMoo AI ที่อยู่ใน repository เดียวกัน</p><a href="./baemoo-ai/" rel="noreferrer">เปิด BaeMoo AI ↗</a></article>
             </div>
           </section>
         </div>
