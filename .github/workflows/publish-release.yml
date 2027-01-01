@@ -75,11 +75,13 @@ jobs:
           npx cap sync android
       - name: Set Android version from release tag
         shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           python - <<'PY'
           import os, re
           from pathlib import Path
-          tag = os.environ.get("GITHUB_REF_NAME", "")
+          tag = os.environ.get("RELEASE_TAG", "")
           version = tag[1:] if tag.startswith("v") else tag
           match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
           if not match:
@@ -109,6 +111,36 @@ jobs:
               image = source.resize((size,size),Image.Resampling.LANCZOS)
               image.save(target / "ic_launcher.png", optimize=True)
               image.save(target / "ic_launcher_round.png", optimize=True)
+          PY
+      - name: Enable Android screenshot and recording protection
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          candidates = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected exactly one Capacitor MainActivity.java, found {len(candidates)}")
+          path = candidates[0]
+          source = path.read_text(encoding="utf-8")
+          if "FLAG_SECURE" not in source:
+              source = source.replace(
+                  "import com.getcapacitor.BridgeActivity;",
+                  "import android.os.Bundle;\\nimport android.view.WindowManager;\\nimport com.getcapacitor.BridgeActivity;"
+              )
+              declaration = "public class MainActivity extends BridgeActivity {"
+              if declaration not in source:
+                  raise SystemExit("Unknown MainActivity template; refusing to ship without FLAG_SECURE")
+              override = declaration + """
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
+              }"""
+              source = source.replace(declaration, override, 1)
+          if "FLAG_SECURE" not in source:
+              raise SystemExit("FLAG_SECURE was not applied")
+          path.write_text(source, encoding="utf-8")
+          print("Android FLAG_SECURE protection verified")
           PY
       - name: Configure stable Android release signing
         env:
@@ -149,6 +181,7 @@ jobs:
           PY
       - name: Build signed release APK
         env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           CGN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.CGN_ANDROID_KEYSTORE_PASSWORD }}
           CGN_ANDROID_KEY_ALIAS: ${{ secrets.CGN_ANDROID_KEY_ALIAS }}
           CGN_ANDROID_KEY_PASSWORD: ${{ secrets.CGN_ANDROID_KEY_PASSWORD }}
@@ -157,7 +190,13 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           cd ..
           mkdir -p dist/release
-          cp android/app/build/outputs/apk/release/app-release.apk "dist/release/CGNForce-AI-FinallyCore-${GITHUB_REF_NAME}-Android.apk"
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+          mkdir -p dist/release
+          cp "$APK" "dist/release/CGNForce-AI-FinallyCore-${RELEASE_TAG}-Android.apk"
+          rm -f android/app/cgnforce-release.keystore
       - uses: actions/upload-artifact@v4
         with:
           name: android-installer
