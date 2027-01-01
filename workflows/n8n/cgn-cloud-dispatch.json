@@ -35,7 +35,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CGN_AI_CENTER_DISPATCH_URL }}",
+        "url": "={{ $vars.CGN_AI_CENTER_DISPATCH_URL }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
