@@ -35,7 +35,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://izegvdqxufqcovvazgks.supabase.co/functions/v1/cgn-ai-center-free/api/v1/workers/dispatch",
+        "url": "={{ $env.CGN_AI_CENTER_DISPATCH_URL }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
