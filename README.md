@@ -149,3 +149,10 @@ Configure the central server once for Android APK, Windows EXE and Web clients. 
 ## Version history and in-app updates
 
 Current app version: **0.5.0**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
+
+## Release 0.6.0 — Creative Studios UI
+
+- Added a dedicated Creative Studios workspace for CGNMeta, CGNFlow, CGNReel, and Feline Universe.
+- Added responsive studio selection cards, workspace capability summaries, and runtime-status disclosure.
+- Refreshed the CGNForce application mark and aligned the Control Deck navigation with the new studio experience.
+- This release updates the frontend workspace and branding; it does not claim that external AI providers, worker runtimes, or publishers are connected until their live health checks pass.
