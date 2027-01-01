@@ -4,28 +4,56 @@
   "private": true,
   "description": "Windows desktop shell for CGNForce AI FinallyCore Command Deck",
   "main": "main.cjs",
-  "scripts": { "dist": "electron-builder --win nsis --publish never" },
-  "devDependencies": { "electron": "^35.0.0", "electron-builder": "^26.0.12" },
+  "scripts": {
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
   "build": {
     "appId": "com.masterofcgn.cgnforce",
     "productName": "CGNForce AI FinallyCore",
-    "directories": { "output": "../dist/desktop" },
-    "files": ["main.cjs"],
+    "directories": {
+      "output": "../dist/desktop"
+    },
+    "files": [
+      "main.cjs"
+    ],
     "extraResources": [
-      { "from": "../apps/control-panel/public", "to": "web" },
-      { "from": "../apps/baemoo-ai/public", "to": "web/baemoo-ai" },
-      { "from": "../docs", "to": "docs" }
+      {
+        "from": "../apps/control-panel/public",
+        "to": "web"
+      },
+      {
+        "from": "../apps/baemoo-ai/public",
+        "to": "web/baemoo-ai"
+      },
+      {
+        "from": "../docs",
+        "to": "docs"
+      }
     ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
-      "artifactName": "CGNForce-AI-FinallyCore-Setup-${version}-${arch}.${ext}"
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "CGNForce-AI-FinallyCore-Setup-${version}-${arch}.${ext}",
+      "icon": "assets/cgnforce.ico"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "installerIcon": "assets/cgnforce.ico",
+      "uninstallerIcon": "assets/cgnforce.ico"
     }
   }
 }
