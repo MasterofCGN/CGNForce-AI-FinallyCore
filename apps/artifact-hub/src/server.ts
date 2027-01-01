@@ -428,13 +428,13 @@ app.post("/api/mirin/approvals", auth, roles("owner", "admin", "editor"), async 
     const inserted = await pool.query(
       `INSERT INTO mirin_action_approvals(action_digest,action_type,target,environment,payload,risk_tier,requested_by)
        VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)
-       ON CONFLICT(action_digest,requested_by) DO NOTHING
+       ON CONFLICT DO NOTHING
        RETURNING id,status,action_digest,risk_tier,created_at,expires_at`,
       [assessment.actionDigest, parsed.data.action_type, parsed.data.target, parsed.data.environment,
        JSON.stringify(parsed.data.payload), assessment.riskTier, req.user!.id]
     );
     const approval = inserted.rows[0] ?? (await pool.query(
-      "SELECT id,status,action_digest,risk_tier,created_at,expires_at FROM mirin_action_approvals WHERE action_digest=$1 AND requested_by=$2",
+      "SELECT id,status,action_digest,risk_tier,created_at,expires_at FROM mirin_action_approvals WHERE action_digest=$1 AND requested_by=$2 AND status='pending' ORDER BY created_at DESC LIMIT 1",
       [assessment.actionDigest, req.user!.id]
     )).rows[0];
     await log(req.user!.id, "mirin.approval.requested", "mirin_action_approval", approval.id, {
