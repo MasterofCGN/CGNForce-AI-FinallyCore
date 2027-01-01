@@ -1,0 +1,100 @@
+{
+  "name": "CGN | Supabase Free Edge | Signed Relay",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cgn-free-edge-relay-dcc4fe026ca90b77cfcb7a476099f680",
+        "responseMode": "lastNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "free-edge-webhook",
+      "name": "Receive signed Free Edge job",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "cgn-free-edge-relay-dcc4fe026ca90b77cfcb7a476099f680"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const signature = $json.headers?.[\"x-cgn-signature\"] ?? $json.headers?.[\"X-CGN-Signature\"];\nif (typeof signature !== \"string\" || !/^[a-f0-9]{64}$/i.test(signature)) throw new Error(\"Missing or invalid HMAC signature\");\nconst rawBody = (await this.helpers.getBinaryDataBuffer(0, \"data\")).toString(\"utf8\");\nlet body;\ntry { body = JSON.parse(rawBody); } catch { throw new Error(\"Invalid raw JSON body\"); }\nif (!body || typeof body !== \"object\" || Array.isArray(body)) throw new Error(\"Invalid job envelope\");\nif (typeof body.job_id !== \"string\" || typeof body.project_id !== \"string\" || typeof body.job_type !== \"string\" || typeof body.idempotency_key !== \"string\" || typeof body.payload !== \"object\" || body.payload === null || Array.isArray(body.payload)) throw new Error(\"Incomplete job envelope\");\nreturn { json: { signature, rawBody } };"
+      },
+      "id": "free-edge-verify-envelope",
+      "name": "Preserve signed raw body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://izegvdqxufqcovvazgks.supabase.co/functions/v1/cgn-ai-center-free/api/v1/workers/dispatch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-CGN-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "free-edge-forward",
+      "name": "Forward unchanged payload to Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    }
+  ],
+  "connections": {
+    "Receive signed Free Edge job": {
+      "main": [
+        [
+          {
+            "node": "Preserve signed raw body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preserve signed raw body": {
+      "main": [
+        [
+          {
+            "node": "Forward unchanged payload to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

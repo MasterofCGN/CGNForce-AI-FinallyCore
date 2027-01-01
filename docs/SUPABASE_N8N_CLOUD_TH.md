@@ -29,3 +29,20 @@ n8n Cloud เข้าถึงชื่อบริการภายใน Doc
 - ส่งงานทดสอบที่ได้รับอนุญาตผ่าน API โดยใช้ idempotency key ใหม่ ตรวจ execution ของ n8n และสถานะงานใน Supabase
 - ถ้าได้ 401 ให้ตรวจ `N8N_WEBHOOK_SECRET` และการส่ง raw JSON หากได้ 502 ให้ตรวจ HTTPS, worker และ `CGN_WORKER_SIGNATURE` หาก callback ล้มเหลวให้ตรวจ `CGN_WEBHOOK_SECRET` และ URL ที่ worker เข้าถึงได้
 - การเปิด AI, การสร้างสื่อ และการเผยแพร่ต้องมี provider credentials และสิทธิ์ที่เกี่ยวข้อง ดู `docs/DOMAIN_WORKERS_TH.md`
+
+
+## Supabase Free Edge Relay ผ่าน n8n Cloud
+
+ส่วนนี้เป็น workflow แยกจาก `cgn-cloud-dispatch.json` ซึ่งใช้กับ Docker AI Center โดยตรง สำหรับ Free Edge Function ให้ใช้ `workflows/n8n/cgn-free-edge-relay.json` เท่านั้น
+
+1. Import `cgn-free-edge-relay.json` เข้า n8n Cloud เป็น Draft
+2. ตรวจว่า Webhook เปิดตัวเลือก **Raw Body** และ Code node อ่าน binary body เดิม จากนั้น HTTP Request ส่ง `rawBody` เดิมพร้อม `X-CGN-Signature` ไปยัง Supabase โดยไม่สร้าง JSON ใหม่
+3. Publish workflow แล้วคัดลอก Production URL ของ Webhook
+4. ตั้ง Supabase Function Secret ด้วยคำสั่ง:
+
+   `supabase secrets set CGN_FREE_EDGE_N8N_WEBHOOK_URL="<n8n-production-webhook-url>" --project-ref izegvdqxufqcovvazgks`
+
+5. Deploy Function: `supabase functions deploy cgn-ai-center-free --no-verify-jwt --project-ref izegvdqxufqcovvazgks`
+6. ส่งงานทดสอบด้วย idempotency key ใหม่ ตรวจ n8n Executions และแถว `public.jobs` ว่าจบสถานะ `succeeded`
+
+ลายเซ็นของ Free Edge ถูกสร้างและตรวจด้วย HMAC จาก service-role key ภายใน Supabase Function เท่านั้น n8n ทำหน้าที่ relay แบบไม่แก้ไข byte และไม่ต้องได้รับ service-role key หรือ HMAC secret หาก webhook ไม่พร้อม งานจะคงสถานะ `queued` และตอบ 503 ให้ retry ด้วย idempotency key เดิม
