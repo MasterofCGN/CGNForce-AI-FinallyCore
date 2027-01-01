@@ -2,7 +2,7 @@ name: Build Windows Desktop
 on:
   push:
     branches: [main, cgn/fullsystem-hardening, release/reconcile-packaging]
-    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "desktop-app/**", "scripts/build-desktop.ps1", ".github/workflows/build-desktop.yml"]
+    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "desktop-app/**", "scripts/build-desktop.ps1", "scripts/generate-brand-assets.py", ".github/workflows/build-desktop.yml"]
   pull_request:
     branches: [main]
     paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "desktop-app/**", "scripts/build-desktop.ps1", ".github/workflows/build-desktop.yml"]
@@ -22,6 +22,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Check Electron main-process syntax
         run: node --check desktop-app/main.cjs
       - name: Validate PowerShell backup and restore scripts
