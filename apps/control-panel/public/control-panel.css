@@ -558,7 +558,7 @@ select.form-input { appearance: auto; }
 /* Studio job dispatch controls v0.6.1 */
 .studio-detail-actions{min-width:190px}
 .studio-task-label{justify-self:start;color:#9da7c2;font:9px "IBM Plex Mono",monospace;letter-spacing:.06em}
-.studio-task-select{width:100%;min-height:38px;border:1px solid rgba(130,165,185,.28);border-radius:7px;padding:8px 10px;background:#090d20;color:#e6edff;font:11px inherit}
+.studio-task-select{width:100%;min-height:38px;border:1px solid rgba(130,165,185,.28);border-radius:7px;padding:8px 10px;background:#090d20;color:#e6edff;font:inherit;font-size:11px}
 .studio-task-select:focus-visible{outline:2px solid var(--cgn-cyan);outline-offset:2px}
 .studio-detail-actions #studio-create-job{width:100%;justify-content:center}
 @media(max-width:700px){.studio-detail-actions{width:100%;min-width:0}.studio-task-select{min-height:42px}}
