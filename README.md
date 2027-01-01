@@ -107,6 +107,10 @@ Read [Thai local deployment guide](docs/LOCAL_RUN_TH.md), [AI Workforce architec
 
 Operational guide: [docs/DOMAIN_WORKERS_TH.md](docs/DOMAIN_WORKERS_TH.md). CGNMeta, CGNFlow, CGNReel and Feline Universe run as authenticated, persistent Docker worker services with FFmpeg media processing and signed AI Center callbacks.
 
+## MIRIN Full System v2.0.0
+
+MIRIN orchestration, agent governance, security boundaries and activation gates: [MIRIN Full System v2.0.0 integration record](docs/architecture/MIRIN_FULLSYSTEM_V2_ACTIVATION.md). Runtime activation remains evidence-gated; documentation alone does not deploy services or register live agents.
+
 ## Architecture
 
 - apps/cgn-ai-center: Fastify API gateway, authentication, idempotent job dispatch and signed callbacks.
