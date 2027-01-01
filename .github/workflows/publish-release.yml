@@ -110,13 +110,54 @@ jobs:
               image.save(target / "ic_launcher.png", optimize=True)
               image.save(target / "ic_launcher_round.png", optimize=True)
           PY
-      - name: Build release APK
+      - name: Configure stable Android release signing
+        env:
+          CGN_ANDROID_KEYSTORE_BASE64: ${{ secrets.CGN_ANDROID_KEYSTORE_BASE64 }}
+          CGN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.CGN_ANDROID_KEYSTORE_PASSWORD }}
+          CGN_ANDROID_KEY_ALIAS: ${{ secrets.CGN_ANDROID_KEY_ALIAS }}
+          CGN_ANDROID_KEY_PASSWORD: ${{ secrets.CGN_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$CGN_ANDROID_KEYSTORE_BASE64" || (echo "Missing CGN_ANDROID_KEYSTORE_BASE64 repository secret" && exit 1)
+          test -n "$CGN_ANDROID_KEYSTORE_PASSWORD" || (echo "Missing CGN_ANDROID_KEYSTORE_PASSWORD repository secret" && exit 1)
+          test -n "$CGN_ANDROID_KEY_ALIAS" || (echo "Missing CGN_ANDROID_KEY_ALIAS repository secret" && exit 1)
+          test -n "$CGN_ANDROID_KEY_PASSWORD" || (echo "Missing CGN_ANDROID_KEY_PASSWORD repository secret" && exit 1)
+          echo "$CGN_ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/cgnforce-release.keystore
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          content = path.read_text(encoding="utf-8")
+          signing = '''
+              signingConfigs {
+                  release {
+                      storeFile file("cgnforce-release.keystore")
+                      storePassword System.getenv("CGN_ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("CGN_ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("CGN_ANDROID_KEY_PASSWORD")
+                  }
+              }
+          '''
+          if "signingConfigs" not in content:
+              content = content.replace("android {", "android {\\n" + signing, 1)
+          release_marker = "release {"
+          index = content.find(release_marker, content.find("buildTypes"))
+          if index < 0:
+              raise SystemExit("Android release buildType not found")
+          brace = content.find("{", index) + 1
+          content = content[:brace] + "\\n            signingConfig signingConfigs.release" + content[brace:]
+          path.write_text(content, encoding="utf-8")
+          PY
+      - name: Build signed release APK
+        env:
+          CGN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.CGN_ANDROID_KEYSTORE_PASSWORD }}
+          CGN_ANDROID_KEY_ALIAS: ${{ secrets.CGN_ANDROID_KEY_ALIAS }}
+          CGN_ANDROID_KEY_PASSWORD: ${{ secrets.CGN_ANDROID_KEY_PASSWORD }}
         run: |
           cd android
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon assembleRelease
           cd ..
           mkdir -p dist/release
-          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/release/CGNForce-AI-FinallyCore-${GITHUB_REF_NAME}-Android.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/release/CGNForce-AI-FinallyCore-${GITHUB_REF_NAME}-Android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android-installer
@@ -140,5 +181,5 @@ jobs:
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           name: CGNForce AI FinallyCore ${{ inputs.tag || github.ref_name }}
-          generate_release_notes: true
+          body_path: CHANGELOG.md
           files: dist/release/*
