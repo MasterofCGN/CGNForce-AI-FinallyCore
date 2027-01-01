@@ -98,25 +98,67 @@ export function registerCloudDispatch(
     if (!storedJob || !matchesCloudJob(storedJob, envelope)) {
       return reply.code(409).send({ error: "Dispatch does not match stored job" });
     }
+
     if (storedJob.status !== "queued") {
       return reply.code(200).send({ job_id: envelope.job_id, status: storedJob.status });
     }
+
+    // The conditional UPDATE is the cross-instance mutex: only one request can
+    // transition this job from queued to running and therefore contact the worker.
+    const { data: claimed, error: claimError } = await supabase.from("jobs")
+      .update({ status: "running" })
+      .eq("id", envelope.job_id)
+      .eq("status", "queued")
+      .select("id")
+      .maybeSingle();
+
+    if (claimError) {
+      request.log.error({ err: claimError, jobId: envelope.job_id }, "Could not atomically claim dispatch job");
+      return reply.code(503).send({ error: "Could not claim job for dispatch" });
+    }
+
+    if (!claimed) {
+      const { data: current, error: currentError } = await supabase.from("jobs")
+        .select("status")
+        .eq("id", envelope.job_id)
+        .maybeSingle();
+      if (currentError) {
+        request.log.error({ err: currentError, jobId: envelope.job_id }, "Could not read dispatch state after lost claim");
+        return reply.code(503).send({ error: "Could not verify dispatch state" });
+      }
+      if (!current) return reply.code(404).send({ error: "Job not found" });
+      return reply.code(200).send({ job_id: envelope.job_id, status: current.status, already_claimed: true });
+    }
+
     try {
       const response = await fetch(target, {
         method: "POST",
         redirect: "error",
         signal: AbortSignal.timeout(10000),
-        headers: { "content-type": "application/json", "x-cgn-signature": config.signature },
+        headers: {
+          "content-type": "application/json",
+          "x-cgn-signature": config.signature,
+          "idempotency-key": envelope.idempotency_key,
+          "x-cgn-job-id": envelope.job_id
+        },
         body: request.rawBody.toString("utf8")
       });
       if (!response.ok) {
-        request.log.warn({ jobId: envelope.job_id, status: response.status }, "Worker rejected dispatch");
-        return reply.code(502).send({ error: "Worker rejected dispatch" });
+        request.log.warn({ jobId: envelope.job_id, status: response.status }, "Worker dispatch response was not successful; job remains running for reconciliation");
+        return reply.code(502).send({
+          error: "Worker dispatch outcome requires reconciliation; job remains running to prevent duplicate side effects",
+          job_id: envelope.job_id,
+          status: "running"
+        });
       }
-      return reply.code(202).send({ job_id: envelope.job_id, status: "accepted" });
-    } catch {
-      request.log.warn({ jobId: envelope.job_id }, "Worker dispatch failed");
-      return reply.code(502).send({ error: "Worker unavailable" });
+      return reply.code(202).send({ job_id: envelope.job_id, status: "running", accepted: true });
+    } catch (error) {
+      request.log.warn({ err: error, jobId: envelope.job_id }, "Worker dispatch outcome is unknown; job remains running for reconciliation");
+      return reply.code(502).send({
+        error: "Worker dispatch outcome is unknown; job remains running to prevent duplicate side effects",
+        job_id: envelope.job_id,
+        status: "running"
+      });
     }
   });
 }
