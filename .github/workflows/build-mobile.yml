@@ -47,7 +47,7 @@ jobs:
           mkdir -p apps/control-panel/public/baemoo-ai
           cp -R apps/baemoo-ai/public/. apps/control-panel/public/baemoo-ai/
       - name: Install image tooling for branded Android launcher icons
-        run: python -m pip install --disable-pip-version-check --no-input Pillow
+        run: python -m pip install --user --disable-pip-version-check --no-input Pillow
       - name: Generate and synchronize Android project
         run: |
           npx cap add android
