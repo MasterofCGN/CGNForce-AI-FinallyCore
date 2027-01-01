@@ -69,12 +69,14 @@
     }
   };
   const token = () => sessionStorage.getItem(TOKEN_KEY) || "";
-  const apiBase = () => {
-    const value = localStorage.getItem(API_BASE_KEY) || window.CGN_API_BASE_URL || "";
-    if (!value.trim()) return "";
-    try { const url = new URL(value); if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return ""; return url.origin; }
-    catch { return ""; }
+  const normalizeApiBase = (value) => {
+    try {
+      const url = new URL(value);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) return "";
+      return url.origin + url.pathname.replace(/\/+$/, "");
+    } catch { return ""; }
   };
+  const apiBase = () => normalizeApiBase(localStorage.getItem(API_BASE_KEY) || window.CGN_API_BASE_URL || "");
 
   function showToast(message, kind = "") {
     const toast = document.createElement("div");
@@ -89,7 +91,7 @@
     if (options.body && !headers.has("content-type")) headers.set("content-type", "application/json");
     if (token()) headers.set("authorization", `Bearer ${token()}`);
     const base = apiBase();
-    const endpoint = base ? new URL(path, base + "/").toString() : path;
+    const endpoint = base ? base + path : path;
     const response = await fetch(endpoint, { ...options, headers });
     const contentType = response.headers.get("content-type") || "";
     const data = contentType.includes("application/json") ? await response.json() : null;
@@ -736,8 +738,9 @@
     const value = $("#api-token").value.trim();
     const baseValue = $("#api-base-url").value.trim();
     if (baseValue) {
-      try { const parsed = new URL(baseValue); if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error(); localStorage.setItem(API_BASE_KEY, parsed.origin); }
-      catch { showToast("API Base URL ต้องเป็น HTTP/HTTPS URL ที่ถูกต้องและไม่มีข้อมูลเข้าสู่ระบบ", "error"); return; }
+      const normalized = normalizeApiBase(baseValue);
+      if (!normalized) { showToast("API Base URL ต้องเป็น HTTP/HTTPS URL ที่ไม่มีข้อมูลเข้าสู่ระบบ, query หรือ fragment", "error"); return; }
+      localStorage.setItem(API_BASE_KEY, normalized);
     } else { localStorage.removeItem(API_BASE_KEY); }
     if (!value) {
       showToast("กรุณาใส่ access token ก่อน", "error");
