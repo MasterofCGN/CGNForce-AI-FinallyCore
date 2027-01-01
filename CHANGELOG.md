@@ -2,6 +2,18 @@
 
 All notable user-facing changes are recorded here. Releases are published with matching Windows EXE and Android APK installers when both builds are available.
 
+## [0.4.0] — 2027-01-01
+
+### Security
+- Enabled Android FLAG_SECURE to block standard screenshots, screen recording and task-switcher previews.
+- Enabled Electron Windows content protection to request exclusion from supported screen-capture paths.
+- Added CI/build-time verification that Android MainActivity contains FLAG_SECURE.
+- Documented security boundaries and the remaining server-side licensing/device-attestation requirements.
+
+### Changed
+- Added an in-app App Protection section under Settings & Connections.
+- Bumped the Windows desktop and workspace version to 0.4.0.
+
 ## [0.3.0] — 2027-01-01
 
 ### Added
