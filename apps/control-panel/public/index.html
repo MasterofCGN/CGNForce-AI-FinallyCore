@@ -320,6 +320,12 @@
                 <div class="modal-actions"><span id="mirin-command-message" class="form-message" role="status"></span><button id="mirin-submit" class="primary-button" type="submit">วิเคราะห์ด้วย MIRIN →</button></div>
               </form>
               <div id="mirin-command-result" class="mirin-command-result" aria-live="polite"><div class="empty-state compact">ผลการจัดทีมและ Governance จะแสดงที่นี่</div></div>
+              <div class="mirin-approval-heading">
+                <div><span class="section-kicker">AEGIS PRIME · HUMAN CONTROL</span><h3>Approval Queue</h3></div>
+                <button class="secondary-button" id="mirin-approvals-refresh" type="button">⟳ รีเฟรช</button>
+              </div>
+              <p class="security-note">การอนุมัติผูกกับ SHA-256 digest และต้องให้ผู้ดูแลคนอื่นอนุมัติแทนผู้ร้องขอ การอนุมัติไม่สั่งรันงานโดยอัตโนมัติ</p>
+              <div id="mirin-approvals" class="mirin-approvals" aria-live="polite"><div class="empty-state compact">เชื่อมต่อ API เพื่อโหลด Approval Queue</div></div>
             </section>
 
             <div class="section-heading">
