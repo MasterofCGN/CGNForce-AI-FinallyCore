@@ -515,3 +515,41 @@ select.form-input { appearance: auto; }
 .security-feature-list article strong { color: var(--cyan); font-size: 12px; }
 .security-feature-list article p { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
 @media (max-width: 760px) { .security-center { padding: 15px; } .security-feature-list { grid-template-columns: 1fr; } }
+
+/* Creative Studios v0.6.0 */
+.nav-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.creative-hero{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:330px;overflow:hidden;padding:38px 42px;margin-bottom:34px;border:1px solid rgba(87,223,247,.18);border-radius:20px;background:radial-gradient(ellipse at 78% 48%,rgba(114,92,255,.16),transparent 36%),linear-gradient(120deg,rgba(9,13,34,.98),rgba(15,11,35,.9));box-shadow:inset 0 1px rgba(255,255,255,.04),0 24px 70px rgba(0,0,0,.2)}
+.creative-hero:after{position:absolute;inset:0;pointer-events:none;content:"";background:linear-gradient(90deg,rgba(5,6,17,.3),transparent 68%)}
+.creative-hero-copy{position:relative;z-index:1;max-width:610px}
+.creative-hero h1{margin:14px 0;font-size:clamp(34px,4.6vw,58px);line-height:1.08;letter-spacing:-.045em}
+.creative-hero p,.creative-section-heading p{color:#a0a7c1;font-size:14px}
+.creative-hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.creative-orbit{position:relative;width:300px;height:270px;flex:0 0 300px;margin-right:22px}
+.orbit-ring{position:absolute;left:50%;top:50%;border:1px solid rgba(87,223,247,.32);border-radius:50%;transform:translate(-50%,-50%) rotate(-28deg)}
+.ring-one{width:255px;height:145px}.ring-two{width:205px;height:225px;transform:translate(-50%,-50%) rotate(48deg);border-color:rgba(255,97,200,.24)}
+.orbit-core{position:absolute;left:50%;top:50%;width:110px;height:110px;transform:translate(-50%,-50%);border-radius:28px;overflow:hidden;box-shadow:0 0 50px rgba(87,223,247,.2)}
+.orbit-core img{width:100%;height:100%;object-fit:cover}
+.orbit-node{position:absolute;padding:7px 10px;border:1px solid rgba(120,150,255,.28);border-radius:8px;background:rgba(8,10,29,.9);color:#b9c8ff;font:9px "IBM Plex Mono",monospace;letter-spacing:.12em}
+.node-one{left:0;top:45px}.node-two{right:0;top:24px}.node-three{right:0;bottom:42px}.node-four{left:4px;bottom:27px}
+.creative-section-heading{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:16px}
+.creative-section-heading h2{margin:6px 0;font-size:23px}.studio-count{color:#8d9bc4;font:10px "IBM Plex Mono",monospace;letter-spacing:.12em}
+.studio-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.studio-card{position:relative;min-width:0;min-height:218px;padding:20px;border:1px solid rgba(174,196,255,.13);border-radius:15px;background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 55%),rgba(9,10,26,.9);text-align:left;cursor:pointer;transition:transform .22s ease,border-color .22s ease,background .22s ease;overflow:hidden}
+.studio-card:hover{transform:translateY(-4px);border-color:rgba(87,223,247,.42);background:linear-gradient(145deg,rgba(87,223,247,.08),transparent 60%),rgba(9,10,26,.96)}
+.studio-card[aria-pressed="true"]{border-color:var(--studio-accent);box-shadow:inset 0 0 0 1px var(--studio-accent),0 12px 34px rgba(0,0,0,.18)}
+.studio-card:focus-visible{outline:2px solid var(--cgn-cyan);outline-offset:3px}
+.studio-card-icon{display:grid;width:48px;height:48px;place-items:center;margin-bottom:23px;border:1px solid color-mix(in srgb,var(--studio-accent) 45%,transparent);border-radius:14px;color:var(--studio-accent);background:color-mix(in srgb,var(--studio-accent) 10%,transparent)}
+.studio-card-icon svg,.studio-detail-mark svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.studio-card h3{margin:0 0 8px;font-size:16px;color:#f2f4ff}.studio-card p{min-height:40px;margin:0;color:#9ba4bf;font-size:11px;line-height:1.6}
+.studio-card-foot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;color:#7783a7;font:9px "IBM Plex Mono",monospace;letter-spacing:.08em}
+.studio-card-foot b{color:var(--studio-accent);font-size:17px;font-weight:400}
+.studio-detail{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:20px;margin-top:18px;padding:24px;border-radius:16px}
+.studio-detail-mark{display:grid;width:68px;height:68px;place-items:center;border:1px solid rgba(87,223,247,.3);border-radius:20px;color:var(--cgn-cyan);background:rgba(87,223,247,.07)}
+.studio-detail-mark svg{width:34px;height:34px}
+.studio-detail-copy h2{margin:5px 0;font-size:21px}.studio-detail-copy p{margin:0;color:#a0a7c1;font-size:12px}
+.studio-capabilities{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.studio-capabilities span{padding:5px 8px;border:1px solid rgba(174,196,255,.14);border-radius:6px;color:#b8c3e3;font-size:10px}
+.studio-detail-actions{display:grid;justify-items:end;gap:9px}.runtime-label{color:#9da7c2;font:8px "IBM Plex Mono",monospace;letter-spacing:.04em}.runtime-label i{display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:#e5b85d}
+.studio-disclaimer{margin:14px 2px;color:#8c96b2;font-size:10px}.studio-disclaimer span{color:var(--cgn-cyan)}
+@media(max-width:1100px){.studio-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.creative-orbit{transform:scale(.82);margin-right:-10px}}
+@media(max-width:700px){.creative-hero{min-height:0;padding:26px 22px}.creative-orbit{display:none}.creative-hero h1{font-size:36px}.creative-section-heading{align-items:start;flex-direction:column;gap:6px}.studio-grid{grid-template-columns:1fr}.studio-card{min-height:175px}.studio-detail{grid-template-columns:54px minmax(0,1fr);padding:17px;gap:13px}.studio-detail-mark{width:52px;height:52px;border-radius:15px}.studio-detail-actions{grid-column:1/-1;justify-items:start}.studio-detail-actions .primary-button{width:100%}.creative-hero-actions>*{width:100%}}
+@media(prefers-reduced-motion:reduce){.studio-card{transition:none}.studio-card:hover{transform:none}}
