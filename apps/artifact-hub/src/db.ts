@@ -62,8 +62,12 @@ export async function initDb(): Promise<void> {
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '30 minutes'),
         reviewed_at TIMESTAMPTZ,
-        UNIQUE(action_digest, requested_by)
       );
+      ALTER TABLE mirin_action_approvals
+        DROP CONSTRAINT IF EXISTS mirin_action_approvals_action_digest_requested_by_key;
+      CREATE UNIQUE INDEX IF NOT EXISTS mirin_action_approvals_pending_digest_idx
+        ON mirin_action_approvals(action_digest, requested_by)
+        WHERE status = 'pending';
       CREATE INDEX IF NOT EXISTS mirin_action_approvals_queue_idx
         ON mirin_action_approvals(status, created_at DESC);
       CREATE INDEX IF NOT EXISTS mirin_action_approvals_requester_idx
