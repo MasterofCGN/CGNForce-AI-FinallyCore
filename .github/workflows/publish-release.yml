@@ -1,0 +1,144 @@
+name: Publish CGNForce Release
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: cgnforce-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Windows installer
+        shell: pwsh
+        run: ./scripts/build-desktop.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/desktop/*.exe
+          if-no-files-found: error
+          retention-days: 7
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install locked workspace dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS="${PIPESTATUS[1]}"
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Capacitor Android and Browser plugins
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7 @capacitor/browser@7
+      - name: Stage companion app
+        run: |
+          mkdir -p apps/control-panel/public/baemoo-ai
+          cp -R apps/baemoo-ai/public/. apps/control-panel/public/baemoo-ai/
+      - name: Generate Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+      - name: Set Android version from release tag
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+          tag = os.environ.get("GITHUB_REF_NAME", "")
+          version = tag[1:] if tag.startswith("v") else tag
+          match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
+          if not match:
+              raise SystemExit(f"Invalid release version: {tag}")
+          major, minor, patch = map(int, match.groups())
+          code = major * 10000 + minor * 100 + patch
+          gradle = Path("android/app/build.gradle")
+          content = gradle.read_text(encoding="utf-8")
+          content, code_count = re.subn(r"versionCode\s+\d+", f"versionCode {code}", content, count=1)
+          content, name_count = re.subn(r"versionName\s+['\"][^'\"]+['\"]", f'versionName "{version}"', content, count=1)
+          if code_count != 1 or name_count != 1:
+              raise SystemExit("Could not safely set Android versionCode/versionName")
+          gradle.write_text(content, encoding="utf-8")
+          PY
+      - name: Apply CGNForce Android launcher icon
+        run: |
+          python -m pip install --user --disable-pip-version-check --no-input Pillow
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source = Image.open("desktop-app/assets/cgnforce-icon-256.png").convert("RGBA")
+          sizes = {"mipmap-mdpi":48,"mipmap-hdpi":72,"mipmap-xhdpi":96,"mipmap-xxhdpi":144,"mipmap-xxxhdpi":192}
+          root = Path("android/app/src/main/res")
+          for folder, size in sizes.items():
+              target = root / folder
+              target.mkdir(parents=True, exist_ok=True)
+              image = source.resize((size,size),Image.Resampling.LANCZOS)
+              image.save(target / "ic_launcher.png", optimize=True)
+              image.save(target / "ic_launcher_round.png", optimize=True)
+          PY
+      - name: Build release APK
+        run: |
+          cd android
+          ./gradlew --no-daemon assembleDebug
+          cd ..
+          mkdir -p dist/release
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/release/CGNForce-AI-FinallyCore-${GITHUB_REF_NAME}-Android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-installer
+          path: dist/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/release
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-installer
+          path: dist/release
+      - name: Publish GitHub Release with both installers
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: CGNForce AI FinallyCore ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: dist/release/*
