@@ -59,7 +59,7 @@ jobs:
           import re
           from pathlib import Path
           html = Path("apps/control-panel/public/index.html").read_text(encoding="utf-8")
-          match = re.search(r'<meta name="application-version" content="(\\d+)\\.(\\d+)\\.(\\d+)"', html)
+          match = re.search(r'<meta name="application-version" content="([0-9]+)\.([0-9]+)\.([0-9]+)"', html)
           if not match:
               raise SystemExit("Application version metadata is missing")
           major, minor, patch = map(int, match.groups())
@@ -67,8 +67,8 @@ jobs:
           code = major * 10000 + minor * 100 + patch
           gradle = Path("android/app/build.gradle")
           content = gradle.read_text(encoding="utf-8")
-          content, code_count = re.subn(r"versionCode\\s+\\d+", f"versionCode {code}", content, count=1)
-          content, name_count = re.subn(r"versionName\\s+['\\\"][^'\\\"]+['\\\"]", f'versionName "{version}"', content, count=1)
+          content, code_count = re.subn(r"versionCode\s+\d+", f"versionCode {code}", content, count=1)
+          content, name_count = re.subn(r"versionName\s+.*", f'versionName "{version}"', content, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit("Could not set Android versionCode/versionName")
           gradle.write_text(content, encoding="utf-8")
