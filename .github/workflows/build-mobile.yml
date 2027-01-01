@@ -1,11 +1,8 @@
 name: Build Android APK
 on:
   push:
-    branches: [main, cgn/fullsystem-hardening, release/reconcile-packaging]
-    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "capacitor.config.json", "desktop-app/assets/cgnforce-icon-256.png", "scripts/build-mobile.ps1", "scripts/generate-brand-assets.py", ".github/workflows/build-mobile.yml"]
-  pull_request:
-    branches: [main]
-    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "capacitor.config.json", "desktop-app/assets/cgnforce-icon-256.png", "scripts/build-mobile.ps1", ".github/workflows/build-mobile.yml"]
+    tags:
+      - "v*"
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
