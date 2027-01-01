@@ -56,6 +56,18 @@
     taskSelect.dataset.studio = studio.id;
   }
 
+  function studioPayloadTemplate(jobType) {
+    const templates = {
+      "cgnmeta.sync_products": {keyword:"",page:1,limit:30},
+      "cgnmeta.create_affiliate_links": {approved:false,approval_id:"",campaign_id:"",product_ids:[]},
+      "cgnmeta.draft_campaign": {platform:"facebook",tone:"helpful",products:[{name:"",price:"",url:""}]},
+      "cgnflow.create_film": {brief:"",scenes:[{prompt:"",duration_seconds:5,narration:""}]},
+      "cgnreel.render_reel": {source_video:"incoming/source.mp4",start_seconds:0,duration_seconds:20,platform:"reels",topic:""},
+      "feline.create_episode": {title:"",brief:"",characters:[{id:"character-1",name:"",description:"",visual_traits:[]}],scenes:[{prompt:"",duration_seconds:5}]}
+    };
+    return JSON.stringify(templates[jobType] || {}, null, 2);
+  }
+
   async function startStudioJob() {
     const studio = studioWorkspaces.find((item) => item.id === selectedStudio);
     if (!studio) return;
@@ -64,14 +76,17 @@
       if (!state.projects.length) await loadProjects();
       if (!state.projects.length) throw new Error("ไม่พบโปรเจกต์ใน Registry — สร้างโปรเจกต์ก่อนส่งงาน");
       const projectSelect = $("#job-project");
-      const preferred = state.projects.find((project) => project.slug === studio.id || project.slug === studio.id.replace(/-/g, "_"));
-      if (preferred) projectSelect.value = preferred.slug;
-      $("#job-type").value = $("#studio-task-select").value;
+      const previousProject = projectSelect.value;
+      projectSelect.value = "";
+      if (previousProject && state.projects.some((project) => project.id === previousProject || project.slug === previousProject)) projectSelect.value = previousProject;
+      if (!projectSelect.value && projectSelect.options.length > 1) projectSelect.selectedIndex = 1;
+      const jobType = $("#studio-task-select").value;
+      $("#job-type").value = jobType;
       $("#job-entity").value = "";
-      $("#job-platform").value = "internal";
+      $("#job-platform").value = studio.id === "cgnreel" ? "reels" : (studio.id === "cgnmeta" ? "facebook" : "internal");
       $("#job-slot").value = "studio-" + studio.id + "-" + new Date().toISOString().slice(0, 10);
-      $("#job-payload").value = JSON.stringify({studio:studio.id,operation:$("#studio-task-select").value,requested_from:"creative-studios",approval_required:studio.id === "cgnreel"}, null, 2);
-      $("#job-form-message").textContent = "ตรวจสอบโปรเจกต์และกรอกรหัส Entity ก่อนส่งงาน";
+      $("#job-payload").value = studioPayloadTemplate(jobType);
+      $("#job-form-message").textContent = "แก้ไข Payload ให้เป็นข้อมูลจริงก่อนส่งงาน · Entity ID ต้องไม่ซ้ำใน Slot เดียวกัน";
       $("#job-form-message").className = "form-message";
       openModal("job-modal");
     } catch (error) { showToast(error.message || "เปิดงาน Studio ไม่สำเร็จ", "error"); }
@@ -816,7 +831,8 @@
     const entityId = $("#job-entity").value.trim();
     const platform = $("#job-platform").value;
     const slot = $("#job-slot").value.trim();
-    const idempotencyKey = `${projectSlug}:${entityId}:${platform}:${slot}`;
+    const jobType = $("#job-type").value.trim();
+    const idempotencyKey = `${projectSlug}:${jobType}:${entityId}:${platform}:${slot}`;
     let payload;
     try {
       payload = JSON.parse($("#job-payload").value || "{}");
