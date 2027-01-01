@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { assessMirinAction, assessMirinReleaseGate } from "../src/mirin-governance.js";
+
+describe("MIRIN v2 governance policy", () => {
+  it("allows read-only planning at L1", () => {
+    const result = assessMirinAction({ actionType: "inspect.repository", target: "main", environment: "development", payload: {} });
+    expect(result.riskTier).toBe("L1");
+    expect(result.decision).toBe("ALLOW_PLANNING");
+    expect(result.requiresHumanApproval).toBe(false);
+  });
+
+  it("requires digest-bound approval for non-production deployment", () => {
+    const result = assessMirinAction({ actionType: "deploy.service", target: "staging-api", environment: "staging", payload: { version: "2.0.0" } });
+    expect(result.riskTier).toBe("L3");
+    expect(result.decision).toBe("REQUIRE_APPROVAL");
+    expect(result.actionDigest).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it("blocks destructive production actions", () => {
+    const result = assessMirinAction({ actionType: "delete.database", target: "production-db", environment: "production", payload: { database: "primary" } });
+    expect(result.riskTier).toBe("L4");
+    expect(result.decision).toBe("BLOCK");
+  });
+
+  it("fails closed when release evidence is absent", () => {
+    const result = assessMirinReleaseGate({ buildPassed: true, testsPassed: true, securityReviewed: true, evidenceDigests: [], aegisDecision: "PASS" });
+    expect(result.status).toBe("UNVERIFIED");
+  });
+
+  it("passes only with complete verified evidence", () => {
+    const result = assessMirinReleaseGate({ buildPassed: true, testsPassed: true, securityReviewed: true, evidenceDigests: ["a".repeat(64)], aegisDecision: "PASS" });
+    expect(result.status).toBe("PASS");
+  });
+
+  it("blocks a rejected or conditional AEGIS decision", () => {
+    const result = assessMirinReleaseGate({ buildPassed: true, testsPassed: true, securityReviewed: true, evidenceDigests: ["a".repeat(64)], aegisDecision: "CONDITIONAL" });
+    expect(result.status).toBe("BLOCKED");
+  });
+});
