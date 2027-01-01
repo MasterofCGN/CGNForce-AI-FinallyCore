@@ -98,8 +98,8 @@ export function registerCloudDispatch(
     if (!storedJob || !matchesCloudJob(storedJob, envelope)) {
       return reply.code(409).send({ error: "Dispatch does not match stored job" });
     }
-    if (job.status !== "queued") {
-      return reply.code(200).send({ job_id: envelope.job_id, status: job.status });
+    if (storedJob.status !== "queued") {
+      return reply.code(200).send({ job_id: envelope.job_id, status: storedJob.status });
     }
     try {
       const response = await fetch(target, {
