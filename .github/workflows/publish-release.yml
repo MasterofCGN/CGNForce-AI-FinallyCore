@@ -125,7 +125,7 @@ jobs:
           if "FLAG_SECURE" not in source:
               source = source.replace(
                   "import com.getcapacitor.BridgeActivity;",
-                  "import android.os.Bundle;\\nimport android.view.WindowManager;\\nimport com.getcapacitor.BridgeActivity;"
+                  "import android.os.Bundle;\nimport android.view.WindowManager;\nimport com.getcapacitor.BridgeActivity;"
               )
               declaration = "public class MainActivity extends BridgeActivity {"
               if declaration not in source:
