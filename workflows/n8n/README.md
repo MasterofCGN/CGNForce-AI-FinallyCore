@@ -22,3 +22,8 @@ For a self-hosted n8n server, import with `n8n import:workflow --input=cgn-opera
 ## n8n Cloud
 
 Use `cgn-cloud-dispatch.json` for n8n Cloud. The local starter uses Docker-only hostnames and environment variables. Follow [the cloud setup guide](../../docs/SUPABASE_N8N_CLOUD_TH.md) to configure the HTTPS gateway and publish the workflow.
+
+
+## Supabase Free Edge Relay
+
+Import `cgn-free-edge-relay.json` only when using the Supabase Free Edge Function. This is separate from the AI Center cloud-dispatch workflow. The webhook must have Raw Body enabled; the Code node forwards the original bytes and signature unchanged to the Supabase dispatch endpoint. Publish the workflow and set its Production URL as the Supabase Function secret `CGN_FREE_EDGE_N8N_WEBHOOK_URL`. Never add the Supabase service-role key to n8n.

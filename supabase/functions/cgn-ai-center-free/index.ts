@@ -2,7 +2,7 @@ import { canonical, isObject, isUuid, jobTypes, runJob, validJob, type JsonObjec
 
 const base = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const webhook = "https://cloud.activepieces.com/api/v1/webhooks/GFRbh8Yt1qt8DBopcW04D/sync";
+const webhook = Deno.env.get("CGN_FREE_EDGE_N8N_WEBHOOK_URL") ?? "";
 const allowedOrigins = new Set([
   "https://masterofcgn.github.io", "https://localhost", "http://localhost", "capacitor://localhost"
 ]);
@@ -114,7 +114,7 @@ async function verify(raw: string, signature: string | null): Promise<boolean> {
 async function dispatch(raw: string, signature: string | null): Promise<JsonObject> {
   if (!signature || !/^[0-9a-f]{64}$/i.test(signature)) throw new HttpError(401, "Invalid dispatch signature");
   const input = parse(raw);
-  if (!await verify(raw, signature) && !await verify(canonical(input), signature)) {
+  if (!await verify(raw, signature)) {
     throw new HttpError(401, "Invalid dispatch signature");
   }
   if (typeof input.job_id !== "string" || !isUuid(input.job_id) ||
@@ -207,12 +207,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
       if (job.status !== "queued") return json({ job_id: job.id, status: job.status }, 200, origin);
       const raw = JSON.stringify({ job_id: job.id, project_id: project.id, project_slug: project.slug,
         job_type: input.job_type, idempotency_key: input.idempotency_key, payload: input.payload });
+      if (!webhook) throw new HttpError(503, "n8n Free Edge relay is not configured");
+      let webhookTarget: URL;
+      try { webhookTarget = new URL(webhook); }
+      catch { throw new HttpError(503, "n8n Free Edge webhook URL is invalid"); }
+      if (webhookTarget.protocol !== "https:" || webhookTarget.username || webhookTarget.password) {
+        throw new HttpError(503, "n8n Free Edge webhook must use HTTPS");
+      }
       try {
-        const response = await fetch(webhook, { method: "POST", redirect: "error", signal: AbortSignal.timeout(25000),
-          headers: { "content-type": "application/json", "x-cgn-signature": await sign(canonical(parse(raw))) }, body: raw });
+        const response = await fetch(webhookTarget, { method: "POST", redirect: "error", signal: AbortSignal.timeout(25000),
+          headers: { "content-type": "application/json", "x-cgn-signature": await sign(raw) }, body: raw });
         if (!response.ok) throw new Error("Webhook rejected");
       } catch {
-        return json({ job_id: job.id, status: "queued", error: "Activepieces unavailable; retry with the same idempotency_key" }, 503, origin);
+        return json({ job_id: job.id, status: "queued", error: "n8n Free Edge relay unavailable; retry with the same idempotency_key" }, 503, origin);
       }
       const current = await rows("jobs", { id: "eq." + job.id, select: "id,status", limit: "1" });
       return json({ job_id: job.id, status: current[0]?.status ?? "queued" }, 202, origin);
