@@ -40,3 +40,9 @@ Supabase Free มีโควตาและอาจหยุดเมื่อ
 ## Deploy
 
 ใช้ Supabase CLI ตามคำแนะนำของ Supabase ลิงก์ project ref `izegvdqxufqcovvazgks` แล้วรัน `supabase functions deploy cgn-ai-center-free --no-verify-jwt` การตรวจสิทธิ์ทำใน handler เองทุกเส้นทางที่ต้องใช้สิทธิ์ ห้ามนำ service role key ไปใส่ใน GitHub, n8n หรือแอป client
+
+## เชื่อมจาก Command Deck
+
+ใน Settings & Connections ใส่ Base URL เต็มจนถึง `/functions/v1/cgn-ai-center-free` แล้วใช้ Supabase user access token ที่มี `app_metadata.role` ที่ผู้ดูแลกำหนด ห้ามใช้ service role key ในโปรแกรม
+
+Command Deck รุ่นที่รองรับ base path จะเรียก health, projects และ jobs จาก Edge ได้ โหมดนี้ยังไม่มี API สำหรับ Artifact Hub, Workforce หรือ BaeMoo และไม่รองรับงานสื่อ ให้ใช้ระบบ Server เต็มสำหรับหน้าดังกล่าว ต้นทางเว็บต้องอยู่ในรายการ CORS ที่อนุญาตใน Edge Function
