@@ -12,6 +12,13 @@ n8n Cloud เข้าถึงชื่อบริการภายใน Doc
 
 ใน environment ส่วนตัวของ CGN AI Center ตั้งค่า `SUPABASE_URL` เป็น URL ของโปรเจกต์ และ `SUPABASE_SERVICE_ROLE_KEY` เป็นคีย์ฝั่งเซิร์ฟเวอร์ของโปรเจกต์ ตั้ง `CGN_WEBHOOK_SECRET`, `N8N_WEBHOOK_SECRET` และ `CGN_WORKER_SIGNATURE` เป็นค่าสุ่มแยกกันอย่างน้อย 32 ตัวอักษร เก็บค่าเดียวกันในบริการที่ต้องตรวจลายเซ็นตาม Docker Compose ห้ามใส่คีย์ลง GitHub หรือแอปไคลเอนต์
 
+## n8n แบบ Docker ในเครื่อง / Self-hosted
+
+- Import `workflows/n8n/cgn-job-loop.json` เป็น draft สำหรับ Compose ใน repository นี้
+- Webhook path คือ `/webhook/cgn-job`; node ส่งต่อไปยัง `http://cgn-ai-center:3000/api/v1/workers/dispatch` ผ่าน private Docker network
+- Compose กำหนด URL ของ worker ทั้ง 4 ตัวใน AI Center ให้อัตโนมัติ และ workflow retry การ dispatch ที่ล้มเหลวชั่วคราว 5 ครั้ง
+- ห้ามเปลี่ยน node ให้ยิงไปยัง domain worker โดยตรง เพราะ AI Center ต้องตรวจ HMAC และตรวจ envelope กับแถว `public.jobs` ก่อน dispatch
+
 ## n8n Cloud
 
 1. เข้า https://cgnworkflow.app.n8n.cloud/ ด้วยบัญชีที่มีสิทธิ์จัดการเวิร์กโฟลว์
