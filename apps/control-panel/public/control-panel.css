@@ -553,3 +553,12 @@ select.form-input { appearance: auto; }
 @media(max-width:1100px){.studio-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.creative-orbit{transform:scale(.82);margin-right:-10px}}
 @media(max-width:700px){.creative-hero{min-height:0;padding:26px 22px}.creative-orbit{display:none}.creative-hero h1{font-size:36px}.creative-section-heading{align-items:start;flex-direction:column;gap:6px}.studio-grid{grid-template-columns:1fr}.studio-card{min-height:175px}.studio-detail{grid-template-columns:54px minmax(0,1fr);padding:17px;gap:13px}.studio-detail-mark{width:52px;height:52px;border-radius:15px}.studio-detail-actions{grid-column:1/-1;justify-items:start}.studio-detail-actions .primary-button{width:100%}.creative-hero-actions>*{width:100%}}
 @media(prefers-reduced-motion:reduce){.studio-card{transition:none}.studio-card:hover{transform:none}}
+
+
+/* Studio job dispatch controls v0.6.1 */
+.studio-detail-actions{min-width:190px}
+.studio-task-label{justify-self:start;color:#9da7c2;font:9px "IBM Plex Mono",monospace;letter-spacing:.06em}
+.studio-task-select{width:100%;min-height:38px;border:1px solid rgba(130,165,185,.28);border-radius:7px;padding:8px 10px;background:#090d20;color:#e6edff;font:11px inherit}
+.studio-task-select:focus-visible{outline:2px solid var(--cgn-cyan);outline-offset:2px}
+.studio-detail-actions #studio-create-job{width:100%;justify-content:center}
+@media(max-width:700px){.studio-detail-actions{width:100%;min-width:0}.studio-task-select{min-height:42px}}
