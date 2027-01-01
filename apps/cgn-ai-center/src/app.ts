@@ -472,13 +472,37 @@ export function createApp(options: AppOptions): FastifyInstance {
         error_message: callback.status === "failed" ? callback.error_message : null
       })
       .eq("id", callback.job_id)
+      .in("status", ["queued", "running"])
       .select("id,project_id")
       .maybeSingle();
     if (jobError) {
       request.log.error({ err: jobError, jobId: callback.job_id }, "Could not update job from callback");
       return reply.code(500).send({ error: "Could not update job" });
     }
-    if (!job) return reply.code(404).send({ error: "Job not found" });
+    if (!job) {
+      const { data: current, error: lookupError } = await options.supabase
+        .from("jobs")
+        .select("id,status")
+        .eq("id", callback.job_id)
+        .maybeSingle();
+      if (lookupError) {
+        request.log.error({ err: lookupError, jobId: callback.job_id }, "Could not verify callback replay");
+        return reply.code(503).send({ error: "Could not verify callback state" });
+      }
+      if (!current) return reply.code(404).send({ error: "Job not found" });
+      if (current.status === callback.status) {
+        return reply.code(200).send({
+          job_id: callback.job_id,
+          status: current.status,
+          already_applied: true
+        });
+      }
+      return reply.code(409).send({
+        error: "Job is already terminal; callback cannot change its outcome",
+        job_id: callback.job_id,
+        current_status: current.status
+      });
+    }
 
     const { error: auditError } = await options.supabase.from("audit_logs").insert({
       project_id: job.project_id,
