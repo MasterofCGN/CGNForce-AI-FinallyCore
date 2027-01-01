@@ -27,7 +27,7 @@ docker compose ps
 .\scripts\build-mobile.ps1
 ```
 
-- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-1.0.0-x64.exe
+- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-0.3.0-x64.exe
 - Android debug APK: dist/mobile/CGNForce-AI-FinallyCore-debug.apk
 
 See [Build and packaging guide](docs/BUILD_PACKAGING_TH.md). GitHub Actions also builds both packages and publishes them as downloadable workflow artifacts.
@@ -82,3 +82,7 @@ Configure the central server once for Android APK, Windows EXE and Web clients. 
 - `apps/control-panel/public/cgnforce-mark.svg` — app mark and favicon.
 - `apps/control-panel/public/cgnforce-wordmark.svg` — horizontal product wordmark.
 - `desktop-app/assets/cgnforce-icon-256.png` — 256×256 master icon used by Electron Builder and Android launcher generation.
+
+## Version history and in-app updates
+
+Current app version: **0.3.0**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view the latest ten release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
