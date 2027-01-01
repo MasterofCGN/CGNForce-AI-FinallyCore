@@ -23,7 +23,7 @@ $Stage = Join-Path $Root "apps\control-panel\public\baemoo-ai"
 $Android = Join-Path $Root "android"
 $Output = Join-Path $Root "dist\mobile"
 try {
-  npm install --no-save --no-package-lock --no-audit --no-fund @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7
+  npm install --no-save --no-package-lock --no-audit --no-fund @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7 @capacitor/browser@7
   if ($LASTEXITCODE -ne 0) { throw "Capacitor dependency installation failed." }
   if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force }
   New-Item -ItemType Directory -Path $Stage -Force | Out-Null
@@ -34,6 +34,17 @@ try {
   }
   npx cap sync android
   if ($LASTEXITCODE -ne 0) { throw "Capacitor Android sync failed." }
+  $VersionMatch = [regex]::Match((Get-Content $IndexFile -Raw), '<meta name="application-version" content="([0-9]+\.[0-9]+\.[0-9]+)"')
+  if (-not $VersionMatch.Success) { throw "Application version metadata is missing or invalid." }
+  $AppVersion = $VersionMatch.Groups[1].Value
+  $VersionParts = $AppVersion.Split('.') | ForEach-Object { [int]$_ }
+  $VersionCode = ($VersionParts[0] * 10000) + ($VersionParts[1] * 100) + $VersionParts[2]
+  $GradleFile = Join-Path $Android "app\build.gradle"
+  $Gradle = Get-Content $GradleFile -Raw
+  $Gradle = [regex]::Replace($Gradle, 'versionCode\s+\d+', "versionCode $VersionCode", 1)
+  $Gradle = [regex]::Replace($Gradle, 'versionName\s+.*', "versionName " + [char]34 + $AppVersion + [char]34, 1)
+  if ($Gradle -notmatch "versionCode $VersionCode") { throw "Could not apply Android versionCode." }
+  Set-Content -Path $GradleFile -Value $Gradle -Encoding utf8
   $IconPath = Join-Path $Root "desktop-app\assets\cgnforce-icon-256.png"
   if (-not (Test-Path $IconPath)) { throw "CGNForce launcher icon is missing: $IconPath" }
   Add-Type -AssemblyName System.Drawing
