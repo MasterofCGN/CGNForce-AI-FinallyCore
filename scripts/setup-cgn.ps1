@@ -59,7 +59,7 @@ $values = [ordered]@{
  "ARTIFACT_JWT_SECRET"=(New-Secret); "ARTIFACT_ADMIN_EMAIL"=$adminEmail
  "ARTIFACT_ADMIN_PASSWORD"=$adminPassword; "CGN_INTERNAL_AUTH_SECRET"=(New-Secret)
  "N8N_WEBHOOK_SECRET"=(New-Secret); "N8N_ENCRYPTION_KEY"=(New-Secret)
- "N8N_BASIC_AUTH_USER"=$n8nUser; "N8N_BASIC_AUTH_PASSWORD"=$n8nPassword
+ "N8N_BASIC_AUTH_USER"=$n8nUser; "N8N_BASIC_AUTH_PASSWORD"=$n8nPassword; "N8N_WEBHOOK_URL"="http://n8n:5678/webhook/cgn-job"
  "AI_PROVIDER_BASE_URL"=$providerBase; "AI_PROVIDER_API_KEY"=$providerKey; "AI_PROVIDER_MODEL"=$providerModel
  "CGN_IMAGE_BASE_URL"=$imageBase; "CGN_IMAGE_API_KEY"=$imageKey; "CGN_IMAGE_MODEL"=$imageModel
  "CGNMETA_API_BASE_URL"=$affiliateBase; "CGNMETA_API_TOKEN"=$affiliateKey
