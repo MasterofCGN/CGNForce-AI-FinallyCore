@@ -506,3 +506,12 @@ select.form-input { appearance: auto; }
   .version-actions { align-items: stretch; flex-direction: column; }
   .version-actions > * { width: 100%; text-align: center; }
 }
+
+
+.security-center { margin: 0 0 22px; padding: 22px; }
+.security-center > .panel-heading h2 { margin: 5px 0 0; font-size: 20px; }
+.security-feature-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 16px 0; }
+.security-feature-list article { min-width: 0; padding: 14px; border: 1px solid var(--stroke); border-radius: 9px; background: rgba(8,24,39,.55); }
+.security-feature-list article strong { color: var(--cyan); font-size: 12px; }
+.security-feature-list article p { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
+@media (max-width: 760px) { .security-center { padding: 15px; } .security-feature-list { grid-template-columns: 1fr; } }
