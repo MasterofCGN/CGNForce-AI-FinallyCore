@@ -156,3 +156,11 @@ Current app version: **0.5.0**. Open **Settings & Connections → Version & Upda
 - Added responsive studio selection cards, workspace capability summaries, and runtime-status disclosure.
 - Refreshed the CGNForce application mark and aligned the Control Deck navigation with the new studio experience.
 - This release updates the frontend workspace and branding; it does not claim that external AI providers, worker runtimes, or publishers are connected until their live health checks pass.
+
+
+## Release 0.6.1 — Studio Job Dispatch
+
+- Added Studio-specific task selection for CGNMeta, CGNFlow, CGNReel and Feline Universe.
+- Studio actions now open the existing authenticated Job Queue flow with the corresponding documented worker operation and a structured payload.
+- The operator must select a registered project and enter an entity identifier before dispatch.
+- Dispatch still depends on the API, worker, provider and any required partner/publisher credentials being configured; this UI does not claim those external services are connected.
