@@ -586,6 +586,8 @@
           '<div class="mirin-approval-meta"><span>ผู้ร้องขอ: ' + escapeHtml(item.requester_email) +
           '</span><span>หมดอายุ: ' + escapeHtml(formatDate(item.expires_at)) + '</span></div>' +
           '<code class="mirin-approval-digest">' + escapeHtml(digest) + '</code>' +
+          '<details class="mirin-approval-payload"><summary>ตรวจสอบ Payload ที่ผูกกับ Digest</summary><pre>' +
+          escapeHtml(JSON.stringify(item.payload ?? {}, null, 2)) + '</pre></details>' +
           (item.review_note ? '<p class="security-note">' + escapeHtml(item.review_note) + '</p>' : '') +
           (pending ? '<div class="mirin-approval-actions"><button type="button" class="secondary-button" data-mirin-approval="' +
             escapeHtml(item.id) + '" data-digest="' + escapeHtml(digest) + '" data-decision="rejected">ปฏิเสธ</button>' +
