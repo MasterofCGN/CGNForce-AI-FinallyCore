@@ -1,0 +1,4 @@
+project_id = "izegvdqxufqcovvazgks"
+
+[functions.cgn-ai-center-free]
+verify_jwt = false
