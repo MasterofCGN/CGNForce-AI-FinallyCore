@@ -450,7 +450,7 @@ app.post("/api/mirin/approvals", auth, roles("owner", "admin", "editor"), async 
 app.get("/api/mirin/approvals", auth, roles("owner", "admin"), async (_req, res) => {
   await pool.query("UPDATE mirin_action_approvals SET status='expired' WHERE status='pending' AND expires_at <= now()");
   const result = await pool.query(
-    `SELECT a.id,a.action_digest,a.action_type,a.target,a.environment,a.risk_tier,a.status,
+    `SELECT a.id,a.action_digest,a.action_type,a.target,a.environment,a.risk_tier,a.status,a.payload,
             a.requested_by,u.email AS requester_email,a.reviewed_by,r.email AS reviewer_email,
             a.review_note,a.created_at,a.expires_at,a.reviewed_at
      FROM mirin_action_approvals a
