@@ -16,7 +16,7 @@ n8n Cloud เข้าถึงชื่อบริการภายใน Doc
 
 1. เข้า https://cgnworkflow.app.n8n.cloud/ ด้วยบัญชีที่มีสิทธิ์จัดการเวิร์กโฟลว์
 2. Import `workflows/n8n/cgn-cloud-dispatch.json` เป็น draft
-3. กำหนด `CGN_AI_CENTER_DISPATCH_URL` ใน n8n Variables ให้เป็น HTTPS URL ของ CGN AI Center ตามด้วย `/api/v1/workers/dispatch` หากแผนของคุณไม่มี Variables ให้ใส่ URL นี้ตรงช่อง URL ของ node **Forward to CGN AI Center**
+3. กำหนดตัวแปร `CGN_AI_CENTER_DISPATCH_URL` ในหน้า Variables ของ n8n (ต้องใช้แผนที่รองรับ Variables เช่น Cloud Pro/Enterprise) โดยใส่ HTTPS URL ของ CGN AI Center ตามด้วย `/api/v1/workers/dispatch` เวิร์กโฟลว์อ่านค่าด้วย expression `$vars.CGN_AI_CENTER_DISPATCH_URL` หากแผนไม่มี Variables ให้ใส่ HTTPS URL จริงลงในช่อง URL ของ node **Forward to CGN AI Center** โดยตรงก่อน Import/Activate และอย่าใส่ secret ใน URL
 4. Publish เวิร์กโฟลว์ แล้วตรวจ Production URL ของ webhook ให้ตรงกับ `CGN_N8N_CLOUD_WEBHOOK_URL`
 5. คัดลอกค่าที่ไม่เป็นความลับจาก `.env.cgn-cloud.example` ไปยัง `.env` ส่วนตัวของเซิร์ฟเวอร์ ตั้งค่า worker URLs ตาม Compose เดิม และตรวจว่า CGN AI Center ติดต่อ worker ได้
 
