@@ -967,6 +967,7 @@
   renderOverviewModules();
   renderWorkflowModules();
   bindEvents();
+  updateConnectionProgress();
   updateClock();
   window.setInterval(updateClock, 1000);
   async function initializeDashboard() {
