@@ -1,6 +1,17 @@
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+$WebRoot = Join-Path $Root "apps\control-panel\public"
+$IndexFile = Join-Path $WebRoot "index.html"
+$RequiredAssets = @("control-panel.css", "cgn-neon.css", "control-panel.js", "cgn-logo.jpg")
+if (-not (Test-Path $IndexFile)) { throw "Control Deck entry point is missing: $IndexFile" }
+foreach ($Asset in $RequiredAssets) {
+  if (-not (Test-Path (Join-Path $WebRoot $Asset))) { throw "Required mobile web asset is missing: $Asset" }
+}
+$IndexHtml = Get-Content $IndexFile -Raw
+foreach ($AssetUrl in @("/control-panel.css", "/cgn-neon.css", "/control-panel.js", "/cgn-logo.jpg")) {
+  if (-not $IndexHtml.Contains($AssetUrl)) { throw "Control Deck references a missing packaged asset URL: $AssetUrl" }
+}
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js 20+ is required." }
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "npm was not found." }
 if (-not (Get-Command java -ErrorAction SilentlyContinue)) { throw "Install JDK 21 and set JAVA_HOME." }
