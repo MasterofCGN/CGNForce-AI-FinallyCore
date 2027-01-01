@@ -1,5 +1,17 @@
 # CGNForce AI FinallyCore — Changelog
 
+## [0.5.0] — 2027-01-01
+
+### Added
+- Introduced the neon black-cat orbit identity across the Command Deck, browser mark and wordmark.
+- Added a reproducible icon-generation pipeline that produces the Windows and Android launcher PNG from a single design source.
+- Refined the responsive Command Deck with a branded hero, clearer navigation, layered neon surfaces, accessible focus states and reduced-motion support.
+
+### Fixed
+- Switched app stylesheet and script references to relative paths so packaged Android WebView and desktop local-server paths resolve consistently.
+- Updated the installed app version shown by the Version & Update Center.
+
+
 All notable user-facing changes are recorded here. Releases are published with matching Windows EXE and Android APK installers when both builds are available.
 
 ## [0.4.0] — 2027-01-01
