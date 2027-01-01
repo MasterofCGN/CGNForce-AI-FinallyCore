@@ -64,7 +64,7 @@ services:
     env_file:
       - .env
     environment:
-      N8N_WEBHOOK_URL: http://n8n:5678/webhook/cgn-job
+      N8N_WEBHOOK_URL: ${CGN_N8N_CLOUD_WEBHOOK_URL:-http://n8n:5678/webhook/cgn-job}
       ARTIFACT_HUB_URL: http://artifact-hub:3001
       CGN_INTERNAL_AUTH_SECRET: ${CGN_INTERNAL_AUTH_SECRET:-}
     ports:

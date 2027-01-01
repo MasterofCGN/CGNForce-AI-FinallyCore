@@ -29,6 +29,15 @@ const app = createApp({
   webhookSecret: process.env.CGN_WEBHOOK_SECRET!,
   n8nWebhookUrl: process.env.N8N_WEBHOOK_URL!,
   n8nWebhookSecret: process.env.N8N_WEBHOOK_SECRET!,
+  cloudWorkers: {
+    signature: process.env.CGN_WORKER_SIGNATURE ?? "",
+    urls: {
+      meta: process.env.CGN_META_WORKER_URL,
+      flow: process.env.CGN_FLOW_WORKER_URL,
+      reel: process.env.CGN_REEL_WORKER_URL,
+      feline: process.env.FELINE_UNIVERSE_WORKER_URL
+    }
+  },
   lineChannelAccessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN,
   lineUserId: process.env.LINE_USER_ID,
   bearerToken: process.env.CGN_API_BEARER_TOKEN,

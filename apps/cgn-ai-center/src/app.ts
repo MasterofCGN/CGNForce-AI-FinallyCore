@@ -10,6 +10,7 @@ import {
 import { registerArtifact, searchArtifacts } from "@cgn/artifact-hub";
 import { verifyWebhookSignature } from "./security.js";
 import { matchesIdempotentJobRequest } from "./idempotency.js";
+import { registerCloudDispatch, type CloudWorkerConfig } from "./cloud-dispatch.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -28,6 +29,7 @@ interface AppOptions {
   bearerToken?: string;
   artifactHubUrl?: string;
   internalAuthSecret?: string;
+  cloudWorkers?: CloudWorkerConfig;
 }
 
 function isEqualSecret(supplied: string, expected: string): boolean {
@@ -70,6 +72,10 @@ export function createApp(options: AppOptions): FastifyInstance {
       }
     }
   );
+
+  if (options.cloudWorkers) {
+    registerCloudDispatch(app, options.supabase, options.n8nWebhookSecret, options.cloudWorkers);
+  }
 
   app.get("/", async (_request, reply) => {
     const html = await readFile(new URL("index.html", controlPanelRoot));
