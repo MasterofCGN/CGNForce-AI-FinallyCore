@@ -2,7 +2,7 @@ name: Build Android APK
 on:
   push:
     branches: [main, cgn/fullsystem-hardening, release/reconcile-packaging]
-    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "capacitor.config.json", "desktop-app/assets/cgnforce-icon-256.png", "scripts/build-mobile.ps1", ".github/workflows/build-mobile.yml"]
+    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "capacitor.config.json", "desktop-app/assets/cgnforce-icon-256.png", "scripts/build-mobile.ps1", "scripts/generate-brand-assets.py", ".github/workflows/build-mobile.yml"]
   pull_request:
     branches: [main]
     paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "capacitor.config.json", "desktop-app/assets/cgnforce-icon-256.png", "scripts/build-mobile.ps1", ".github/workflows/build-mobile.yml"]
@@ -96,6 +96,8 @@ jobs:
               raise SystemExit("Could not set Android versionCode/versionName")
           gradle.write_text(content, encoding="utf-8")
           PY
+      - name: Generate matching neon cat launcher icon
+        run: python scripts/generate-brand-assets.py
       - name: Apply CGNForce launcher icon to Android resources
         run: |
           python - <<'PY'
