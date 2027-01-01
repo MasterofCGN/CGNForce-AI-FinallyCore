@@ -199,6 +199,15 @@ export function createApp(options: AppOptions): FastifyInstance {
     };
   };
 
+  const requireWriteAuth = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    await requireBearerAuth(request, reply);
+    if (reply.sent) return;
+    // The configured static bearer is reserved for trusted service clients.
+    if (request.cgnUser && !["owner", "admin", "editor"].includes(request.cgnUser.role)) {
+      await reply.code(403).send({ error: "Write access requires an editor, admin or owner role" });
+    }
+  };
+
   app.get("/api/v1/workforce/me", { preHandler: requireBearerAuth }, async (request, reply) => {
     const identity = request.cgnUser;
     if (!identity) return reply.code(403).send({ error: "A verified Supabase identity is required" });
@@ -308,7 +317,7 @@ export function createApp(options: AppOptions): FastifyInstance {
     }
   );
 
-  app.post("/api/v1/jobs", { preHandler: requireBearerAuth }, async (request, reply) => {
+  app.post("/api/v1/jobs", { preHandler: requireWriteAuth }, async (request, reply) => {
     const parsed = JobCreateSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({ error: "Invalid job", details: parsed.error.flatten() });
@@ -536,7 +545,7 @@ export function createApp(options: AppOptions): FastifyInstance {
     }
   );
 
-  app.post("/api/v1/artifacts", { preHandler: requireBearerAuth }, async (request, reply) => {
+  app.post("/api/v1/artifacts", { preHandler: requireWriteAuth }, async (request, reply) => {
     const parsed = ArtifactSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({ error: "Invalid artifact", details: parsed.error.flatten() });
