@@ -13,6 +13,7 @@ const envelope: CloudEnvelope = {
 
 const stored = {
   project_id: envelope.project_id,
+  project_slug: envelope.project_slug,
   job_type: envelope.job_type,
   idempotency_key: envelope.idempotency_key,
   payload: envelope.payload,
@@ -37,6 +38,7 @@ describe("cloud dispatch", () => {
     expect(matchesCloudJob(stored, envelope)).toBe(true);
     expect(matchesCloudJob(stored, { ...envelope, payload: { brief: "changed" } })).toBe(false);
     expect(matchesCloudJob(stored, { ...envelope, project_id: envelope.job_id })).toBe(false);
+    expect(matchesCloudJob(stored, { ...envelope, project_slug: "different-project" })).toBe(false);
     expect(matchesCloudJob(stored, { ...envelope, callback_url: "https://example.com" })).toBe(false);
     expect(matchesCloudJob(stored, { ...envelope, idempotency_key: "other" })).toBe(false);
   });
