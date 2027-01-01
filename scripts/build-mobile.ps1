@@ -3,8 +3,13 @@ $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 $WebRoot = Join-Path $Root "apps\control-panel\public"
 $IndexFile = Join-Path $WebRoot "index.html"
-$RequiredAssets = @("control-panel.css", "cgn-neon.css", "control-panel.js", "cgnforce-mark.svg", "cgnforce-wordmark.svg")
+$RequiredAssets = @("control-panel.css", "cgn-neon.css", "control-panel.js", "cgnforce-mark.svg", "cgnforce-wordmark.svg", "cgnforce-icon-256.png")
 if (-not (Test-Path $IndexFile)) { throw "Control Deck entry point is missing: $IndexFile" }
+if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw "Python 3.10+ is required to generate the branded app icon." }
+python -m pip install --user --disable-pip-version-check Pillow==11.3.0
+if ($LASTEXITCODE -ne 0) { throw "Pillow installation failed; cannot generate Android launcher icon." }
+python (Join-Path $PSScriptRoot "generate-brand-assets.py")
+if ($LASTEXITCODE -ne 0) { throw "CGNForce neon-cat icon generation failed." }
 foreach ($Asset in $RequiredAssets) {
   if (-not (Test-Path (Join-Path $WebRoot $Asset))) { throw "Required mobile web asset is missing: $Asset" }
 }
