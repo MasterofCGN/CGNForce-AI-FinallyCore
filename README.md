@@ -8,11 +8,11 @@
 
 | อุปกรณ์ | ไฟล์ | วิธีติดตั้ง |
 |---|---|---|
-| Windows 10/11 x64 | CGNForce-AI-FinallyCore-Setup-0.5.0-x64.exe | ดาวน์โหลดแล้วเปิด Installer |
+| Windows 10/11 x64 | CGNForce-AI-FinallyCore-Setup-0.6.2-x64.exe | ดาวน์โหลดแล้วเปิด Installer |
 | Android 12+ | CGNForce-AI-FinallyCore-debug.apk | ดาวน์โหลด APK แล้วติดตั้งผ่าน Android Package Installer |
 | Web | Control Deck deployment | เปิด URL ของระบบที่ deploy ไว้ |
 
-> เวอร์ชันชุดปรับปรุงนี้: **0.5.0** — Neon Cat identity, Command Deck UI refresh และไอคอนแอปชุดใหม่ ไฟล์ติดตั้งเวอร์ชันนี้จะพร้อมดาวน์โหลดหลัง GitHub Actions ผ่านและ PR merge เข้า main แล้ว
+> เวอร์ชันชุดปรับปรุงนี้: **0.6.2** — Creative Studios, Studio Job Dispatch, payload templates และ Neon Cat identity ไฟล์ติดตั้งเวอร์ชันนี้จะพร้อมดาวน์โหลดหลัง GitHub Actions ผ่านและ PR merge เข้า main แล้ว
 
 ## ติดตั้งบน Android (รวม Infinix XOS / Android 12)
 
@@ -89,7 +89,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\build-mobile.ps1
 ~~~
 
-- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-0.5.0-x64.exe
+- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-0.6.2-x64.exe
 - Android debug APK: dist/mobile/CGNForce-AI-FinallyCore-debug.apk
 
 ดู [Build and packaging guide](docs/BUILD_PACKAGING_TH.md). GitHub Actions builds both packages and publishes downloadable workflow artifacts (retention 14 days).
@@ -148,7 +148,7 @@ Configure the central server once for Android APK, Windows EXE and Web clients. 
 
 ## Version history and in-app updates
 
-Current app version: **0.5.0**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
+Current app version: **0.6.2**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
 
 ## Release 0.6.0 — Creative Studios UI
 
