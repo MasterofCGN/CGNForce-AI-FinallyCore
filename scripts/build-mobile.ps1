@@ -34,6 +34,16 @@ try {
   }
   npx cap sync android
   if ($LASTEXITCODE -ne 0) { throw "Capacitor Android sync failed." }
+  $MainActivity = Get-ChildItem (Join-Path $Android "app\src\main\java") -Filter "MainActivity.java" -Recurse -File | Select-Object -First 1
+  if (-not $MainActivity) { throw "Capacitor MainActivity.java was not generated." }
+  $Java = Get-Content $MainActivity.FullName -Raw
+  if ($Java -notmatch "FLAG_SECURE") {
+    if ($Java -notmatch "public class MainActivity extends BridgeActivity") { throw "Unexpected Capacitor MainActivity template; refusing unsafe screen-protection patch." }
+    $Java = $Java.Replace("import com.getcapacitor.BridgeActivity;", "import android.os.Bundle;" + [Environment]::NewLine + "import android.view.WindowManager;" + [Environment]::NewLine + "import com.getcapacitor.BridgeActivity;")
+    $Java = $Java.Replace("public class MainActivity extends BridgeActivity {", "public class MainActivity extends BridgeActivity {" + [Environment]::NewLine + "    @Override" + [Environment]::NewLine + "    public void onCreate(Bundle savedInstanceState) {" + [Environment]::NewLine + "        super.onCreate(savedInstanceState);" + [Environment]::NewLine + "        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);" + [Environment]::NewLine + "    }")
+    Set-Content -Path $MainActivity.FullName -Value $Java -Encoding utf8
+  }
+  if ((Get-Content $MainActivity.FullName -Raw) -notmatch "FLAG_SECURE") { throw "Android screenshot protection was not applied." }
   $VersionMatch = [regex]::Match((Get-Content $IndexFile -Raw), '<meta name="application-version" content="([0-9]+\.[0-9]+\.[0-9]+)"')
   if (-not $VersionMatch.Success) { throw "Application version metadata is missing or invalid." }
   $AppVersion = $VersionMatch.Groups[1].Value
