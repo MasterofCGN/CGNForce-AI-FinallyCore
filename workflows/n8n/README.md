@@ -18,3 +18,7 @@ Import `cgn-operations.json` as a workflow bundle. It contains three inactive wo
 The last two workflows are callable subworkflows. Connect them to the real source and destination when those integrations are available. The health workflow reports each service independently in its execution output. Check connectivity from n8n before publishing it. No external account credentials are included in the bundle.
 
 For a self-hosted n8n server, import with `n8n import:workflow --input=cgn-operations.json`. Review imported drafts in the editor and publish only the workflows intended to run.
+
+## n8n Cloud
+
+Use `cgn-cloud-dispatch.json` for n8n Cloud. The local starter uses Docker-only hostnames and environment variables. Follow [the cloud setup guide](../../docs/SUPABASE_N8N_CLOUD_TH.md) to configure the HTTPS gateway and publish the workflow.
