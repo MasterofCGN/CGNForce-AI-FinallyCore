@@ -40,7 +40,7 @@ export function assessMirinAction(action: MirinAction): MirinPolicyAssessment {
     payload: action.payload
   });
   const actionDigest = createHash("sha256").update(digestInput).digest("hex");
-  const destructive = destructivePattern.test(actionType);
+  const destructive = destructivePattern.test(`${actionType} ${target} ${serialized}`);
   const production = action.environment === "production" || productionPattern.test(target);
   const reasons: string[] = [];
   let riskTier: MirinRiskTier = "L1";
