@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 const root = process.cwd();
 const registry = JSON.parse(await readFile(resolve(root, "skills/registry.json"), "utf8"));
 assert.equal(registry.schema_version, "1.0.0");
-assert.equal(registry.skills.length, 3, "exactly three project skills must be registered");
-const expected = new Set(["mirin-chief-of-staff", "chief-analyst-engineer", "fullbuild-promax-agent"]);
+assert.equal(registry.skills.length, 4, "exactly four project skills must be registered");
+const expected = new Set(["mirin-chief-of-staff", "chief-analyst-engineer", "fullbuild-promax-agent", "github-shipping-expert-ai"]);
 const seen = new Set();
 for (const entry of registry.skills) {
   assert.ok(expected.has(entry.slug), "unexpected skill slug: " + entry.slug);
@@ -28,4 +28,4 @@ assert.ok(installer.includes("/api/auth/login"));
 assert.ok(installer.includes("type: \"skill\""));
 assert.ok(installer.includes("/api/agents/"), "installer must verify executable runtime profiles before registration");
 assert.ok(installer.includes("/api/agents/"), "installer must preflight the executable workforce profile before registration");
-process.stdout.write("PASS project skill registry: 3 manifests, 3 instruction files, installer contract verified\n");
+process.stdout.write("PASS project skill registry: 4 manifests, 4 instruction files, installer contract verified\n");

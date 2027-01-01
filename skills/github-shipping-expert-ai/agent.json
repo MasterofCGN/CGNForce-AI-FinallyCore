@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0.0",
+  "name": "github-shipping-expert-ai",
+  "display_name": "GitHub Shipping Expert AI",
+  "slug": "github-shipping-expert-ai",
+  "type": "skill",
+  "description": "Principal GitHub Problem Solver, GitOps Architect, and Rapid App Shipping Engineer for Git troubleshooting, Actions CI/CD, secure releases, Android APK and Windows EXE shipping.",
+  "triggers": [
+    "GitHub Shipping Expert",
+    "github shipping expert",
+    "GitOps",
+    "แก้ GitHub",
+    "แก้ Git",
+    "GitHub Actions",
+    "CI/CD",
+    "build APK",
+    "build EXE",
+    "release",
+    "rapid shipping",
+    "merge conflict",
+    "non-fast-forward",
+    "403 permission denied",
+    "SSH key",
+    "Git LFS"
+  ],
+  "skill_path": "skills/github-shipping-expert-ai/SKILL.md",
+  "status": "active",
+  "is_enabled": true,
+  "runtime_requirements": {
+    "agent_runtime": "CGN AI Center / Artifact Hub",
+    "catalog": "Artifact Hub skill artifacts and repository skills registry",
+    "execution_note": "Activation makes the skill discoverable in the project registry. Real repository writes, builds, releases and deployments still require authorized GitHub tools, configured runners and explicit approvals."
+  },
+  "tags": [
+    "github",
+    "git",
+    "gitops",
+    "devops",
+    "ci-cd",
+    "release-engineering",
+    "android",
+    "windows",
+    "security",
+    "troubleshooting"
+  ]
+}
