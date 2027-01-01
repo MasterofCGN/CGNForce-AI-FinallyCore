@@ -61,7 +61,10 @@
         740,
         300
       ],
-      "notes": "Do not dispatch directly to a domain worker. AI Center verifies the HMAC, loads the persisted job, checks the complete envelope and routes only allow-listed job types."
+      "notes": "Do not dispatch directly to a domain worker. AI Center verifies the HMAC, loads the persisted job, checks the complete envelope and routes only allow-listed job types.",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
     }
   ],
   "connections": {
