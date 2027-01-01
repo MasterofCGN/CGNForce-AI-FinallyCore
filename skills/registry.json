@@ -54,13 +54,40 @@
       "status": "active",
       "is_enabled": true,
       "dispatch": "full-system-engineering"
+    },
+    {
+      "slug": "github-shipping-expert-ai",
+      "name": "GitHub Shipping Expert AI",
+      "path": ".agents/skills/github-shipping-expert-ai/SKILL.md",
+      "artifact_type": "skill",
+      "triggers": [
+        "GitHub Shipping Expert",
+        "github shipping expert",
+        "GitOps",
+        "แก้ GitHub",
+        "แก้ Git",
+        "GitHub Actions",
+        "CI/CD",
+        "build APK",
+        "build EXE",
+        "release",
+        "rapid shipping",
+        "merge conflict",
+        "non-fast-forward",
+        "403 permission denied",
+        "SSH key",
+        "Git LFS"
+      ],
+      "status": "active",
+      "is_enabled": true,
+      "dispatch": "gitops-ci-cd-release-engineering"
     }
   ],
   "policy": {
-    "activation": "The three listed skills are explicitly enabled for discovery after registration.",
+    "activation": "The four listed skills are explicitly enabled for discovery after registration.",
     "new_unlisted_skills_default_enabled": false,
     "execution": "advisory-and-draft unless a separately authorized runtime tool executes an action",
     "require_provider_data_approval": true,
     "require_human_approval_for_irreversible_actions": true
   }
-}
+}\n
