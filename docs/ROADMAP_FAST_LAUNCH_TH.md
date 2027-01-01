@@ -1,6 +1,6 @@
 # CGNForce AI FinallyCore — Roadmap เปิดตัว
 
-ปรับปรุง 1 มกราคม 2027 อ้างอิงโค้ด main ที่ commit `b6b0fa1` และสถานะ GitHub ณ เวลาจัดทำ
+ปรับปรุง 1 มกราคม 2027 อ้างอิงโค้ด main ที่ commit `c14ca73` และสถานะ GitHub ณ เวลาจัดทำ
 
 ## สถานะและหลักฐาน
 
@@ -13,12 +13,12 @@
 | MIRIN v2 | มี API ประเมินคำสั่งและ release gate | ตรวจผลประเมินและหลักฐาน release ในสภาพแวดล้อมที่ได้รับอนุญาต |
 | Windows / Android | มี workflow สร้าง EXE และ APK | ดาวน์โหลด artifact จาก build สำเร็จและตรวจบนอุปกรณ์เป้าหมาย |
 
-CI ของ commit ที่อ้างอิงสำเร็จทั้ง Node.js, CI, Windows, Android และ hourly audit สถานะนี้ยืนยันการสร้างจากโค้ด ยังต้องตรวจการติดตั้งและบัญชีจริงแยกกัน
+Node.js CI ผ่านแล้ว ส่วน CI และ Hourly Engineering Audit ของ commit ที่อ้างอิงกำลังทำงาน ดูผลล่าสุดใน GitHub Actions
 
 ## ลำดับงานเปิดตัว
 
-1. ตรวจและรวม [PR #28](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/pull/28) เมื่อผ่านการพิจารณา เพื่อให้ Command Deck เก็บ API base path ของ Edge ได้ จากนั้นตรวจ health และการอ่าน projects/jobs ด้วย user token
-2. แก้ [Issue #24](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/issues/24) ด้วย migration ที่ผ่านการตรวจและขั้นตอน release ของฐานข้อมูล ตรวจคำเตือน Supabase หลังได้รับอนุญาตให้ใช้กับฐานข้อมูลจริง
+1. [PR #28](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/pull/28) รวมการรองรับ Edge base path แล้ว ตรวจ health และการอ่าน projects/jobs ด้วย user token บนระบบที่ deploy
+2. มี migration สำหรับ search_path และ worker RPC ใน repository แล้ว ใช้กระบวนการ release ที่ได้รับอนุมัติเพื่อปรับฐานข้อมูลจริงและตรวจ Database Linter ตาม [Issue #46](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/issues/46)
 3. ยืนยัน n8n Cloud workflow และ URL ตาม [คู่มือ Free Edge](FREE_EDGE_TH.md) ทดลองงาน metadata ด้วย idempotency key ใหม่ในสภาพแวดล้อมที่ได้รับอนุญาต ตรวจสถานะ queued ถึง succeeded
 4. ตั้งค่า Google Drive OAuth ใน n8n ด้วยสิทธิ์เท่าที่จำเป็น และตรวจการเข้าถึงโฟลเดอร์ที่อนุญาตก่อนเปิด workflow
 5. ตั้ง provider สำหรับ AI Workforce ตาม [คู่มือ](AI_WORKFORCE_TH.md) หลังผู้รับผิดชอบอนุมัติการส่งข้อมูล เปิดบทบาทที่จำเป็นและตรวจผล MIRIN กับ specialist
@@ -35,3 +35,7 @@ CI ของ commit ที่อ้างอิงสำเร็จทั้ง
 ## ขอบเขตและการติดตาม
 
 Free Edge รองรับ `cgn.system.health` และ `cgn.metadata.normalize` เท่านั้น งานสื่อและ Workforce ต้องใช้ runtime ที่เกี่ยวข้อง ดูสถานะล่าสุดจาก GitHub Actions และบันทึกหลักฐานใน issue หรือ PR ของงานนั้น
+
+## เกณฑ์เปิดใช้งานที่ยังต้องยืนยัน
+
+ติดตามหลักฐานจากระบบจริงใน [Issue #46](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/issues/46) ครอบคลุม migration, n8n, Android signing, การป้องกัน main และสิทธิ์ provider รวมถึง Supabase Preview ที่ต้องเชื่อมกับ branch ก่อนใช้ผลตรวจเป็นหลักฐาน เก็บเฉพาะผลตรวจที่ไม่มี secrets
