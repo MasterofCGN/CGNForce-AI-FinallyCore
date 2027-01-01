@@ -47,6 +47,32 @@ export async function initDb(): Promise<void> {
       CREATE INDEX IF NOT EXISTS internal_auth_nonces_expiry_idx
         ON internal_auth_nonces(expires_at);
 
+      CREATE TABLE IF NOT EXISTS mirin_action_approvals (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        action_digest CHAR(64) NOT NULL,
+        action_type TEXT NOT NULL CHECK (length(action_type) BETWEEN 2 AND 100),
+        target TEXT NOT NULL CHECK (length(target) BETWEEN 1 AND 240),
+        environment TEXT NOT NULL CHECK (environment IN ('development','staging','production')),
+        payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+        risk_tier TEXT NOT NULL CHECK (risk_tier IN ('L3')),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','expired')),
+        requested_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+        reviewed_by UUID REFERENCES users(id) ON DELETE RESTRICT,
+        review_note TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '30 minutes'),
+        reviewed_at TIMESTAMPTZ
+      );
+      ALTER TABLE mirin_action_approvals
+        DROP CONSTRAINT IF EXISTS mirin_action_approvals_action_digest_requested_by_key;
+      CREATE UNIQUE INDEX IF NOT EXISTS mirin_action_approvals_pending_digest_idx
+        ON mirin_action_approvals(action_digest, requested_by)
+        WHERE status = 'pending';
+      CREATE INDEX IF NOT EXISTS mirin_action_approvals_queue_idx
+        ON mirin_action_approvals(status, created_at DESC);
+      CREATE INDEX IF NOT EXISTS mirin_action_approvals_requester_idx
+        ON mirin_action_approvals(requested_by, created_at DESC);
+
       CREATE TABLE IF NOT EXISTS artifacts (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         name TEXT NOT NULL,

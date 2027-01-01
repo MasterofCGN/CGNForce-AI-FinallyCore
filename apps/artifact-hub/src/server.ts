@@ -402,6 +402,125 @@ app.post("/api/mirin/release-gate", auth, roles("owner", "admin"), async (req: A
   return res.json({ policy_version: "mirin-governance-v2", ...gate });
 });
 
+const mirinApprovalRequestSchema = z.object({
+  action_type: z.string().trim().min(2).max(100),
+  target: z.string().trim().min(1).max(240),
+  environment: z.enum(["development", "staging", "production"]),
+  payload: z.record(z.string(), z.unknown()).default({})
+});
+
+app.post("/api/mirin/approvals", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const parsed = mirinApprovalRequestSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  try {
+    const assessment = assessMirinAction({
+      actionType: parsed.data.action_type,
+      target: parsed.data.target,
+      environment: parsed.data.environment,
+      payload: parsed.data.payload
+    });
+    if (assessment.decision === "BLOCK") {
+      return res.status(403).json({ error: "MIRIN governance blocked this action", assessment });
+    }
+    if (assessment.decision !== "REQUIRE_APPROVAL") {
+      return res.status(400).json({ error: "This action does not require an approval request", assessment });
+    }
+    const inserted = await pool.query(
+      `INSERT INTO mirin_action_approvals(action_digest,action_type,target,environment,payload,risk_tier,requested_by)
+       VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)
+       ON CONFLICT DO NOTHING
+       RETURNING id,status,action_digest,risk_tier,created_at,expires_at`,
+      [assessment.actionDigest, parsed.data.action_type, parsed.data.target, parsed.data.environment,
+       JSON.stringify(parsed.data.payload), assessment.riskTier, req.user!.id]
+    );
+    const approval = inserted.rows[0] ?? (await pool.query(
+      "SELECT id,status,action_digest,risk_tier,created_at,expires_at FROM mirin_action_approvals WHERE action_digest=$1 AND requested_by=$2 AND status='pending' ORDER BY created_at DESC LIMIT 1",
+      [assessment.actionDigest, req.user!.id]
+    )).rows[0];
+    await log(req.user!.id, "mirin.approval.requested", "mirin_action_approval", approval.id, {
+      action_digest: assessment.actionDigest,
+      risk_tier: assessment.riskTier
+    });
+    return res.status(inserted.rowCount ? 201 : 200).json({ approval, assessment, execution_authorized: false });
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Approval request rejected" });
+  }
+});
+
+app.get("/api/mirin/approvals", auth, roles("owner", "admin"), async (_req, res) => {
+  await pool.query("UPDATE mirin_action_approvals SET status='expired' WHERE status='pending' AND expires_at <= now()");
+  const result = await pool.query(
+    `SELECT a.id,a.action_digest,a.action_type,a.target,a.environment,a.risk_tier,a.status,a.payload,
+            a.requested_by,u.email AS requester_email,a.reviewed_by,r.email AS reviewer_email,
+            a.review_note,a.created_at,a.expires_at,a.reviewed_at
+     FROM mirin_action_approvals a
+     JOIN users u ON u.id=a.requested_by
+     LEFT JOIN users r ON r.id=a.reviewed_by
+     ORDER BY a.created_at DESC LIMIT 100`
+  );
+  return res.json({ approvals: result.rows });
+});
+
+const mirinApprovalDecisionSchema = z.object({
+  action_digest: z.string().regex(/^[a-f0-9]{64}$/i),
+  decision: z.enum(["approved", "rejected"]),
+  note: z.string().trim().max(1000).default("")
+});
+
+app.post("/api/mirin/approvals/:id/decision", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  const parsed = mirinApprovalDecisionSchema.safeParse(req.body);
+  if (!id.success || !parsed.success) return res.status(400).json({ error: "Invalid approval identifier or decision" });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const current = await client.query(
+      "SELECT id,action_digest,requested_by,status,expires_at FROM mirin_action_approvals WHERE id=$1 FOR UPDATE",
+      [id.data]
+    );
+    if (!current.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Approval request not found" });
+    }
+    const approval = current.rows[0];
+    if (approval.status !== "pending" || new Date(approval.expires_at).getTime() <= Date.now()) {
+      if (approval.status === "pending") {
+        await client.query("UPDATE mirin_action_approvals SET status='expired' WHERE id=$1", [id.data]);
+      }
+      await client.query("COMMIT");
+      return res.status(409).json({ error: "Approval request is no longer pending" });
+    }
+    if (approval.requested_by === req.user!.id) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ error: "Independent approval required; requester cannot approve their own action" });
+    }
+    if (String(approval.action_digest).trim() !== parsed.data.action_digest) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "Action digest mismatch; approval is bound to the original request" });
+    }
+    const updated = await client.query(
+      `UPDATE mirin_action_approvals
+       SET status=$2,reviewed_by=$3,review_note=$4,reviewed_at=now()
+       WHERE id=$1 AND status='pending'
+       RETURNING id,status,action_digest,risk_tier,reviewed_at`,
+      [id.data, parsed.data.decision, req.user!.id, parsed.data.note]
+    );
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5)",
+      [req.user!.id, `mirin.approval.${parsed.data.decision}`, "mirin_action_approval", id.data,
+       { action_digest: parsed.data.action_digest }]
+    );
+    await client.query("COMMIT");
+    return res.json({ approval: updated.rows[0], execution_authorized: false,
+      next_step: parsed.data.decision === "approved" ? "SEPARATE_EXECUTOR_MUST_REVALIDATE_DIGEST_AND_POLICY" : "ACTION_REJECTED" });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    return res.status(500).json({ error: "Approval decision could not be recorded" });
+  } finally {
+    client.release();
+  }
+});
+
 const baemooConversationSchema = z.object({
   title: z.string().trim().min(1).max(120).optional()
 });

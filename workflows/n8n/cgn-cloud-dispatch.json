@@ -6,7 +6,9 @@
         "httpMethod": "POST",
         "path": "9fd6b27f-598d-4827-8d2b-86a298c1fb83",
         "responseMode": "lastNode",
-        "options": {}
+        "options": {
+          "rawBody": true
+        }
       },
       "id": "cloud-webhook",
       "name": "Receive signed job",
@@ -21,7 +23,7 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const signature = $json.headers?.[\"x-cgn-signature\"];\nif (typeof signature !== \"string\" || !/^(sha256=)?[a-f0-9]{64}$/i.test(signature)) throw new Error(\"Missing or invalid signature format\");\nif (!$json.body || typeof $json.body !== \"object\" || Array.isArray($json.body)) throw new Error(\"Invalid job envelope\");\nreturn { json: { signature, body: $json.body } };"
+        "jsCode": "const signature = $json.headers?.[\"x-cgn-signature\"] ?? $json.headers?.[\"X-CGN-Signature\"];\nif (typeof signature !== \"string\" || !/^(sha256=)?[a-f0-9]{64}$/i.test(signature)) throw new Error(\"Missing or invalid signature format\");\nconst rawBody = (await this.helpers.getBinaryDataBuffer(0, \"data\")).toString(\"utf8\");\nlet body;\ntry { body = JSON.parse(rawBody); } catch { throw new Error(\"Invalid raw JSON job envelope\"); }\nif (!body || typeof body !== \"object\" || Array.isArray(body)) throw new Error(\"Invalid job envelope\");\nif (typeof body.job_id !== \"string\" || typeof body.project_id !== \"string\" || typeof body.job_type !== \"string\" || typeof body.idempotency_key !== \"string\" || typeof body.payload !== \"object\" || body.payload === null || Array.isArray(body.payload)) throw new Error(\"Incomplete job envelope\");\nreturn { json: { signature, body, rawBody } };"
       },
       "id": "cloud-check",
       "name": "Check envelope",
@@ -35,7 +37,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://izegvdqxufqcovvazgks.supabase.co/functions/v1/cgn-ai-center-free/api/v1/workers/dispatch",
+        "url": "={{ $vars.CGN_AI_CENTER_DISPATCH_URL }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -48,7 +50,7 @@
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify($json.body) }}",
+        "body": "={{ $json.rawBody }}",
         "options": {
           "timeout": 12000
         }

@@ -1,12 +1,14 @@
 {
-  "name": "CGN Job Loop Starter",
+  "name": "CGN Job Loop | Verified dispatch",
   "nodes": [
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "cgn-job",
         "responseMode": "onReceived",
-        "options": {}
+        "options": {
+          "rawBody": true
+        }
       },
       "id": "cgn-trigger",
       "name": "Receive queued job",
@@ -20,34 +22,51 @@
     },
     {
       "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const signature = $json.headers?.[\"x-cgn-signature\"] ?? $json.headers?.[\"X-CGN-Signature\"];\nif (typeof signature !== \"string\" || !/^(sha256=)?[a-f0-9]{64}$/i.test(signature)) throw new Error(\"Missing or invalid signature format\");\nconst rawBody = (await this.helpers.getBinaryDataBuffer(0, \"data\")).toString(\"utf8\");\nlet body;\ntry { body = JSON.parse(rawBody); } catch { throw new Error(\"Invalid raw JSON job envelope\"); }\nif (!body || typeof body !== \"object\" || Array.isArray(body)) throw new Error(\"Invalid job envelope\");\nif (typeof body.job_id !== \"string\" || typeof body.project_id !== \"string\" || typeof body.job_type !== \"string\" || typeof body.idempotency_key !== \"string\" || typeof body.payload !== \"object\" || body.payload === null || Array.isArray(body.payload)) throw new Error(\"Incomplete job envelope\");\nreturn { json: { signature, body, rawBody } };"
+      },
+      "id": "verify-envelope-shape",
+      "name": "Validate signed envelope",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
         "method": "POST",
-        "url": "={{ ({ \"cgnmeta.sync_products\": $env.CGN_META_WORKER_URL, \"cgnmeta.create_affiliate_links\": $env.CGN_META_WORKER_URL, \"cgnmeta.draft_campaign\": $env.CGN_META_WORKER_URL, \"cgnflow.create_film\": $env.CGN_FLOW_WORKER_URL, \"cgnreel.render_reel\": $env.CGN_REEL_WORKER_URL, \"feline.create_episode\": $env.FELINE_UNIVERSE_WORKER_URL })[$json.job_type] || $env.CGN_WORKER_WEBHOOK_URL }}",
+        "url": "http://cgn-ai-center:3000/api/v1/workers/dispatch",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "X-CGN-Signature",
-              "value": "={{ $env.CGN_WORKER_SIGNATURE }}"
+              "value": "={{ $json.signature }}"
             }
           ]
         },
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify($json) }}",
+        "body": "={{ $json.rawBody }}",
         "options": {
-          "timeout": 30000
+          "timeout": 15000
         }
       },
-      "id": "dispatch-worker",
-      "name": "Dispatch to worker",
+      "id": "verified-dispatch",
+      "name": "AI Center verifies HMAC and stored job",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        500,
+        740,
         300
       ],
-      "notes": "Routes each signed CGN job to its domain worker. Workers durably spool the job and return 202 immediately; each worker sends the signed completion callback to AI Center."
+      "notes": "Do not dispatch directly to a domain worker. AI Center verifies the HMAC, loads the persisted job, checks the complete envelope and routes only allow-listed job types.",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
     }
   ],
   "connections": {
@@ -55,7 +74,18 @@
       "main": [
         [
           {
-            "node": "Dispatch to worker",
+            "node": "Validate signed envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate signed envelope": {
+      "main": [
+        [
+          {
+            "node": "AI Center verifies HMAC and stored job",
             "type": "main",
             "index": 0
           }
@@ -67,7 +97,7 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "cgn-job-loop-starter-v1",
+  "versionId": "cgn-job-loop-verified-v2",
   "meta": {
     "templateCredsSetupCompleted": false
   },

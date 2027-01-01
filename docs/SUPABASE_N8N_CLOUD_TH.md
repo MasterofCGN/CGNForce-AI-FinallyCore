@@ -12,11 +12,18 @@ n8n Cloud เข้าถึงชื่อบริการภายใน Doc
 
 ใน environment ส่วนตัวของ CGN AI Center ตั้งค่า `SUPABASE_URL` เป็น URL ของโปรเจกต์ และ `SUPABASE_SERVICE_ROLE_KEY` เป็นคีย์ฝั่งเซิร์ฟเวอร์ของโปรเจกต์ ตั้ง `CGN_WEBHOOK_SECRET`, `N8N_WEBHOOK_SECRET` และ `CGN_WORKER_SIGNATURE` เป็นค่าสุ่มแยกกันอย่างน้อย 32 ตัวอักษร เก็บค่าเดียวกันในบริการที่ต้องตรวจลายเซ็นตาม Docker Compose ห้ามใส่คีย์ลง GitHub หรือแอปไคลเอนต์
 
+## n8n แบบ Docker ในเครื่อง / Self-hosted
+
+- Import `workflows/n8n/cgn-job-loop.json` เป็น draft สำหรับ Compose ใน repository นี้
+- Webhook path คือ `/webhook/cgn-job`; node ส่งต่อไปยัง `http://cgn-ai-center:3000/api/v1/workers/dispatch` ผ่าน private Docker network
+- Compose กำหนด URL ของ worker ทั้ง 4 ตัวใน AI Center ให้อัตโนมัติ และ workflow retry การ dispatch ที่ล้มเหลวชั่วคราว 5 ครั้ง
+- ห้ามเปลี่ยน node ให้ยิงไปยัง domain worker โดยตรง เพราะ AI Center ต้องตรวจ HMAC และตรวจ envelope กับแถว `public.jobs` ก่อน dispatch
+
 ## n8n Cloud
 
 1. เข้า https://cgnworkflow.app.n8n.cloud/ ด้วยบัญชีที่มีสิทธิ์จัดการเวิร์กโฟลว์
 2. Import `workflows/n8n/cgn-cloud-dispatch.json` เป็น draft
-3. กำหนด `CGN_AI_CENTER_DISPATCH_URL` ใน n8n Variables ให้เป็น HTTPS URL ของ CGN AI Center ตามด้วย `/api/v1/workers/dispatch` หากแผนของคุณไม่มี Variables ให้ใส่ URL นี้ตรงช่อง URL ของ node **Forward to CGN AI Center**
+3. กำหนดตัวแปร `CGN_AI_CENTER_DISPATCH_URL` ในหน้า Variables ของ n8n (ต้องใช้แผนที่รองรับ Variables เช่น Cloud Pro/Enterprise) โดยใส่ HTTPS URL ของ CGN AI Center ตามด้วย `/api/v1/workers/dispatch` เวิร์กโฟลว์อ่านค่าด้วย expression `$vars.CGN_AI_CENTER_DISPATCH_URL` หากแผนไม่มี Variables ให้ใส่ HTTPS URL จริงลงในช่อง URL ของ node **Forward to CGN AI Center** โดยตรงก่อน Import/Activate และอย่าใส่ secret ใน URL
 4. Publish เวิร์กโฟลว์ แล้วตรวจ Production URL ของ webhook ให้ตรงกับ `CGN_N8N_CLOUD_WEBHOOK_URL`
 5. คัดลอกค่าที่ไม่เป็นความลับจาก `.env.cgn-cloud.example` ไปยัง `.env` ส่วนตัวของเซิร์ฟเวอร์ ตั้งค่า worker URLs ตาม Compose เดิม และตรวจว่า CGN AI Center ติดต่อ worker ได้
 

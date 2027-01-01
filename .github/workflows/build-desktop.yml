@@ -1,11 +1,8 @@
 name: Build Windows Desktop
 on:
   push:
-    branches: [main, cgn/fullsystem-hardening, release/reconcile-packaging]
-    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "desktop-app/**", "scripts/build-desktop.ps1", "scripts/generate-brand-assets.py", ".github/workflows/build-desktop.yml"]
-  pull_request:
-    branches: [main]
-    paths: ["apps/control-panel/**", "apps/baemoo-ai/**", "desktop-app/**", "scripts/build-desktop.ps1", ".github/workflows/build-desktop.yml"]
+    tags:
+      - "v*"
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

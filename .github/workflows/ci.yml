@@ -144,6 +144,58 @@ jobs:
           if (!login.ok) throw new Error("Artifact Hub owner login failed: HTTP " + login.status);
           const session = await login.json();
           const headers = { authorization: "Bearer " + session.token, "content-type": "application/json" };
+          const approvalResponse = await fetch(base + "/api/mirin/approvals", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              action_type: "deploy.service",
+              target: "staging-api",
+              environment: "staging",
+              payload: { version: "ci-smoke-test" }
+            })
+          });
+          if (approvalResponse.status !== 201) throw new Error("MIRIN approval request failed: HTTP " + approvalResponse.status);
+          const approvalResult = await approvalResponse.json();
+          const approval = approvalResult.approval;
+          if (!approval?.id || !/^[a-f0-9]{64}$/.test(approval.action_digest) || approvalResult.execution_authorized !== false) {
+            throw new Error("MIRIN approval request did not return a digest-bound, non-executable approval");
+          }
+          const approvalQueueResponse = await fetch(base + "/api/mirin/approvals", { headers });
+          if (!approvalQueueResponse.ok) throw new Error("MIRIN approval queue failed: HTTP " + approvalQueueResponse.status);
+          const approvalQueue = await approvalQueueResponse.json();
+          const queuedApproval = approvalQueue.approvals.find((item) => item.id === approval.id);
+          if (!queuedApproval || queuedApproval.payload?.version !== "ci-smoke-test") {
+            throw new Error("MIRIN approval queue did not expose the persisted review payload");
+          }
+          const selfApproval = await fetch(base + "/api/mirin/approvals/" + approval.id + "/decision", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ action_digest: approval.action_digest, decision: "approved", note: "CI self-approval denial test" })
+          });
+          if (selfApproval.status !== 403) throw new Error("MIRIN must reject requester self-approval; received HTTP " + selfApproval.status);
+          const secretPayload = await fetch(base + "/api/mirin/approvals", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              action_type: "deploy.service",
+              target: "staging-api",
+              environment: "staging",
+              payload: { api_key: "credential-field-must-be-rejected" }
+            })
+          });
+          if (secretPayload.status !== 400) throw new Error("MIRIN must reject credential-like approval payloads; received HTTP " + secretPayload.status);
+          const blockedProduction = await fetch(base + "/api/mirin/approvals", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              action_type: "delete.database",
+              target: "production-db",
+              environment: "production",
+              payload: { database: "primary" }
+            })
+          });
+          if (blockedProduction.status !== 403) throw new Error("MIRIN must block destructive production actions; received HTTP " + blockedProduction.status);
+          console.log("PASS MIRIN digest-bound approval persistence, reviewer payload, self-approval denial, secret rejection and production block");
           const created = await fetch(base + "/api/baemoo/conversations", {
             method: "POST",
             headers,

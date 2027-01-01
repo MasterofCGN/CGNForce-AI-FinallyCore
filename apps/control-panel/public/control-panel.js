@@ -576,6 +576,7 @@
       stateNode.textContent = result.execution_ready ? "RUNTIME CONFIGURED" : "RUNTIME GATED";
       stateNode.title = "Policy " + result.policy_version + " · " + result.orchestration;
       $("#mirin-command-message").textContent = "MIRIN Governance เชื่อมต่อแล้ว · " + result.core_governance_profiles.length + " core profiles";
+      void loadMirinApprovals();
     } catch (error) {
       stateNode.textContent = "API ยังไม่พร้อม";
       $("#mirin-command-message").textContent = error.message + " · ตรวจสอบว่า API Base URL ชี้ไปยัง Artifact Hub";
@@ -618,12 +619,80 @@
         (cards || '<div class="empty-state compact">ไม่พบ Specialist ที่ตรงกับคำสั่ง</div>') +
         '<p class="security-note">โหมด Planning เท่านั้น · ' + escapeHtml(result.next_step) + '</p>';
       $("#mirin-command-message").textContent = result.policy_blocked ? "คำสั่งถูกบล็อกโดย Governance" : result.approval_required ? "ต้องได้รับอนุมัติก่อนดำเนินการ" : "วิเคราะห์เสร็จแล้ว · ยังไม่มีการส่งงานหรือเปลี่ยนสถานะระบบ";
+      if (result.approval_required && payload.action) {
+        const request = { action_type: payload.action.action_type, target: payload.action.target, environment: payload.action.environment, payload: payload.action.payload };
+        const approval = await api("/api/mirin/approvals", { method: "POST", body: JSON.stringify(request) });
+        $("#mirin-command-message").textContent = "Approval Request " + approval.approval.status + " · Digest-bound · รอผู้ดูแลคนอื่นพิจารณา";
+        void loadMirinApprovals();
+      }
     } catch (error) {
       $("#mirin-command-message").textContent = error.message;
       $("#mirin-command-result").textContent = "MIRIN ไม่สามารถประเมินคำสั่งได้";
       showToast(error.message, "error");
     } finally {
       submit.disabled = false;
+    }
+  }
+
+  async function loadMirinApprovals() {
+    const container = $("#mirin-approvals");
+    if (!container) return;
+    if (!token()) {
+      container.innerHTML = '<div class="empty-state compact">เชื่อมต่อ Access Token ก่อนดู Approval Queue</div>';
+      return;
+    }
+    try {
+      const result = await api("/api/mirin/approvals");
+      const approvals = Array.isArray(result.approvals) ? result.approvals : [];
+      if (!approvals.length) {
+        container.innerHTML = '<div class="empty-state compact">ไม่มีรายการอนุมัติ</div>';
+        return;
+      }
+      container.innerHTML = approvals.map((item) => {
+        const pending = item.status === "pending";
+        const digest = String(item.action_digest || "");
+        return '<article class="mirin-approval-row"><div class="mirin-approval-main"><div><strong>' +
+          escapeHtml(item.action_type) + '</strong><small>' + escapeHtml(item.target) + ' · ' +
+          escapeHtml(item.environment) + ' · ' + escapeHtml(item.risk_tier) + '</small></div>' +
+          '<span class="status-pill ' + escapeHtml(item.status) + '">' + escapeHtml(item.status) + '</span></div>' +
+          '<div class="mirin-approval-meta"><span>ผู้ร้องขอ: ' + escapeHtml(item.requester_email) +
+          '</span><span>หมดอายุ: ' + escapeHtml(formatDate(item.expires_at)) + '</span></div>' +
+          '<code class="mirin-approval-digest">' + escapeHtml(digest) + '</code>' +
+          '<details class="mirin-approval-payload"><summary>ตรวจสอบ Payload ที่ผูกกับ Digest</summary><pre>' +
+          escapeHtml(JSON.stringify(item.payload ?? {}, null, 2)) + '</pre></details>' +
+          (item.review_note ? '<p class="security-note">' + escapeHtml(item.review_note) + '</p>' : '') +
+          (pending ? '<div class="mirin-approval-actions"><button type="button" class="secondary-button" data-mirin-approval="' +
+            escapeHtml(item.id) + '" data-digest="' + escapeHtml(digest) + '" data-decision="rejected">ปฏิเสธ</button>' +
+            '<button type="button" class="primary-button" data-mirin-approval="' + escapeHtml(item.id) +
+            '" data-digest="' + escapeHtml(digest) + '" data-decision="approved">อนุมัติ</button></div>' : '') +
+          '</article>';
+      }).join("");
+    } catch (error) {
+      container.innerHTML = '<div class="empty-state compact">' + escapeHtml(error.message) +
+        ' · ต้องใช้สิทธิ์ Owner/Admin</div>';
+    }
+  }
+
+  async function decideMirinApproval(button) {
+    const id = button.dataset.mirinApproval;
+    const digest = button.dataset.digest;
+    const decision = button.dataset.decision;
+    if (!id || !digest || !["approved", "rejected"].includes(decision)) return;
+    if (!window.confirm((decision === "approved" ? "ยืนยันอนุมัติ" : "ยืนยันปฏิเสธ") +
+        " รายการนี้? การอนุมัติไม่สั่งรัน Action อัตโนมัติ")) return;
+    const note = window.prompt("หมายเหตุการพิจารณา (ไม่บังคับ)", "") ?? null;
+    if (note === null) return;
+    button.disabled = true;
+    try {
+      await api("/api/mirin/approvals/" + encodeURIComponent(id) + "/decision", {
+        method: "POST",
+        body: JSON.stringify({ action_digest: digest, decision, note })
+      });
+      showToast(decision === "approved" ? "บันทึกการอนุมัติแล้ว · ยังไม่สั่งรันงาน" : "บันทึกการปฏิเสธแล้ว");
+      await loadMirinApprovals();
+    } catch (error) {
+      showToast(error.message, "error");
+      button.disabled = false;
     }
   }
 
@@ -1159,6 +1228,8 @@
           loadProjects().then(() => openModal("artifact-modal")).catch((error) => showToast(error.message, "error"));
         } else openModal("artifact-modal");
       }
+      const approvalButton = event.target.closest("[data-mirin-approval]");
+      if (approvalButton) void decideMirinApproval(approvalButton);
       const agentToggle = event.target.closest("[data-agent-toggle]");
       if (agentToggle) void toggleWorkforceAgent(agentToggle.dataset.agentToggle, agentToggle.dataset.enabled === "true");
     });
@@ -1216,6 +1287,7 @@
     $("#workforce-form").addEventListener("submit", createWorkforceRun);
     $("#workforce-refresh").addEventListener("click", () => { void loadWorkforce(); void loadMirinStatus(); });
     $("#mirin-command-form").addEventListener("submit", submitMirinCommand);
+    $("#mirin-approvals-refresh")?.addEventListener("click", () => void loadMirinApprovals());
     $("#workforce-cancel-run").addEventListener("click", () => void cancelWorkforceRun());
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") $$(".modal-backdrop:not([hidden])").forEach(closeModal);

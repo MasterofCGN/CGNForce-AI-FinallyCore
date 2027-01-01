@@ -67,6 +67,10 @@ services:
       N8N_WEBHOOK_URL: ${CGN_N8N_CLOUD_WEBHOOK_URL:-http://n8n:5678/webhook/cgn-job}
       ARTIFACT_HUB_URL: http://artifact-hub:3001
       CGN_INTERNAL_AUTH_SECRET: ${CGN_INTERNAL_AUTH_SECRET:-}
+      CGN_META_WORKER_URL: http://cgnmeta-auto-bot:8080/jobs
+      CGN_FLOW_WORKER_URL: http://cgnflow-auto-gen:8080/jobs
+      CGN_REEL_WORKER_URL: http://cgnreel-auto-bot:8080/jobs
+      FELINE_UNIVERSE_WORKER_URL: http://feline-universe:8080/jobs
     ports:
       - "${CGN_BIND_HOST:-127.0.0.1}:${CGN_AI_CENTER_PORT:-3000}:3000"
     healthcheck:
@@ -233,6 +237,7 @@ services:
       N8N_RUNNERS_ENABLED: "true"
       CGN_WORKER_WEBHOOK_URL: ${CGN_WORKER_WEBHOOK_URL:-}
       CGN_WORKER_SIGNATURE: ${CGN_WORKER_SIGNATURE:-}
+      CGN_AI_CENTER_DISPATCH_URL: http://cgn-ai-center:3000/api/v1/workers/dispatch
       CGN_META_WORKER_URL: http://cgnmeta-auto-bot:8080/jobs
       CGN_FLOW_WORKER_URL: http://cgnflow-auto-gen:8080/jobs
       CGN_REEL_WORKER_URL: http://cgnreel-auto-bot:8080/jobs

@@ -591,3 +591,20 @@ select.form-input { appearance: auto; }
 .mirin-agent-row small { overflow-wrap: anywhere; }
 .mirin-agent-rank { color: var(--cyan); font: 12px "IBM Plex Mono", monospace; }
 @media (max-width: 760px) { .mirin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .form-three { grid-template-columns: 1fr; } .mirin-command-panel { padding: 14px; } .mirin-agent-row { align-items: flex-start; flex-wrap: wrap; } }
+
+
+.mirin-approval-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:26px 0 10px;padding-top:20px;border-top:1px solid var(--stroke)}
+.mirin-approval-heading h3{margin:4px 0 0;font-size:18px}
+.mirin-approvals{display:grid;gap:10px;margin-top:12px}
+.mirin-approval-row{padding:15px;border:1px solid var(--stroke);border-radius:10px;background:rgba(7,18,30,.58)}
+.mirin-approval-main,.mirin-approval-meta,.mirin-approval-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mirin-approval-main strong{display:block;font-size:13px}
+.mirin-approval-main small,.mirin-approval-meta{color:var(--muted);font-size:11px}
+.mirin-approval-meta{flex-wrap:wrap;margin:10px 0}
+.mirin-approval-digest{display:block;overflow-wrap:anywhere;padding:8px;border:1px solid var(--stroke);border-radius:6px;color:var(--cyan);font-size:10px;background:rgba(0,0,0,.18)}
+.mirin-approval-actions{justify-content:flex-end;margin-top:12px}
+.mirin-approval-actions button{min-height:34px;padding:7px 12px}
+.mirin-approval-payload{margin-top:10px;border:1px solid var(--stroke);border-radius:8px;padding:10px;background:rgba(0,0,0,.14)}
+.mirin-approval-payload summary{cursor:pointer;color:var(--cyan);font-size:12px;font-weight:600}
+.mirin-approval-payload pre{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;color:var(--text);font:11px/1.5 "IBM Plex Mono",monospace}
+@media(max-width:640px){.mirin-approval-main{align-items:flex-start;flex-direction:column}.mirin-approval-actions{justify-content:stretch}.mirin-approval-actions button{flex:1}}
