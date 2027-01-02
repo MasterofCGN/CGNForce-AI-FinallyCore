@@ -197,3 +197,8 @@ Backups contain a PostgreSQL custom-format dump, an n8n persistent-volume archiv
 
 
 The AI runtime PowerShell probe is intentionally not run during ordinary CI. It requires a real HTTPS provider, explicit provider-data approval and a valid key. Persistent worker activation additionally requires `-EnableWorker -ConfirmWorkerActivation`; do not use those switches until the owner approves provider data handling and the provider probe succeeds.
+
+
+### Tool Broker (allowlisted utility runtime)
+
+The internal `@cgn/tool-broker` service exposes only four deterministic operations (`text.analyze`, `json.validate`, `sha256.digest`, `url.parse`) through the authenticated Artifact Hub endpoint `POST /api/tools/execute`. It runs privately in a hardened, resource-limited container. It does not execute shell commands or arbitrary model-generated code. Configure a random `CGN_TOOL_BROKER_SECRET` of at least 32 characters in the server-side `.env`; the broker has no published host port. See `apps/tool-broker/README.md`.
