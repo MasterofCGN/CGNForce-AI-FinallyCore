@@ -2,6 +2,7 @@ import http from "node:http";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { URL } from "node:url";
+import { parseDevices } from "./adb.mjs";
 
 const execFileAsync = promisify(execFile);
 const host = process.env.MULTIPHONE_HOST || "127.0.0.1";
@@ -33,13 +34,6 @@ function rateAllowed(ip) {
 async function adb(args, timeout = 10_000) {
   const { stdout } = await execFileAsync(adbPath, args, { timeout, maxBuffer: 1024 * 1024, windowsHide: true });
   return stdout.trim();
-}
-export function parseDevices(output) {
-  return output.split(/\r?\n/).slice(1).filter(Boolean).map((line) => {
-    const [serial, state, ...details] = line.trim().split(/\s+/);
-    const attributes = Object.fromEntries(details.map((item) => { const index = item.indexOf(":"); return index > 0 ? [item.slice(0, index), item.slice(index + 1)] : [item, ""]; }));
-    return { serial, state, product: attributes.product || null, model: attributes.model?.replaceAll("_", " ") || null, device: attributes.device || null, transportId: attributes.transport_id || null };
-  });
 }
 async function inspectDevice(serial) {
   if (!/^[A-Za-z0-9._:-]{1,128}$/.test(serial)) throw new Error("Invalid device serial");
