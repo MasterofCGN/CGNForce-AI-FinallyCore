@@ -153,3 +153,36 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important; }
 }
+
+
+.job-media-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:14px;
+  margin:12px 0 20px;
+}
+.job-media-card {
+  display:grid;
+  gap:12px;
+  min-width:0;
+  padding:14px;
+  border:1px solid var(--cgn-border);
+  border-radius:13px;
+  background:rgba(7,12,29,.72);
+}
+.job-media-card>strong { color:var(--cgn-text);font-size:13px; }
+.job-media-actions { display:flex;align-items:center;gap:10px;flex-wrap:wrap; }
+.job-media-actions button { cursor:pointer; }
+.job-media-actions button:disabled { opacity:.55;cursor:wait; }
+.job-media-preview {
+  display:block;
+  width:100%;
+  max-height:420px;
+  object-fit:contain;
+  border-radius:10px;
+  background:#030611;
+}
+@media(max-width:760px) {
+  .job-media-grid { grid-template-columns:1fr; }
+  .job-media-card { padding:11px; }
+}
