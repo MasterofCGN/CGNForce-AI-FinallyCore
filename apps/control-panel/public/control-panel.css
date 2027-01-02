@@ -616,3 +616,11 @@ select.form-input { appearance: auto; }
 .install-app-button[hidden] { display:none; }
 .install-app-button:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
 @media(max-width:560px) { .install-app-button { min-height:34px; padding:0 9px; font-size:10px; } }
+
+
+/* Consistent SVG icon system for module navigation, cards and workflows */
+.nav-icon svg { display:block; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.module-nav .nav-icon svg { width:15px; height:15px; }
+.module-badge svg { display:block; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.workflow-module-icon { display:grid; width:30px; height:30px; flex:0 0 30px; place-items:center; border:1px solid var(--stroke-bright); border-radius:8px; color:var(--cyan); background:rgba(41,164,190,.08); }
+.workflow-module-icon svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
