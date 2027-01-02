@@ -21,7 +21,7 @@ function Get-EnvValue {
     return $line.Substring($Key.Length + 1).Trim().Trim('"').Trim("'")
 }
 
-if (-not (Test-Path ".env")) { throw "Missing .env. Run scripts/install-windows.ps1 first." }
+if (-not (Test-Path ".env" -PathType Leaf)) { throw "Missing .env. Run scripts/install-windows.ps1 first." }
 if (-not (Test-Path $Destination)) {
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
 }
@@ -42,7 +42,7 @@ for ($attempt = 0; $attempt -lt 45; $attempt++) {
 }
 if (-not $dbReady) { throw "PostgreSQL did not become ready; inspect docker compose logs artifact-db." }
 
-$timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$timestamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
 $backupPath = Join-Path (Resolve-Path $Destination).Path $timestamp
 New-Item -ItemType Directory -Path $backupPath -Force | Out-Null
 
@@ -56,24 +56,46 @@ $inspect = $inspectJson | ConvertFrom-Json
 $n8nMount = $inspect[0].Mounts | Where-Object { $_.Destination -eq "/home/node/.n8n" -and $_.Type -eq "volume" } | Select-Object -First 1
 if (-not $n8nMount -or -not $n8nMount.Name) { throw "Could not identify the n8n persistent volume." }
 
+$servicesToQuiesce = @(
+    "artifact-hub",
+    "cgn-ai-center",
+    "cgnmeta-auto-bot",
+    "cgnflow-auto-gen",
+    "cgnreel-auto-bot",
+    "feline-universe",
+    "n8n"
+)
+$runningServices = @(& docker compose ps --services --filter status=running)
+if ($LASTEXITCODE -ne 0) { throw "Could not enumerate running Compose services before backup." }
+$quiescedServices = @($servicesToQuiesce | Where-Object { $_ -in $runningServices })
 $containerDump = "/tmp/cgn-backup-$timestamp.dump"
-Invoke-Docker @("compose", "exec", "-T", "artifact-db", "pg_dump", "-U", $dbUser, "-d", $dbName, "-Fc", "-f", $containerDump)
-Invoke-Docker @("cp", "${dbId}:$containerDump", (Join-Path $backupPath "artifact-db.dump"))
-Invoke-Docker @("compose", "exec", "-T", "artifact-db", "rm", "-f", $containerDump)
-
-Invoke-Docker @("compose", "stop", "n8n")
-try {
-    Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data:ro", "-v", "$($backupPath):/backup", "alpine:3.20", "tar", "-czf", "/backup/n8n-data.tar.gz", "-C", "/data", ".")
-} finally {
-    Invoke-Docker @("compose", "start", "n8n")
-}
-
 $databaseDumpPath = Join-Path $backupPath "artifact-db.dump"
 $n8nArchivePath = Join-Path $backupPath "n8n-data.tar.gz"
-foreach ($filePath in @($databaseDumpPath, $n8nArchivePath)) {
-    if (-not (Test-Path $filePath -PathType Leaf) -or (Get-Item $filePath).Length -le 0) {
-        throw "Backup output is missing or empty: $filePath"
+
+try {
+    if ($quiescedServices.Count -gt 0) {
+        Write-Host ("Quiescing application writers for a consistent snapshot: " + ($quiescedServices -join ", ")) -ForegroundColor Yellow
+        Invoke-Docker (@("compose", "stop") + $quiescedServices)
     }
+
+    Invoke-Docker @("compose", "exec", "-T", "artifact-db", "pg_dump", "-U", $dbUser, "-d", $dbName, "-Fc", "-f", $containerDump)
+    Invoke-Docker @("cp", "${dbId}:$containerDump", $databaseDumpPath)
+    Invoke-Docker @("compose", "exec", "-T", "artifact-db", "rm", "-f", $containerDump)
+
+    Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data:ro", "-v", "$($backupPath):/backup", "alpine:3.20", "tar", "-czf", "/backup/n8n-data.tar.gz", "-C", "/data", ".")
+
+    foreach ($filePath in @($databaseDumpPath, $n8nArchivePath)) {
+        if (-not (Test-Path $filePath -PathType Leaf) -or (Get-Item $filePath).Length -le 0) {
+            throw "Backup output is missing or empty: $filePath"
+        }
+    }
+}
+finally {
+    if ($quiescedServices.Count -gt 0) {
+        Write-Host ("Restarting services that were running before backup: " + ($quiescedServices -join ", ")) -ForegroundColor Yellow
+        Invoke-Docker (@("compose", "start") + $quiescedServices)
+    }
+    & docker compose exec -T artifact-db rm -f $containerDump 2>$null | Out-Null
 }
 
 $appVersion = "unknown"
@@ -99,11 +121,13 @@ $manifest = [ordered]@{
     database_dump = "artifact-db.dump"
     n8n_archive = "n8n-data.tar.gz"
     n8n_volume = $n8nMount.Name
-    n8n_stopped_for_snapshot = $true
+    n8n_stopped_for_snapshot = ($quiescedServices -contains "n8n")
+    snapshot_consistency = "application-writers-stopped-during-postgresql-and-n8n-snapshots"
+    quiesced_services = @($quiescedServices)
     database_sha256 = (Get-FileHash $databaseDumpPath -Algorithm SHA256).Hash
     n8n_sha256 = (Get-FileHash $n8nArchivePath -Algorithm SHA256).Hash
     environment_file_included = [bool]$IncludeEnvironmentFile
-    note = "Keep this backup private. Provider secrets and .env are excluded unless explicitly requested."
+    note = "Keep this backup private. Provider secrets and .env are excluded unless explicitly requested. PostgreSQL and n8n are captured after application writers are stopped; Docker worker queue volumes and external Supabase data are not included."
 }
 $manifestPath = Join-Path $backupPath "manifest.json"
 $manifestTempPath = Join-Path $backupPath "manifest.json.tmp"
