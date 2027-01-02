@@ -425,6 +425,23 @@ export function createApp(options: AppOptions): FastifyInstance {
     });
   });
 
+  app.get("/api/v1/integrations/n8n/health", { preHandler: requireBearerAuth }, async (_request, reply) => {
+    if (!options.n8nWebhookUrl) return reply.send({ configured: false, healthy: false, status: "not_configured" });
+    let healthUrl: URL;
+    try {
+      const webhook = new URL(options.n8nWebhookUrl);
+      if (!["http:", "https:"].includes(webhook.protocol) || webhook.username || webhook.password) throw new Error("Invalid n8n URL");
+      healthUrl = new URL("/healthz", webhook.origin);
+    } catch {
+      return reply.send({ configured: true, healthy: false, status: "invalid_configuration" });
+    }
+    try {
+      const response = await fetch(healthUrl, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3000) });
+      return reply.send({ configured: true, healthy: response.ok, status: response.ok ? "healthy" : "unhealthy", http_status: response.status });
+    } catch {
+      return reply.send({ configured: true, healthy: false, status: "unreachable" });
+    }
+  });
   app.get("/health", async (_request, reply) => {
     const { error } = await options.supabase.from("projects").select("id").limit(1);
     if (error) {
