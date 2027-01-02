@@ -278,8 +278,17 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     }
   }));
   const domainWorkersOnline = domainWorkers.filter((worker) => worker.status === "online").length;
+  const activationBlockers: string[] = [];
+  if (!providerConfigured) activationBlockers.push("provider_not_configured");
+  if (!dataApproved) activationBlockers.push("provider_data_not_approved");
+  if (!workerEnabled) activationBlockers.push("agent_worker_disabled");
+  if (!workerOnline) activationBlockers.push("worker_heartbeat_missing");
+  if (counts.rows[0].active === 0) activationBlockers.push("no_enabled_specialists");
   return res.json({
     registry_ready: true,
+    activation_state: activationBlockers.length === 0 ? "ready" : "blocked",
+    activation_blockers: activationBlockers,
+    workforce_ready: activationBlockers.length === 0,
     worker_enabled: workerEnabled,
     worker_online: workerOnline,
     workers,
