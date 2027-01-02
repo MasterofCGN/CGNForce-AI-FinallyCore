@@ -10,6 +10,7 @@
   const modules = [
     { slug: "cgn-ai-center", name: "CGN AI Center", symbol: "⌘", color: "var(--cyan)" },
     { slug: "artifact-hub", name: "Artifact Hub", symbol: "◈", color: "var(--gold)" },
+    { slug: "tool-broker", name: "CGN Tool Broker", symbol: "⌘", color: "var(--cyan)" },
     { slug: "cgnflow-auto-gen", name: "CGNFlow Auto Gen", symbol: "▶", color: "var(--blue)" },
     { slug: "cgnmeta-auto-bot", name: "CGNMeta Auto Bot", symbol: "↗", color: "var(--magenta)" },
     { slug: "cgnreel-auto-bot", name: "CGNReel Auto Bot", symbol: "▣", color: "var(--cyan)" },
@@ -101,6 +102,7 @@
   const workflowModules = [
     { slug: "cgn-ai-center", name: "CGN AI Center", group: "Orchestration", description: "API gateway, auth, job queue และ webhook callbacks", steps: ["รับคำสั่ง", "ตรวจสอบ/จัดคิว", "ส่งต่อ worker"], path: "apps/cgn-ai-center" },
     { slug: "artifact-hub", name: "Artifact Hub", group: "Storage", description: "ลงทะเบียน asset แบบ versioned พร้อม SHA-256 และ metadata", steps: ["รับ metadata", "กำหนด version", "ค้นหา asset"], path: "apps/artifact-hub" },
+    { slug: "tool-broker", name: "CGN Tool Broker", group: "Tool Runtime", description: "เครื่องมือ deterministic แบบ allowlist พร้อม audit และ isolated internal network", steps: ["Authenticate", "Validate schema", "Execute allowlisted operation"], path: "apps/tool-broker" },
     { slug: "cgnflow-auto-gen", name: "CGNFlow Auto Gen", group: "Media workflow", description: "สร้างวิดีโอแนวตั้งและงาน film studio", steps: ["AI Scripting", "Scene Gen", "Vertical Render"], path: "workers/cgnflow-auto-gen" },
     { slug: "cgnmeta-auto-bot", name: "CGNMeta Auto Bot", group: "Affiliate workflow", description: "โครง worker สำหรับ affiliate publishing", steps: ["Commission", "Social post", "Product linking"], path: "workers/cgnmeta-auto-bot" },
     { slug: "cgnreel-auto-bot", name: "CGNReel Auto Bot", group: "Media workflow", description: "สร้าง short-form reel และวิดีโอแนวตั้ง", steps: ["Create video", "Cut & effects", "Batch reel"], path: "workers/cgnreel-auto-bot" },
