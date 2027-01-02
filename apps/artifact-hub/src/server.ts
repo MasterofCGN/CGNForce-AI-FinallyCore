@@ -13,7 +13,7 @@ import { buildArtifactListQuery } from "./artifact-query.js";
 import { AGENT_CATALOG, buildSequentialAgentPlan, routeAgentTask } from "./agent-workforce.js";
 import { invokeAgent, readAgentDailyRunLimit, readAgentProviderConfig, validateAgentContext, validateAgentTask } from "./agent-runtime.js";
 import { startAgentWorker } from "./agent-worker.js";
-import { assessMirinAction, assessMirinReleaseGate } from "./mirin-governance.js";
+import { assessMirinAction, assessMirinReleaseGate, createMirinReleaseDigest, verifyAegisAttestation } from "./mirin-governance.js";
 
 const required = ["DATABASE_URL", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"] as const;
 for (const key of required) {
@@ -416,25 +416,69 @@ const mirinReleaseGateSchema = z.object({
   tests_passed: z.boolean(),
   security_reviewed: z.boolean(),
   evidence_digests: z.array(z.string().regex(/^[a-f0-9]{64}$/i)).max(100),
-  aegis_decision: z.enum(["PASS", "CONDITIONAL", "FAIL", "UNVERIFIED"])
+  release_commit: z.string().regex(/^[a-f0-9]{40}$/i),
+  ci_run_id: z.string().regex(/^[0-9]{1,20}$/),
+  aegis_attestation: z.object({
+    release_digest: z.string().regex(/^[a-f0-9]{64}$/i),
+    decision: z.enum(["PASS", "CONDITIONAL", "FAIL"]),
+    reviewer_id: z.string().trim().min(3).max(120),
+    issued_at: z.string().datetime(),
+    signature: z.string().regex(/^[a-f0-9]{64}$/i)
+  }).optional()
 });
 
 app.post("/api/mirin/release-gate", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
   const parsed = mirinReleaseGateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  const gate = assessMirinReleaseGate({
+  const releaseEvidence = {
     buildPassed: parsed.data.build_passed,
     testsPassed: parsed.data.tests_passed,
     securityReviewed: parsed.data.security_reviewed,
     evidenceDigests: parsed.data.evidence_digests,
-    aegisDecision: parsed.data.aegis_decision
-  });
+    releaseCommit: parsed.data.release_commit,
+    ciRunId: parsed.data.ci_run_id
+  };
+  const releaseDigest = createMirinReleaseDigest(releaseEvidence);
+  let aegisDecision: "PASS" | "CONDITIONAL" | "FAIL" | "UNVERIFIED" = "UNVERIFIED";
+  let aegisReviewerId: string | null = null;
+  let aegisAttestationVerified = false;
+  if (parsed.data.aegis_attestation) {
+    const verification = verifyAegisAttestation({
+      releaseDigest: parsed.data.aegis_attestation.release_digest,
+      decision: parsed.data.aegis_attestation.decision,
+      reviewerId: parsed.data.aegis_attestation.reviewer_id,
+      issuedAt: parsed.data.aegis_attestation.issued_at,
+      signature: parsed.data.aegis_attestation.signature
+    }, releaseDigest, process.env.AEGIS_PRIME_SHARED_SECRET ?? "");
+    if (!verification.verified) {
+      return res.status(403).json({
+        error: "aegis_attestation_invalid",
+        reason: verification.reason,
+        release_digest: releaseDigest
+      });
+    }
+    aegisDecision = verification.decision;
+    aegisReviewerId = verification.reviewerId;
+    aegisAttestationVerified = true;
+  }
+  const gate = assessMirinReleaseGate({ ...releaseEvidence, aegisDecision });
   await log(req.user!.id, "mirin.release_gate.evaluated", "release_gate", undefined, {
     status: gate.status,
+    release_digest: releaseDigest,
+    release_commit: parsed.data.release_commit,
+    ci_run_id: parsed.data.ci_run_id,
     evidence_count: parsed.data.evidence_digests.length,
-    aegis_decision: parsed.data.aegis_decision
+    aegis_attestation_verified: aegisAttestationVerified,
+    aegis_reviewer_id: aegisReviewerId,
+    aegis_decision: aegisDecision
   });
-  return res.json({ policy_version: "mirin-governance-v2", ...gate });
+  return res.json({
+    policy_version: "mirin-governance-v2",
+    release_digest: releaseDigest,
+    aegis_attestation_verified: aegisAttestationVerified,
+    aegis_reviewer_id: aegisReviewerId,
+    ...gate
+  });
 });
 
 const mirinApprovalRequestSchema = z.object({
