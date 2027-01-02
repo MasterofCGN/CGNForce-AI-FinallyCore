@@ -43,6 +43,7 @@ try {
     throw "Backup manifest is not valid JSON: $($_.Exception.Message)"
 }
 if ($manifest.product -ne "CGNForce AI FinallyCore") { throw "Backup manifest belongs to a different product." }
+if ([string]$manifest.backup_id -notmatch "^[0-9a-fA-F-]{36}$") { throw "Backup manifest has an invalid backup ID." }
 if ($manifest.database_dump -ne "artifact-db.dump" -or $manifest.n8n_archive -ne "n8n-data.tar.gz") {
     throw "Backup manifest file contract does not match this restore script."
 }
@@ -62,7 +63,7 @@ if ($manifest.database -ne $dbName) {
 }
 
 Invoke-Docker @("compose", "version")
-Invoke-Docker @("run", "--rm", "-v", "$($backupPath):/backup:ro", "alpine:3.20", "tar", "-tzf", "/backup/n8n-data.tar.gz")
+Invoke-Docker @("run", "--rm", "-v", "$($backupPath):/backup:ro", "alpine:3.20", "sh", "-lc", "tar -tzf /backup/n8n-data.tar.gz > /dev/null")
 
 Invoke-Docker @("compose", "up", "-d", "artifact-db", "n8n")
 $dbReady = $false
