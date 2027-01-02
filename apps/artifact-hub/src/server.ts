@@ -227,6 +227,8 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
   }
   const workerEnabled = process.env.AI_AGENT_WORKER_ENABLED === "true";
   const dataApproved = process.env.AI_PROVIDER_DATA_APPROVED === "true";
+  const heartbeatThresholdSeconds = 45;
+  const now = Date.now();
   const workers = workerRows.rows.map((worker: {
     worker_id: string;
     status: "idle" | "busy" | "stopping";
@@ -234,13 +236,24 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     started_at: string;
     last_seen_at: string;
     updated_at: string;
-  }) => ({
-    ...worker,
-    effective_status: Date.now() - new Date(worker.last_seen_at).getTime() <= 45000 ? worker.status : "offline"
-  }));
-  const workerOnline = workers.some((worker: { effective_status: string }) =>
-    worker.effective_status === "idle" || worker.effective_status === "busy"
-  );
+  }) => {
+    const lastSeen = new Date(worker.last_seen_at).getTime();
+    const heartbeatAgeSeconds = Number.isFinite(lastSeen)
+      ? Math.max(0, Math.floor((now - lastSeen) / 1000))
+      : null;
+    const effectiveStatus = heartbeatAgeSeconds !== null && heartbeatAgeSeconds <= heartbeatThresholdSeconds
+      ? worker.status
+      : "offline";
+    return {
+      ...worker,
+      heartbeat_age_seconds: heartbeatAgeSeconds,
+      effective_status: effectiveStatus,
+      heartbeat_healthy: effectiveStatus === "idle" || effectiveStatus === "busy"
+    };
+  });
+  const onlineWorkers = workers.filter((worker: { heartbeat_healthy: boolean }) => worker.heartbeat_healthy);
+  const staleWorkers = workers.filter((worker: { effective_status: string }) => worker.effective_status === "offline");
+  const workerOnline = onlineWorkers.length > 0;
   const domainWorkerDefinitions = [
     { slug: "cgnmeta-auto-bot", env: "CGN_META_WORKER_HEALTH_URL" },
     { slug: "cgnflow-auto-gen", env: "CGN_FLOW_WORKER_HEALTH_URL" },
@@ -270,6 +283,13 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     worker_enabled: workerEnabled,
     worker_online: workerOnline,
     workers,
+    heartbeat: {
+      threshold_seconds: heartbeatThresholdSeconds,
+      online_workers: onlineWorkers.length,
+      stale_workers: staleWorkers.length,
+      latest_seen_at: workers[0]?.last_seen_at ?? null,
+      health: workerOnline ? "healthy" : "offline"
+    },
     provider_configured: providerConfigured,
     provider_data_approved: dataApproved,
     inference_ready: workerEnabled && workerOnline && providerConfigured && dataApproved,
