@@ -905,7 +905,7 @@
     const config = hostToolConfig[name];
     const base = normalizeApiBase($( "#" + config.urlId).value.trim());
     const credential = $( "#" + config.tokenId).value.trim();
-    if (!base || (!base.startsWith("https://") && !/^http:\/\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/i.test(base))) {
+    if (!base || (!base.startsWith("https://") && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(base))) {
       throw new Error("ต้องใช้ HTTPS URL (อนุญาต HTTP เฉพาะ localhost สำหรับทดสอบบนเครื่องเดียวกัน)");
     }
     if (new URL(base).port && Number(new URL(base).port) !== config.port) {
