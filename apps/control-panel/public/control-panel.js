@@ -27,7 +27,7 @@
     { id:"cgnreel", name:"CGNReel", subtitle:"Short-form Video Studio", description:"จัดเตรียมคลิปสั้น แนวตั้ง คำบรรยาย และคิวเผยแพร่", tasks:[{type:"cgnreel.render_reel",label:"เรนเดอร์คลิปสั้น"}], accent:"#9d8cff", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='6' y='2' width='12' height='20' rx='3'/><path d='M10 6h4m-4 12h4m-1-8 3 2-3 2z'/></svg>", tags:["Vertical Video","Captions","Publish Approval"], detail:"วางแผนคลิปสั้น ปรับรูปแบบแนวตั้ง และตรวจอนุมัติก่อนเผยแพร่จริง" },
     { id:"feline-universe", name:"Feline Universe", subtitle:"Character & Story Universe", description:"สร้าง Character Bible วางตอน และจัดการความต่อเนื่องของจักรวาลเรื่องราว", tasks:[{type:"feline.create_episode",label:"สร้างตอนใหม่"}], accent:"#f2c56a", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='m4 10 1-6 5 4h4l5-4 1 6v5a8 8 0 0 1-16 0z'/><path d='M9 13h.01M15 13h.01M10 17q2 2 4 0'/></svg>", tags:["Character Bible","Episode Planning","Story Continuity"], detail:"ดูแลตัวละคร โครงเรื่องรายตอน และแนวทางภาพเพื่อรักษาความต่อเนื่องของเรื่อง" },
     { id:"ai-image-studio", name:"AI Image Studio", subtitle:"Image Generation Workspace", description:"เตรียม prompt และส่งงานสร้างภาพผ่าน AI Job Queue โดยใช้ provider และ worker ที่ได้รับอนุมัติ", tasks:[{type:"ai_image.generate",label:"สร้างภาพจาก Prompt"},{type:"ai_image.edit",label:"แก้ไขภาพจากต้นฉบับ"}], accent:"#e7b86d", icon:"✦", tags:["Prompt Builder","Image Generation","Image Editing"], detail:"ออกแบบ Prompt ระบุอัตราส่วนและข้อกำหนดภาพ จากนั้นส่งงานเข้าคิว AI Center เพื่อให้ Worker ที่เปิดใช้งานประมวลผล" },
-    { id:"cgnpettransform", name:"CGN PetTransform", subtitle:"Pet Media Transformation", description:"เตรียมงานแปลงภาพสัตว์เลี้ยงและคลิป โดยส่งงานผ่าน AI Job Queue", tasks:[{type:"pet_transform.image",label:"แปลงภาพสัตว์เลี้ยง"},{type:"pet_transform.video",label:"แปลงคลิปสัตว์เลี้ยง"}], accent:"#ed86b8", icon:"🐾", tags:["Pet Photo","Video Transform","Style Presets"], detail:"เลือกประเภทสื่อ ใส่ prompt และ preset เพื่อสร้างงานแปลงภาพหรือวิดีโอ โดยต้องมี Worker ที่รองรับ job type นี้" }
+    { id:"cgnpettransform", name:"CGN PetTransform", subtitle:"Pet Media Transformation", description:"เตรียมงานแปลงภาพสัตว์เลี้ยงและคลิป โดยส่งงานผ่าน AI Job Queue", tasks:[{type:"pet_transform.image",label:"แปลงภาพสัตว์เลี้ยง"}], accent:"#ed86b8", icon:"🐾", tags:["Pet Photo","Video Transform","Style Presets"], detail:"เลือกประเภทสื่อ ใส่ prompt และ preset เพื่อสร้างงานแปลงภาพหรือวิดีโอ โดยต้องมี Worker ที่รองรับ job type นี้" }
   ];
   let selectedStudio = "cgnflow";
   function renderCreativeStudios() {
@@ -69,7 +69,6 @@
       "ai_image.generate": {prompt:"",negative_prompt:"",aspect_ratio:"1:1",output_format:"png",count:1},
       "ai_image.edit": {source_media_path:"incoming/source.png",prompt:"",output_format:"png"},
       "pet_transform.image": {source_media_path:"incoming/pet.png",pet_type:"cat",style:"cinematic_portrait",prompt:"",output_format:"png"},
-      "pet_transform.video": {source_artifact_id:"",pet_type:"cat",style:"story_reel",duration_seconds:15,prompt:"",output_format:"mp4"}
     };
     return JSON.stringify(templates[jobType] || {}, null, 2);
   }
@@ -402,6 +401,7 @@
         result[key].forEach((url, index) => candidates.push({ label: key === "scene_image_urls" ? `Scene image ${index + 1}` : `Generated image ${index + 1}`, url, kind: "image" }));
       }
     }
+    if (typeof result.media_url === "string") candidates.push({ label: "Generated or edited image", url: result.media_url, kind: "image" });
     if (typeof result.video_url === "string") candidates.push({ label: "Rendered video", url: result.video_url, kind: "video" });
     if (!candidates.length) return;
 
