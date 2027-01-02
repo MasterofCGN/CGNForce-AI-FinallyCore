@@ -119,10 +119,16 @@ async function completeRun(run: QueuedAgentRun, result: AgentResult): Promise<vo
           [run.workforce_run_id]
         );
         if (counts.rows[0].succeeded === counts.rows[0].total && counts.rows[0].total > 0) {
-          await client.query(
-            "UPDATE ai_workforce_runs SET status='succeeded',completed_at=now(),updated_at=now() WHERE id=$1 AND status='running'",
+          const parent = await client.query(
+            "UPDATE ai_workforce_runs SET status='succeeded',completed_at=now(),updated_at=now() WHERE id=$1 AND status='running' RETURNING id",
             [run.workforce_run_id]
           );
+          if (parent.rowCount) {
+            await client.query(
+              "INSERT INTO user_notifications(user_id,category,title,message,metadata) VALUES($1,'success',$2,$3,$4::jsonb)",
+              [run.requested_by, "AI Workforce run completed", counts.rows[0].total + " specialist steps completed successfully.", JSON.stringify({ workforce_run_id: run.workforce_run_id, specialist_count: counts.rows[0].total })]
+            );
+          }
         }
       }
     }
@@ -166,10 +172,16 @@ async function failRun(run: QueuedAgentRun, error: unknown): Promise<void> {
           "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='A preceding specialist step failed',updated_at=now() WHERE workforce_run_id=$1 AND status='queued'",
           [run.workforce_run_id]
         );
-        await client.query(
-          "UPDATE ai_workforce_runs SET status='failed',completed_at=now(),updated_at=now() WHERE id=$1 AND status IN ('queued','running')",
+        const parent = await client.query(
+          "UPDATE ai_workforce_runs SET status='failed',completed_at=now(),updated_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING id",
           [run.workforce_run_id]
         );
+        if (parent.rowCount) {
+          await client.query(
+            "INSERT INTO user_notifications(user_id,category,title,message,metadata) VALUES($1,'error',$2,$3,$4::jsonb)",
+            [run.requested_by, "AI Workforce run failed", "A specialist step failed and the remaining queued steps were cancelled.", JSON.stringify({ workforce_run_id: run.workforce_run_id, agent_slug: run.agent_slug, step_index: run.step_index, final_status: status })]
+          );
+        }
       }
     }
     await client.query("COMMIT");
