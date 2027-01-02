@@ -12,7 +12,7 @@ A deliberately non-shell tool broker for deterministic, allowlisted utility oper
 ## Security boundary
 
 - Private Docker service; no published host port.
-- Internal bearer secret (minimum 32 characters), timing-safe comparison is delegated to the private network boundary; rotate via server secret store.
+- Internal bearer secret (minimum 32 characters) checked with a constant-time comparison; rotate via server secret store.
 - 64 KiB request limit, 50,000-character tool input limit, bounded JSON depth and collection sizes.
 - Per-source-IP 30 requests/minute.
 - No shell, filesystem, eval, Function constructor, outbound fetch, or dynamic module loading in the broker.
