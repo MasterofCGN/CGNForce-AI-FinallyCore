@@ -217,3 +217,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .system-host-details dd { margin:0; color:var(--cgn-text); font-size:13px; overflow-wrap:anywhere; }
 @media(max-width:760px) { .monitor-agent-panel,.monitor-host-panel { padding:14px; } .system-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; } .system-metric-card { padding:13px; } }
 @media(max-width:390px) { .system-metric-grid { grid-template-columns:1fr; } }
+
+
+.monitor-cloud-panel { padding:20px; margin:18px 0; }
+.cloud-health-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:11px; }
+.cloud-health-card { display:grid; gap:9px; min-width:0; padding:13px; border:1px solid var(--cgn-border); border-radius:11px; background:rgba(7,12,29,.72); }
+.cloud-health-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.cloud-health-heading strong { color:var(--cgn-text); font-size:12px; }
+.cloud-health-card small { color:var(--cgn-muted); font-size:11px; overflow-wrap:anywhere; }
+.cloud-health-pill { flex:0 0 auto; border-radius:99px; padding:4px 7px; font-size:9px; letter-spacing:.06em; font-weight:800; }
+.cloud-health-pill.is-online { color:#70edc0; background:rgba(54,211,153,.11); border:1px solid rgba(54,211,153,.22); }
+.cloud-health-pill.is-offline { color:#ff9baf; background:rgba(255,91,125,.1); border:1px solid rgba(255,91,125,.2); }
+@media(max-width:760px) { .monitor-cloud-panel { padding:14px; } .cloud-health-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:390px) { .cloud-health-grid { grid-template-columns:1fr; } }
