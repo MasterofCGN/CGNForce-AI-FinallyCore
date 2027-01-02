@@ -1241,10 +1241,11 @@
     }
     status.textContent = "CHECKING";
     opsStatus.textContent = "CHECKING";
-    const [apiResult, workersResult, workforceResult] = await Promise.allSettled([
+    const [apiResult, workersResult, workforceResult, n8nResult] = await Promise.allSettled([
       api("/health"),
       api("/api/v1/workers/health"),
-      api("/api/v1/workforce/status")
+      api("/api/v1/workforce/status"),
+      api("/api/v1/integrations/n8n/health")
     ]);
     grid.replaceChildren();
     let healthy = 0;
@@ -1274,6 +1275,12 @@
     } else {
       addCloud("CGN AI Center API", "UNREACHABLE", false, apiResult.reason?.message || "API request failed");
       addCloud("Supabase Database", "UNKNOWN", false, "Cannot verify without API");
+    }
+    if (n8nResult.status === "fulfilled") {
+      const value = n8nResult.value;
+      addCloud("n8n Workflow", String(value.status || "unknown").toUpperCase().replaceAll("_", " "), Boolean(value.healthy), value.configured ? (value.http_status ? "HTTP " + value.http_status : "n8n health endpoint") : "N8N_WEBHOOK_URL not configured");
+    } else {
+      addCloud("n8n Workflow", "UNKNOWN", false, n8nResult.reason?.message || "n8n health request failed");
     }
     if (workersResult.status === "fulfilled") {
       const value = workersResult.value;
