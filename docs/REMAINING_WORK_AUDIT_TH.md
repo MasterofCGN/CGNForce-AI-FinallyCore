@@ -84,6 +84,7 @@ Base: `main` — PR mergeable แล้ว แต่ยังไม่ merge
 | Grooming Bridge | ตรวจ backend/workflow, booking integration และ customer data permissions |
 | AI Workforce | import/activate specialist profiles ใน live Artifact Hub, provider mapping, tool permissions และ per-agent E2E |
 | Tool Broker | เพิ่ม service ภายในแบบ allowlist-only: text.analyze, json.validate, sha256.digest, url.parse; bearer secret แบบ constant-time, per-user rate limit, bounded input, role-gated API, audit log และ container hardening; มี integration tests |
+| General-purpose Isolated Code Sandbox | ยังไม่เปิด arbitrary code/shell execution; ต้องออกแบบ VM/container-per-job แยก network/egress, ephemeral workspace, quotas และ security review ก่อนพิจารณา |
 | Notification Center | ยังไม่มี persistent user inbox/read state และ delivery adapter ที่ครบวงจร |
 | Backup / Restore | scripts มีอยู่ แต่ยังไม่มี restore drill, RPO/RTO evidence, PostgreSQL+n8n consistency และ off-site verification |
 | Cost / quota | provider usage ingestion, authoritative pricing map, quota enforcement และ cost alerts |
