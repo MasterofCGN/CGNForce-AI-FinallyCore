@@ -199,3 +199,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .multiphone-device-card code { overflow-wrap:anywhere; color:var(--cyan); font-size:11px; }
 .multiphone-device-card p { margin:0; color:var(--cgn-muted); font-size:12px; }
 @media(max-width:760px) { .multiphone-connect-grid { grid-template-columns:1fr; } .multiphone-connect-actions>* { flex:1; } .multiphone-connection { padding:14px; } }
+
+
+/* System Monitor */
+.monitor-agent-panel { padding:20px; margin-bottom:18px; }
+.system-metric-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin:18px 0; }
+.system-metric-card { display:grid; gap:11px; min-width:0; padding:19px; border:1px solid var(--cgn-border); border-radius:14px; background:linear-gradient(145deg,rgba(69,234,255,.045),transparent 62%),rgba(10,15,34,.9); }
+.system-metric-label { color:var(--cgn-muted); font-size:11px; letter-spacing:.12em; font-weight:700; }
+.system-metric-value { color:var(--cgn-text); font-size:clamp(19px,2vw,27px); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.system-metric-card small { color:var(--cgn-muted); font-size:11px; line-height:1.5; }
+.system-metric-track { height:6px; overflow:hidden; border-radius:99px; background:rgba(142,155,184,.16); }
+.system-metric-track span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--cgn-cyan),var(--cgn-violet),var(--cgn-pink)); transition:width .3s ease; }
+.monitor-host-panel { padding:20px; }
+.system-host-details { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:0; }
+.system-host-details>div { display:grid; gap:5px; padding:12px; border:1px solid var(--cgn-border); border-radius:10px; min-width:0; }
+.system-host-details dt { color:var(--cgn-muted); font-size:11px; }
+.system-host-details dd { margin:0; color:var(--cgn-text); font-size:13px; overflow-wrap:anywhere; }
+@media(max-width:760px) { .monitor-agent-panel,.monitor-host-panel { padding:14px; } .system-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; } .system-metric-card { padding:13px; } }
+@media(max-width:390px) { .system-metric-grid { grid-template-columns:1fr; } }
