@@ -3,7 +3,7 @@
 
   const TOKEN_KEY = "cgn.accessToken";
   const API_BASE_KEY = "cgn.apiBaseUrl";
-  const APP_VERSION = document.querySelector('meta[name="application-version"]')?.content || "0.6.2";
+  const APP_VERSION = document.querySelector('meta[name="application-version"]')?.content || "0.6.3";
   const RELEASES_API = "https://api.github.com/repos/MasterofCGN/CGNForce-AI-FinallyCore/releases";
   let latestUpdateUrl = "";
   let deferredInstallPrompt = null;
