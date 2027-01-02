@@ -2,7 +2,7 @@
 
 วันที่อัปเดต: 2027-01-02  
 Integration PR: #57 — `feat/ai-workforce-safe-bulk-activation-20270102`  
-PR head ณ เวลาตรวจ: `7610ebad9724090ffcbbb67f655c9d178c6c3339`  
+PR head: ติดตามจาก live PR #57 (branch นี้มีการ push ต่อเนื่อง)  
 Base: `main` — PR mergeable แล้ว แต่ยังไม่ merge
 
 เอกสารนี้แยก **มี source code**, **ผ่าน automated CI**, **เชื่อมต่อบริการจริง**, และ **พร้อม production** ออกจากกันอย่างชัดเจน การมี UI หรือมี worker source ไม่ถือว่า provider ภายนอกทำงานจริง
