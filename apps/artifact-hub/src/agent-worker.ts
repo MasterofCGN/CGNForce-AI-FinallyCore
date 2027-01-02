@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { pool } from "./db.js";
+import type { PoolClient } from "pg";
 import { getAgentProfile } from "./agent-workforce.js";
 import {
   AgentProviderError,
@@ -28,6 +29,28 @@ interface AgentResult {
   completionTokens: number | null;
 }
 
+async function persistRunNotification(
+  client: PoolClient,
+  userId: string,
+  category: "success" | "error",
+  title: string,
+  message: string,
+  metadata: Record<string, unknown>
+): Promise<void> {
+  await client.query("SAVEPOINT notification_write");
+  try {
+    await client.query(
+      "INSERT INTO user_notifications(user_id,category,title,message,metadata) VALUES($1,$2,$3,$4,$5::jsonb)",
+      [userId, category, title, message, JSON.stringify(metadata)]
+    );
+    await client.query("RELEASE SAVEPOINT notification_write");
+  } catch (error) {
+    await client.query("ROLLBACK TO SAVEPOINT notification_write");
+    await client.query("RELEASE SAVEPOINT notification_write");
+    console.error("Workforce notification could not be persisted", { category, error });
+  }
+}
+
 async function claimNextRun(): Promise<QueuedAgentRun | null> {
   const client = await pool.connect();
   try {
@@ -41,16 +64,9 @@ async function claimNextRun(): Promise<QueuedAgentRun | null> {
         "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='A preceding specialist step exhausted its retry budget',updated_at=now() WHERE workforce_run_id=$1 AND status='queued'",
         [workforceRunId]
       );
-      const parent = await client.query(
-        "UPDATE ai_workforce_runs SET status='failed',completed_at=now(),updated_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING requested_by",
-        [workforceRunId]
-      );
-      const failedRun = expired.rows.find((row: { workforce_run_id: string | null; requested_by: string; agent_slug: string; step_index: number }) => row.workforce_run_id === workforceRunId);
-      if (parent.rowCount && failedRun) {
-        await client.query(
-          "INSERT INTO user_notifications(user_id,category,title,message,metadata) VALUES($1,'error',$2,$3,$4::jsonb)",
-          [failedRun.requested_by, "AI Workforce run failed", "A worker lease expired after the retry limit; remaining steps were cancelled.", JSON.stringify({ workforce_run_id: workforceRunId, agent_slug: failedRun.agent_slug, step_index: failedRun.step_index, final_status: "dead_letter" })]
-        );
+      const parent = await persistRunNotification(client, run.requested_by, "error", "AI Workforce run failed", "A specialist step failed and the remaining queued steps were cancelled.", {
+            workforce_run_id: run.workforce_run_id, agent_slug: run.agent_slug, step_index: run.step_index, final_status: status
+          });
       }
     }
 
@@ -131,10 +147,9 @@ async function completeRun(run: QueuedAgentRun, result: AgentResult): Promise<vo
             [run.workforce_run_id]
           );
           if (parent.rowCount) {
-            await client.query(
-              "INSERT INTO user_notifications(user_id,category,title,message,metadata) VALUES($1,'success',$2,$3,$4::jsonb)",
-              [run.requested_by, "AI Workforce run completed", counts.rows[0].total + " specialist steps completed successfully.", JSON.stringify({ workforce_run_id: run.workforce_run_id, specialist_count: counts.rows[0].total })]
-            );
+            await persistRunNotification(client, run.requested_by, "success", "AI Workforce run completed", counts.rows[0].total + " specialist steps completed successfully.", {
+              workforce_run_id: run.workforce_run_id, specialist_count: counts.rows[0].total
+            });
           }
         }
       }
