@@ -158,4 +158,6 @@ Current app version: **0.6.2**. Open **Settings & Connections → Version & Upda
 - `GET /api/v1/integrations/n8n/health` is an authenticated, read-only probe. It derives the n8n `/healthz` endpoint from `N8N_WEBHOOK_URL`; it reports configuration and reachability only and never triggers a workflow.
 - System Monitor displays the n8n probe alongside Supabase and domain-worker health.
 - Job Control summarizes the latest 50 returned jobs by queued, running, succeeded, failed, and dead-letter status. Stale-running alerts use `updated_at` (or `created_at` if absent) and a 15-minute threshold. These UI counts describe the current result window, not an unbounded database aggregate.
+
+- Operator retry: `POST /api/v1/jobs/:id/retry` requires write authorization and accepts only `failed` or `dead_letter` jobs. A conditional status update prevents duplicate concurrent retries, retries are capped at 10, n8n dispatch uses the original idempotency key and signed payload, dispatch failure restores `failed`, and successful requests are audit logged.
 - Queue and worker recovery actions remain intentionally separate from monitoring; no automatic replay is triggered by viewing alerts.
