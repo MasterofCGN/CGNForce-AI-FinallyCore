@@ -162,3 +162,9 @@ Current app version: **0.6.2**. Open **Settings & Connections → Version & Upda
 
 - Operator retry: `POST /api/v1/jobs/:id/retry` requires write authorization and accepts only `failed` or `dead_letter` jobs. A conditional status update prevents duplicate concurrent retries, retries are capped at 10, n8n dispatch uses the original idempotency key and signed payload, dispatch failure restores `failed`, and successful requests are audit logged.
 - Queue and worker recovery actions remain intentionally separate from monitoring; no automatic replay is triggered by viewing alerts.
+
+## AI workforce activation gates
+
+The authenticated Artifact Hub endpoint `GET /api/workforce/status` now returns `activation_state`, `activation_blockers`, and `workforce_ready` in addition to the existing provider, worker heartbeat, queue, and specialist telemetry. The activation blockers are explicit machine-readable reasons: `provider_not_configured`, `provider_data_not_approved`, `agent_worker_disabled`, `worker_heartbeat_missing`, and `no_enabled_specialists`.
+
+A worker or specialist must not be enabled merely to make the dashboard green. The worker requires a successful live provider probe, approved provider data handling for the data classification, and a healthy heartbeat after restart. Specialist profiles are enabled individually by an authorized owner/admin after review; verify a low-risk run, result, and audit event before expanding. Domain workers also require their own configured health URL and a ready response. This status endpoint is read-only and does not activate services or change database records.
