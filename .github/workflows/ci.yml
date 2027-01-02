@@ -52,6 +52,8 @@ jobs:
           node --check apps/tool-broker/src/server.mjs
       - name: Test MultiPhone Manager
         run: npm run test --workspace @cgn/multiphone-manager
+      - name: Test isolated Tool Broker
+        run: npm run test --workspace @cgn/tool-broker
       - name: Check agent registration scripts and manifests
         run: |
           for script in scripts/register-*.mjs; do node --check "$script"; done
