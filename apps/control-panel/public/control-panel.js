@@ -1456,6 +1456,76 @@
     } catch (error) { status.textContent = "ERROR"; $("#system-monitor-message").textContent = error.message || "ไม่สามารถอ่านข้อมูล Host"; throw error; }
   }
 
+  async function loadNotifications() {
+    const status = $("#notifications-status");
+    const list = $("#notification-list");
+    if (!token()) {
+      status.textContent = "LOCKED";
+      list.textContent = "เชื่อมต่อบัญชีเพื่อโหลดการแจ้งเตือน";
+      return;
+    }
+    status.textContent = "LOADING";
+    try {
+      const data = await api("/api/notifications?limit=50");
+      const items = Array.isArray(data.items) ? data.items : [];
+      const unread = Number(data.unread_count) || 0;
+      $("#notifications-unread").textContent = unread + " UNREAD";
+      $("#notification-count").textContent = unread > 99 ? "99+" : String(unread);
+      list.replaceChildren();
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "ยังไม่มีการแจ้งเตือนใหม่";
+        list.append(empty);
+      }
+      for (const item of items) {
+        const article = document.createElement("article");
+        article.className = "notification-item" + (item.read_at ? " is-read" : " is-unread");
+        const marker = document.createElement("span");
+        marker.className = "notification-marker notification-" + String(item.category || "info");
+        marker.setAttribute("aria-hidden", "true");
+        const content = document.createElement("div");
+        content.className = "notification-content";
+        const title = document.createElement("strong");
+        title.textContent = String(item.title || "Notification");
+        const message = document.createElement("p");
+        message.textContent = String(item.message || "");
+        const time = document.createElement("time");
+        const date = new Date(item.created_at);
+        time.dateTime = Number.isNaN(date.getTime()) ? "" : date.toISOString();
+        time.textContent = Number.isNaN(date.getTime()) ? "Unknown time" : date.toLocaleString();
+        content.append(title, message, time);
+        article.append(marker, content);
+        if (!item.read_at) {
+          const read = document.createElement("button");
+          read.type = "button";
+          read.className = "notification-read-button";
+          read.dataset.notificationRead = String(item.id);
+          read.textContent = "Mark read";
+          read.setAttribute("aria-label", "Mark as read: " + String(item.title || "notification"));
+          article.append(read);
+        }
+        list.append(article);
+      }
+      status.textContent = "ONLINE";
+    } catch (error) {
+      status.textContent = "ERROR";
+      list.textContent = error.message || "ไม่สามารถโหลดการแจ้งเตือนได้";
+      throw error;
+    }
+  }
+
+  async function markNotificationRead(id) {
+    await api("/api/notifications/" + encodeURIComponent(id) + "/read", { method: "POST", body: "{}" });
+    await loadNotifications();
+  }
+
+  async function markAllNotificationsRead() {
+    const result = await api("/api/notifications/read-all", { method: "POST", body: "{}" });
+    showToast("ทำเครื่องหมายอ่านแล้ว " + Number(result.updated || 0) + " รายการ");
+    await loadNotifications();
+  }
+
   async function submitToolBroker(event) {
     event.preventDefault();
     const button = $("#tool-broker-submit");
@@ -1497,11 +1567,12 @@
     $$(".main-nav .nav-item, .module-nav .nav-item, .help-link").forEach((button) => {
       button.classList.toggle("active", button.dataset.page === page);
     });
-    const labels = { programs: "ศูนย์รวมโปรแกรม", overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", devices: "MultiPhone Manager", monitor: "System Monitor", tools: "Tool Broker", settings: "Settings & Connections" };
+    const labels = { programs: "ศูนย์รวมโปรแกรม", overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", devices: "MultiPhone Manager", monitor: "System Monitor", tools: "Tool Broker", notifications: "Notification Center", settings: "Settings & Connections" };
     $("#breadcrumb-current").textContent = labels[page] || page;
     if (page === "projects" && token()) loadProjects().catch((error) => showToast(error.message, "error"));
     if (page === "jobs" && token()) loadJobs().catch((error) => showToast(error.message, "error"));
     if (page === "workforce") { void loadWorkforce(); void loadMirinStatus(); }
+    if (page === "notifications") void loadNotifications().catch((error) => showToast(error.message, "error"));
     if (page === "settings") void loadSettings();
     if (page === "devices") { $("#multiphone-endpoint").value = localStorage.getItem(MULTIPHONE_ENDPOINT_KEY) || "http://127.0.0.1:3030"; if (sessionStorage.getItem(MULTIPHONE_TOKEN_KEY)) void refreshMultiPhoneDevices().catch(() => {}); }
     if (page === "monitor") void refreshSystemMonitor().catch((error) => showToast(error.message, "error"));
@@ -1926,6 +1997,10 @@
         });
       }
       if (event.target.closest("#system-monitor-refresh")) void refreshSystemMonitor().catch((error) => showToast(error.message, "error"));
+      if (event.target.closest("#notifications-refresh")) void loadNotifications().catch((error) => showToast(error.message, "error"));
+      if (event.target.closest("#notifications-read-all")) void markAllNotificationsRead().catch((error) => showToast(error.message, "error"));
+      const notificationRead = event.target.closest("[data-notification-read]");
+      if (notificationRead) void markNotificationRead(notificationRead.dataset.notificationRead).catch((error) => showToast(error.message, "error"));
       if (event.target.closest("#multiphone-connect")) void connectMultiPhone().catch((error) => showToast(error.message, "error"));
       if (event.target.closest("#multiphone-refresh")) void refreshMultiPhoneDevices().catch((error) => showToast(error.message, "error"));
       if (event.target.closest("#multiphone-disconnect")) { sessionStorage.removeItem(MULTIPHONE_TOKEN_KEY); state.multiPhoneDevices = []; $("#multiphone-status").textContent = "DISCONNECTED"; $("#multiphone-summary").textContent = "ตัดการเชื่อมต่อแล้ว"; $("#multiphone-devices").replaceChildren(); }
