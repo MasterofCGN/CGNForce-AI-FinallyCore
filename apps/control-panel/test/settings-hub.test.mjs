@@ -71,3 +71,33 @@ describe("domain worker health visibility", () => {
     expect(javascript).toContain('" · DOMAIN " + domainReady + "/" + domainTotal');
   });
 });
+
+
+describe("unified mobile Program Center", () => {
+  it("includes core workspaces and BaeMoo in the single APK entry point", () => {
+    for (const moduleName of ["CGNFlow", "CGNMeta", "CGNReel", "Feline Universe", "BaeMoo AI", "MIRIN & AI Workforce", "CGN AI Center", "Artifact Hub"]) {
+      expect(html).toContain(moduleName);
+    }
+    expect(html).toContain('id="page-programs"');
+    expect(html).toContain('data-page="programs"');
+    expect(html).toContain('./baemoo-ai/');
+  });
+
+  it("provides authenticated host integrations for MultiPhone, resource metrics and media QC", () => {
+    for (const service of ["multiphone", "resource", "media-qc"]) {
+      expect(html).toContain('id="' + service + '-url"');
+      expect(html).toContain('id="' + service + '-token"');
+    }
+    expect(javascript).toContain('"/api/devices"');
+    expect(javascript).toContain('"/api/metrics"');
+    expect(javascript).toContain('"/api/qc"');
+    expect(javascript).toContain("AbortSignal.timeout(12000)");
+    expect(javascript).toContain('sessionStorage.setItem("cgn.host."');
+  });
+
+  it("rejects insecure remote host URLs and weak host tokens", () => {
+    expect(javascript).toContain('ต้องใช้ HTTPS URL');
+    expect(javascript).toContain('credential.length < 32');
+    expect(javascript).toContain('redirect: "error"');
+  });
+});
