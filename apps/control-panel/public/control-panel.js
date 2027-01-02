@@ -271,7 +271,7 @@
       const registryStatus = project ? `Registry: ${project.status}` : "Not registered in Supabase";
       const implementationStatus = inRepository ? `Repository: ${module.path}` : "Planned · no implementation in repository";
       return `<article class="workflow-module-card panel">
-        <div class="workflow-card-head"><span class="section-kicker">${escapeHtml(module.group)}</span><i class="module-status ${project?.status === "active" ? "active" : ""}" title="${escapeHtml(registryStatus)}"></i></div>
+        <div class="workflow-card-head"><span class="workflow-module-icon">${moduleIcon(module)}</span><span class="section-kicker">${escapeHtml(module.group)}</span><i class="module-status ${project?.status === "active" ? "active" : ""}" title="${escapeHtml(registryStatus)}"></i></div>
         <h3>${escapeHtml(module.name)}</h3>
         <p>${escapeHtml(module.description)}</p>
         <div class="workflow-steps">${module.steps.map((step, index) =>
