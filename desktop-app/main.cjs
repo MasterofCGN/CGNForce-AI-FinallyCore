@@ -143,6 +143,7 @@ async function createWindow() {
     width: 1440, height: 960, minWidth: 900, minHeight: 620,
     show: false, autoHideMenuBar: true, backgroundColor: "#050611",
     title: "CGNForce AI FinallyCore",
+    icon: path.join(__dirname, "assets", "cgnforce-icon-256.png"),
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true }
   });
   window.setContentProtection(true);
