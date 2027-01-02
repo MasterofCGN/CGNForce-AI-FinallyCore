@@ -308,3 +308,57 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .notification-read-button { border:1px solid var(--border); border-radius:8px; background:transparent; color:var(--cyan); padding:7px 10px; font-size:11px; font-weight:750; cursor:pointer; }
 .notification-read-button:hover { background:rgba(84,211,255,.1); }
 @media(max-width:760px) { .notification-page-actions { justify-content:flex-start; } .notification-item { grid-template-columns:10px minmax(0,1fr); } .notification-read-button { grid-column:2; justify-self:start; } .notification-inbox-panel { padding:14px; } }
+
+/* CGNForce mobile-first command deck refinement */
+:root {
+  color-scheme: dark;
+  --cgn-surface-glass: rgba(9, 15, 34, .82);
+  --cgn-focus-ring: rgba(69, 234, 255, .82);
+}
+* { -webkit-tap-highlight-color: transparent; }
+body { min-height: 100vh; overscroll-behavior-y: contain; }
+button, a, input, select, textarea { font: inherit; }
+button { touch-action: manipulation; }
+.panel, .metric-card, .project-card, .program-card, .studio-card, .table-panel, .guide-card {
+  position: relative;
+  overflow: hidden;
+}
+.panel::after, .metric-card::after, .project-card::after, .program-card::after, .studio-card::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  content: "";
+  background: linear-gradient(125deg, rgba(255,255,255,.035), transparent 34%);
+}
+.section-heading h2, .panel-heading h2 { letter-spacing: -.025em; }
+.status-banner, .connection-card, .user-chip, .filter-tab, .nav-item {
+  backdrop-filter: blur(14px);
+}
+input, textarea, select {
+  min-height: 42px;
+  border: 1px solid rgba(126,170,226,.2);
+  background: rgba(4,8,22,.82);
+  color: var(--cgn-text);
+}
+input:hover, textarea:hover, select:hover { border-color: rgba(69,234,255,.35); }
+button:disabled { cursor: not-allowed; opacity: .55; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--cgn-focus-ring);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .topbar { position: sticky; top: 0; z-index: 20; }
+  .breadcrumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-actions { gap: 7px; }
+  .live-clock small { display: none; }
+  .content > .page-section { min-width: 0; }
+  .section-heading { align-items: flex-start; flex-wrap: wrap; }
+  .panel, .metric-card, .project-card, .program-card, .studio-card { min-width: 0; }
+  .primary-button, .secondary-button, .install-app-button { min-height: 44px; }
+  .sidebar { z-index: 30; }
+}
+@media (prefers-contrast: more) {
+  :root { --cgn-muted: #c4d0e6; --cgn-border: rgba(190,215,255,.38); }
+  .nav-item, .hero-subtitle, .section-kicker { color: #d1dcf2; }
+}
