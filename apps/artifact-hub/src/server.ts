@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { readFile, realpath, stat } from "node:fs/promises";
+import path from "node:path";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -1368,6 +1370,31 @@ app.post("/api/n8n/dispatch", auth, roles("owner", "admin", "editor"), async (re
 });
 
 app.get("/", (_req, res) => res.redirect(process.env.CGN_COMMAND_DECK_URL ?? "http://localhost:3002/"));
+
+app.get("/api/media/:jobId/:filename", auth, async (req: AuthReq, res) => {
+  const jobId = String(req.params.jobId);
+  const filename = String(req.params.filename);
+  if (!/^[0-9a-f-]{36}$/i.test(jobId) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,120}\.(?:png|mp4)$/i.test(filename)) {
+    return res.status(400).json({ error: "Invalid media identifier" });
+  }
+  const mediaRoot = path.resolve(process.env.WORKER_MEDIA_DIR ?? "/data/media");
+  try {
+    const root = await realpath(mediaRoot);
+    const target = await realpath(path.join(root, jobId, filename));
+    if (!target.startsWith(root + path.sep)) return res.status(404).json({ error: "Media not found" });
+    const info = await stat(target);
+    if (!info.isFile() || info.size < 1 || info.size > 250_000_000) return res.status(404).json({ error: "Media not found" });
+    const contentType = filename.toLowerCase().endsWith(".png") ? "image/png" : "video/mp4";
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Length", String(info.size));
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Disposition", req.query.download === "1" ? `attachment; filename="${filename}"` : `inline; filename="${filename}"`);
+    return res.send(await readFile(target));
+  } catch {
+    return res.status(404).json({ error: "Media not found" });
+  }
+});
 
 const port = Number(process.env.ARTIFACT_PORT ?? 3001);
 initDb().then(() => {
