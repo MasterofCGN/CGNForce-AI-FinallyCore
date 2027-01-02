@@ -174,15 +174,31 @@
     if (token()) headers.set("authorization", `Bearer ${token()}`);
     const base = apiBase();
     const endpoint = base ? base + path : path;
-    const response = await fetch(endpoint, { ...options, headers });
-    const contentType = response.headers.get("content-type") || "";
-    const data = contentType.includes("application/json") ? await response.json() : null;
-    if (!response.ok) {
-      const message = data?.error || `Request failed (${response.status})`;
-      if (response.status === 401) setConnected(false);
-      throw new Error(message);
+    const method = String(options.method || "GET").toUpperCase();
+    const attempts = method === "GET" ? 2 : 1;
+    let lastError;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        const response = await fetch(endpoint, { ...options, headers, signal: options.signal || AbortSignal.timeout(12000), cache: options.cache || "no-store" });
+        const contentType = response.headers.get("content-type") || "";
+        const data = contentType.includes("application/json") ? await response.json() : null;
+        if (!response.ok) {
+          const message = data?.error || `Request failed (${response.status})`;
+          if (response.status === 401) setConnected(false);
+          if (method === "GET" && attempt + 1 < attempts && response.status >= 500) {
+            await new Promise((resolve) => window.setTimeout(resolve, 350 * (attempt + 1)));
+            continue;
+          }
+          throw new Error(message);
+        }
+        return data;
+      } catch (error) {
+        lastError = error;
+        if (attempt + 1 >= attempts || (error instanceof Error && error.name !== "AbortError" && error.name !== "TimeoutError" && !/fetch|network|load failed/i.test(error.message))) throw error;
+        await new Promise((resolve) => window.setTimeout(resolve, 350 * (attempt + 1)));
+      }
     }
-    return data;
+    throw lastError || new Error("API request failed");
   }
 
   function setConnected(connected, message = "") {
