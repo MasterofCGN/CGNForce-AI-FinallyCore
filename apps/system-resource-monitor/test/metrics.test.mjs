@@ -11,7 +11,7 @@ describe("System Resource Monitor metrics", () => {
     expect(metrics.memory.usedPercent).toBeGreaterThanOrEqual(0);
     expect(metrics.memory.usedPercent).toBeLessThanOrEqual(100);
     expect(metrics.process.pid).toBe(process.pid);
-    expect(metrics.observedAt).toMatch(/^\\d{4}-\\d{2}-\\d{2}T/);
+    expect(metrics.observedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
   it("reports a disk measurement or a structured unavailable state", async () => {
