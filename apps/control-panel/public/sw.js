@@ -1,5 +1,6 @@
 const CACHE_NAME = "cgnforce-command-deck-v0.6.2";
-const APP_SHELL = ["./","./index.html","./control-panel.css","./cgn-neon.css","./control-panel.js","./cgnforce-mark.svg","./cgnforce-wordmark.svg"];
+const APP_SHELL = ["./","./index.html","./control-panel.css","./cgn-neon.css","./control-panel.js","./cgnforce-mark.svg","./cgnforce-wordmark.svg"].map((asset) => new URL(asset, self.registration.scope).href);
+const INDEX_URL = new URL("./index.html", self.registration.scope).href;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
@@ -14,9 +15,9 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then((response) => {
-      if (response.ok) { const copy = response.clone(); void caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy)); }
+      if (response.ok) { const copy = response.clone(); void caches.open(CACHE_NAME).then((cache) => cache.put(INDEX_URL, copy)); }
       return response;
-    }).catch(async () => (await caches.match("./index.html")) || Response.error()));
+    }).catch(async () => (await caches.match(INDEX_URL)) || Response.error()));
     return;
   }
   const allowed = APP_SHELL.some((asset) => new URL(asset, self.registration.scope).pathname === url.pathname);
