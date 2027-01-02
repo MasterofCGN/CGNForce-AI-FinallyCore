@@ -58,10 +58,21 @@ export async function processJob(job: WorkerEnvelope): Promise<Record<string, un
   }
   return {
     video_path: videoPath,
+    video_url: `/api/v1/media/${job.job_id}/cgnreel-vertical.mp4`,
+    media: {
+      format: "mp4",
+      content_type: "video/mp4",
+      filename: "cgnreel-vertical.mp4",
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      codec: "h264"
+    },
     caption,
     platform,
+    source_video: source,
+    start_seconds: start,
     duration_seconds: duration,
-    output: { format: "mp4", width: 1080, height: 1920, fps: 30, codec: "h264" },
     publishing
   };
 }
