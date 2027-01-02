@@ -927,22 +927,33 @@
     state.settingsLoading = true;
     $("#settings-runtime-note").textContent = "กำลังตรวจสอบ Identity และ AI Runtime…";
     try {
-      const [identity, runtime] = await Promise.all([
+      const [identityResult, runtimeResult, domainHealthResult] = await Promise.allSettled([
         api("/api/v1/workforce/me"),
-        api("/api/v1/workforce/status")
+        api("/api/v1/workforce/status"),
+        api("/api/v1/workers/health")
       ]);
+      if (identityResult.status !== "fulfilled") throw identityResult.reason;
+      if (runtimeResult.status !== "fulfilled") throw runtimeResult.reason;
+      const identity = identityResult.value;
+      const runtime = runtimeResult.value;
+      const domainHealth = domainHealthResult.status === "fulfilled" ? domainHealthResult.value : null;
       $("#settings-auth-state").textContent = "CONNECTED";
       $("#settings-identity").textContent = identity.email || identity.id || "Verified user";
       $("#settings-role").textContent = identity.role || "viewer";
       const ready = Boolean(runtime.inference_ready);
       $("#settings-runtime-state").textContent = ready ? "READY" : "GATED";
-      $("#settings-worker-state").textContent = runtime.worker_enabled ? "ENABLED" : "DISABLED";
+      const domainReady = domainHealth?.healthy_count ?? 0;
+      const domainTotal = domainHealth?.configured_count ?? 0;
+      $("#settings-worker-state").textContent = (runtime.worker_enabled ? "SPECIALIST ENABLED" : "SPECIALIST DISABLED") +
+        " · DOMAIN " + domainReady + "/" + domainTotal;
+
       $("#settings-provider-state").textContent = runtime.provider_configured ? "CONFIGURED" : "MISSING";
       $("#settings-approval-state").textContent = runtime.provider_data_approved ? "APPROVED" : "PENDING";
       $("#settings-agent-count").textContent = String(runtime.active_agents ?? 0) + " / " + String(runtime.total_agents ?? 0);
-      $("#settings-runtime-note").textContent = ready
+      $("#settings-runtime-note").textContent = (ready
         ? "AI Runtime พร้อมรับงานตามสิทธิ์และนโยบายที่ตั้งค่าไว้"
-        : "Runtime ยังถูก Gate: ตรวจสอบ Worker, Provider credentials และ Data approval ฝั่ง Server";
+        : "Runtime ยังถูก Gate: ตรวจสอบ Worker, Provider credentials และ Data approval ฝั่ง Server") +
+        (domainHealth ? " · Domain workers: " + domainHealth.healthy_count + "/" + domainHealth.configured_count + " healthy" : " · ไม่สามารถอ่าน Domain worker health ได้");
     } catch (error) {
       $("#settings-auth-state").textContent = "AUTH ERROR";
       $("#settings-runtime-state").textContent = "UNAVAILABLE";
