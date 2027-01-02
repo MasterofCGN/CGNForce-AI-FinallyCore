@@ -1190,6 +1190,49 @@
     loadDashboard();
   }
 
+  async function uploadJobSourceImage(event) {
+    const file = event.currentTarget.files?.[0];
+    const status = $("#job-source-image-status");
+    if (!file) return;
+    if (file.type !== "image/png" || file.size < 100 || file.size > 25_000_000) {
+      status.textContent = "รองรับเฉพาะไฟล์ PNG ขนาด 100 bytes ถึง 25 MB";
+      status.className = "form-message error";
+      event.currentTarget.value = "";
+      return;
+    }
+    const input = event.currentTarget;
+    input.disabled = true;
+    status.textContent = "กำลังอัปโหลดภาพต้นฉบับอย่างปลอดภัย…";
+    status.className = "form-message";
+    try {
+      const stored = await api("/api/v1/media/upload", {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body: file
+      });
+      const jobType = $("#job-type").value.trim();
+      if (jobType !== "ai_image.edit" && jobType !== "pet_transform.image") {
+        throw new Error("ไฟล์ถูกจัดเก็บแล้ว แต่ Job ปัจจุบันไม่ใช่ Image Edit หรือ PetTransform");
+      }
+      let payload;
+      try {
+        payload = JSON.parse($("#job-payload").value || "{}");
+      } catch {
+        throw new Error("Payload ต้องเป็น JSON object ก่อนแนบภาพต้นฉบับ");
+      }
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Payload ต้องเป็น JSON object");
+      payload.source_media_path = stored.source_media_path;
+      $("#job-payload").value = JSON.stringify(payload, null, 2);
+      status.textContent = `อัปโหลดสำเร็จ · ${stored.size_bytes} bytes · แนบกับ Payload แล้ว`;
+      status.className = "form-message success";
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : "อัปโหลดภาพไม่สำเร็จ";
+      status.className = "form-message error";
+    } finally {
+      input.disabled = false;
+    }
+  }
+
   async function createJob(event) {
     event.preventDefault();
     if (!token()) {
@@ -1523,6 +1566,7 @@
     $("#artifact-key").addEventListener("keydown", (event) => {
       if (event.key === "Enter") searchArtifacts();
     });
+    $("#job-source-image")?.addEventListener("change", uploadJobSourceImage);
     $("#job-form").addEventListener("submit", createJob);
     $("#artifact-form").addEventListener("submit", createArtifact);
     $("#workforce-form").addEventListener("submit", createWorkforceRun);
