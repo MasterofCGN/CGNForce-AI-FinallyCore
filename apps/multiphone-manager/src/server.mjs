@@ -1,4 +1,6 @@
 import http from "node:http";
+import os from "node:os";
+import { statfs } from "node:fs/promises";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { URL } from "node:url";
@@ -81,6 +83,29 @@ const server = http.createServer(async (req, res) => {
   }
   if (!authorized(req)) return json(res, 401, { error: "unauthorized" });
   try {
+    if (req.method === "GET" && url.pathname === "/api/system") {
+      const totalMemoryBytes = os.totalmem();
+      const freeMemoryBytes = os.freemem();
+      let disk = null;
+      try {
+        const filesystem = await statfs(process.cwd());
+        const blockSize = Number(filesystem.bsize);
+        const totalBytes = Number(filesystem.blocks) * blockSize;
+        const freeBytes = Number(filesystem.bavail) * blockSize;
+        if (Number.isFinite(totalBytes) && totalBytes > 0 && Number.isFinite(freeBytes)) {
+          disk = { totalBytes, freeBytes, usedBytes: Math.max(0, totalBytes - freeBytes), usedPercent: Math.round((totalBytes - freeBytes) / totalBytes * 1000) / 10, mountPath: process.cwd() };
+        }
+      } catch { disk = null; }
+      const cpus = os.cpus();
+      const loadAverage = os.loadavg();
+      return json(res, 200, {
+        observedAt: new Date().toISOString(),
+        host: { hostname: os.hostname(), platform: os.platform(), architecture: os.arch(), release: os.release(), uptimeSeconds: os.uptime(), processUptimeSeconds: process.uptime(), cpuCount: cpus.length, cpuModel: cpus[0]?.model || "Unknown", loadAverage: loadAverage.every(Number.isFinite) ? loadAverage : null },
+        memory: { totalBytes: totalMemoryBytes, freeBytes: freeMemoryBytes, usedBytes: totalMemoryBytes - freeMemoryBytes, usedPercent: Math.round((totalMemoryBytes - freeMemoryBytes) / totalMemoryBytes * 1000) / 10 },
+        disk,
+        services: { adb: adbPath, scrcpy: scrcpyPath, activeMirrors: mirrors.size, maxMirrors }
+      });
+    }
     if (req.method === "GET" && url.pathname === "/api/devices") {
       const output = await adb(["devices", "-l"]);
       return json(res, 200, { devices: parseDevices(output), observedAt: new Date().toISOString() });
