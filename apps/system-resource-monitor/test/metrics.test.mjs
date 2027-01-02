@@ -6,6 +6,8 @@ describe("System Resource Monitor metrics", () => {
     const metrics = await collectMetrics();
     expect(metrics.host.platform).toBe(process.platform);
     expect(metrics.cpu.logicalCores).toBeGreaterThan(0);
+    expect(metrics.cpu.usagePercent).toBeGreaterThanOrEqual(0);
+    expect(metrics.cpu.usagePercent).toBeLessThanOrEqual(100);
     expect(metrics.cpu.loadAverage).toHaveLength(3);
     expect(metrics.memory.totalMiB).toBeGreaterThan(0);
     expect(metrics.memory.usedPercent).toBeGreaterThanOrEqual(0);
