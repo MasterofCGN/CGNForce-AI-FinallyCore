@@ -1164,6 +1164,20 @@
     showToast([detail.manufacturer, detail.model, "Android " + detail.androidVersion, "SDK " + detail.sdk, "Battery " + detail.batteryPercent + "%"].filter(Boolean).join(" · "));
   }
 
+  async function refreshCloudServiceHealth() {
+    const grid = $("#cloud-health-grid"); const status = $("#cloud-health-status");
+    if (!token()) { status.textContent = "AUTH REQUIRED"; grid.replaceChildren(); const note = document.createElement("div"); note.className = "empty-state"; note.textContent = "ตั้งค่า API Access Token ใน Settings เพื่ออ่านสถานะ Cloud Workers"; grid.append(note); return; }
+    status.textContent = "CHECKING";
+    const [apiResult, workersResult] = await Promise.allSettled([api("/health"), api("/api/v1/workers/health")]);
+    grid.replaceChildren(); let healthy = 0; let total = 0;
+    const add = (name, stateText, ok, detail) => { total += 1; if (ok) healthy += 1; const card = document.createElement("article"); card.className = "cloud-health-card"; const heading = document.createElement("div"); heading.className = "cloud-health-heading"; const title = document.createElement("strong"); title.textContent = name; const state = document.createElement("span"); state.className = ok ? "cloud-health-pill is-online" : "cloud-health-pill is-offline"; state.textContent = stateText; heading.append(title, state); const note = document.createElement("small"); note.textContent = detail; card.append(heading, note); grid.append(card); };
+    if (apiResult.status === "fulfilled") { const value = apiResult.value; add("CGN AI Center API", value.status === "ok" ? "ONLINE" : "DEGRADED", value.status === "ok", "API health endpoint"); add("Supabase Database", value.database === "ok" ? "ONLINE" : "UNAVAILABLE", value.database === "ok", "Database connectivity via API health check"); }
+    else { add("CGN AI Center API", "UNREACHABLE", false, apiResult.reason?.message || "API request failed"); add("Supabase Database", "UNKNOWN", false, "Cannot verify database without API"); }
+    if (workersResult.status === "fulfilled") { const value = workersResult.value; for (const worker of value.workers || []) add(worker.name, worker.status.toUpperCase().replaceAll("_", " "), Boolean(worker.healthy), worker.configured ? (worker.http_status ? "HTTP " + worker.http_status : worker.status) : "Worker URL not configured"); }
+    else add("Domain Workers", "UNKNOWN", false, workersResult.reason?.message || "Worker health request failed");
+    status.textContent = healthy + " / " + total + " HEALTHY";
+  }
+
   function formatBytes(value) {
     if (!Number.isFinite(value) || value < 0) return "Unavailable";
     const units = ["B", "KB", "MB", "GB", "TB"]; let amount = value; let index = 0;
@@ -1180,6 +1194,7 @@
     card.append(note); return card;
   }
   async function refreshSystemMonitor() {
+    await refreshCloudServiceHealth();
     const status = $("#system-monitor-status"); const metrics = $("#system-metrics");
     if (!sessionStorage.getItem(MULTIPHONE_TOKEN_KEY) || !multiPhoneEndpoint()) { status.textContent = "DISCONNECTED"; $("#system-monitor-message").textContent = "ต้องเชื่อมต่อ MultiPhone Local Agent ก่อน"; metrics.replaceChildren(); const empty = document.createElement("div"); empty.className = "empty-state"; empty.textContent = "ไม่มีข้อมูล Host — เชื่อมต่อ Agent เพื่อเริ่มตรวจสอบ"; metrics.append(empty); return; }
     status.textContent = "CHECKING";
