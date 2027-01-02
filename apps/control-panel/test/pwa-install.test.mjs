@@ -14,8 +14,9 @@ describe("CGNForce installable Command Deck", () => {
     expect(manifest.name).toBe("CGNForce AI FinallyCore");
     expect(manifest.lang).toBe("th");
     expect(manifest.display).toBe("standalone");
-    expect(manifest.icons[0].src).toBe("./cgnforce-mark.svg");
-    expect(manifest.icons[0].purpose).toContain("maskable");
+    expect(manifest.icons[0].src).toBe("./cgnforce-icon-256.png");
+    expect(manifest.icons[0].sizes).toBe("256x256");
+    expect(manifest.icons[1].src).toBe("./cgnforce-mark.svg");
   });
 
   it("wires native install prompt and registers service worker on secure origins", () => {
