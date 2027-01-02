@@ -387,10 +387,104 @@
     }).join("")}</tbody></table>`;
   }
 
+  const mediaObjectUrls = new Set();
+
+  function clearJobMediaUrls() {
+    for (const objectUrl of mediaObjectUrls) URL.revokeObjectURL(objectUrl);
+    mediaObjectUrls.clear();
+  }
+
+  function appendJobMedia(container, result) {
+    if (!result || typeof result !== "object") return;
+    const candidates = [];
+    for (const key of ["media_urls", "scene_image_urls"]) {
+      if (Array.isArray(result[key])) {
+        result[key].forEach((url, index) => candidates.push({ label: key === "scene_image_urls" ? `Scene image ${index + 1}` : `Generated image ${index + 1}`, url, kind: "image" }));
+      }
+    }
+    if (typeof result.video_url === "string") candidates.push({ label: "Rendered video", url: result.video_url, kind: "video" });
+    if (!candidates.length) return;
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Generated media";
+    container.append(heading);
+    const grid = document.createElement("div");
+    grid.className = "job-media-grid";
+    for (const item of candidates) {
+      let target;
+      try {
+        target = new URL(item.url, location.origin);
+      } catch {
+        continue;
+      }
+      if (target.origin !== location.origin || !target.pathname.startsWith("/api/v1/media/")) continue;
+      const card = document.createElement("article");
+      card.className = "job-media-card";
+      const title = document.createElement("strong");
+      title.textContent = item.label;
+      const actions = document.createElement("div");
+      actions.className = "job-media-actions";
+      const preview = document.createElement("button");
+      preview.type = "button";
+      preview.className = "secondary-button";
+      preview.textContent = item.kind === "video" ? "เล่นวิดีโอ" : "ดูภาพ";
+      const download = document.createElement("button");
+      download.type = "button";
+      download.className = "text-button";
+      download.textContent = "ดาวน์โหลด";
+      const loadAsset = async (asDownload) => {
+        preview.disabled = true;
+        download.disabled = true;
+        try {
+          const response = await fetch(target.href, {
+            headers: { authorization: `Bearer ${token()}` },
+            signal: AbortSignal.timeout(30000),
+            cache: "no-store",
+            redirect: "error"
+          });
+          if (!response.ok) throw new Error(`Media request failed (HTTP ${response.status})`);
+          const blob = await response.blob();
+          if (!blob.size || blob.size > 250000000) throw new Error("Media file size is invalid");
+          const objectUrl = URL.createObjectURL(blob);
+          mediaObjectUrls.add(objectUrl);
+          if (asDownload) {
+            const anchor = document.createElement("a");
+            anchor.href = objectUrl;
+            anchor.download = target.pathname.split("/").pop() || "cgn-media";
+            anchor.click();
+          } else {
+            const media = document.createElement(item.kind === "video" ? "video" : "img");
+            media.className = "job-media-preview";
+            if (item.kind === "video") {
+              media.controls = true;
+              media.preload = "metadata";
+            } else {
+              media.alt = item.label;
+            }
+            media.src = objectUrl;
+            card.append(media);
+          }
+        } catch (error) {
+          showToast(error instanceof Error ? error.message : "Could not load media", "error");
+        } finally {
+          preview.disabled = false;
+          download.disabled = false;
+        }
+      };
+      preview.addEventListener("click", () => loadAsset(false));
+      download.addEventListener("click", () => loadAsset(true));
+      actions.append(preview, download);
+      card.append(title, actions);
+      grid.append(card);
+    }
+    if (grid.childElementCount) container.append(grid);
+  }
+
   async function loadJobDetails(id) {
     try {
       const job = await api(`/api/v1/jobs/${encodeURIComponent(id)}`);
       const container = $("#job-details-content");
+      clearJobMediaUrls();
       container.replaceChildren();
       const details = [
         ["Job ID", job.id],
@@ -411,6 +505,7 @@
         list.append(term, description);
       }
       container.append(list);
+      appendJobMedia(container, job.result);
       for (const [label, value] of [["Payload", job.payload], ["Result", job.result]]) {
         const heading = document.createElement("h3");
         heading.textContent = label;
