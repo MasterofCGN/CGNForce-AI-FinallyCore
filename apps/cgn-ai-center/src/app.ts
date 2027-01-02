@@ -73,6 +73,11 @@ export function createApp(options: AppOptions): FastifyInstance {
     }
   );
 
+  app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: 100_000_000 }, (request, body, done) => {
+    request.rawBody = Buffer.isBuffer(body) ? body : Buffer.from(body);
+    done(null, request.rawBody);
+  });
+
   if (options.cloudWorkers) {
     registerCloudDispatch(app, options.supabase, options.n8nWebhookSecret, options.cloudWorkers);
   }
@@ -210,13 +215,15 @@ export function createApp(options: AppOptions): FastifyInstance {
 
   app.post<{ Body: Buffer }>("/api/v1/media/upload", {
     preHandler: requireBearerAuth,
-    bodyLimit: 25_000_000
+    bodyLimit: 100_000_000
   }, async (request, reply) => {
     const identity = request.cgnUser;
     const bytes = request.body;
-    if (!identity || !Buffer.isBuffer(bytes)) return reply.code(400).send({ error: "A binary PNG body is required" });
-    if (bytes.length < 100 || bytes.length > 25_000_000) return reply.code(413).send({ error: "PNG upload must be between 100 bytes and 25 MB" });
-    if (bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") return reply.code(415).send({ error: "Only valid PNG images are accepted" });
+    if (!identity || !Buffer.isBuffer(bytes)) return reply.code(400).send({ error: "A binary PNG or MP4 body is required" });
+    if (bytes.length < 100 || bytes.length > 100_000_000) return reply.code(413).send({ error: "Media upload must be between 100 bytes and 100 MB" });
+    const isPng = bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+    const isMp4 = bytes.length >= 12 && bytes.subarray(4, 8).toString("ascii") === "ftyp";
+    if (!isPng && !isMp4) return reply.code(415).send({ error: "Only valid PNG images or MP4 videos are accepted" });
     const internalSecret = options.internalAuthSecret ?? "";
     const artifactHubUrl = options.artifactHubUrl ?? "";
     if (internalSecret.length < 32 || !artifactHubUrl) return reply.code(503).send({ error: "Authenticated media storage is not configured" });
