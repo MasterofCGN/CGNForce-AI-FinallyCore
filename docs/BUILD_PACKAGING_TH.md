@@ -1,4 +1,17 @@
-# Build และติดตั้ง CGNForce AI FinallyCore (Windows / Android)
+# Build และติดตั้ง CGNForce AI FinallyCore (Windows / Android / Web)
+
+เวอร์ชันแอป: **0.6.3**
+
+## ติดตั้งเป็นแอปบน Android โดยไม่ต้อง sideload APK (PWA)
+
+1. เปิด Command Deck ผ่าน HTTPS ด้วย Chrome บน Android (ต้องเป็น secure origin)
+2. รอให้โหลดหน้าแรกเสร็จ ปุ่ม **ติดตั้งแอป** จะปรากฏเมื่อ Chrome ยืนยันว่าเข้าเงื่อนไขการติดตั้ง
+3. แตะ **ติดตั้งแอป** แล้วเลือก Install; หาก Chrome ไม่ส่ง install prompt ให้เปิดเมนู ⋮ แล้วเลือก **Add to Home screen**
+4. เปิด CGNForce จากไอคอนหน้า Home ได้ในหน้าต่าง standalone
+
+PWA cache เฉพาะ app shell/static assets; ไม่ cache API response, access token หรือข้อมูลผู้ใช้ การทำงานที่ต้องใช้ API, Supabase และ AI provider ยังคงต้องเชื่อมต่ออินเทอร์เน็ต
+
+บน iOS Safari ใช้ Share → Add to Home Screen; native install prompt ของ Chrome ไม่รองรับ Safari.
 
 ## Windows Desktop (.exe)
 
