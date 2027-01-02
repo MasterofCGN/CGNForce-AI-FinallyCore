@@ -355,6 +355,7 @@
     renderJobsTable($("#jobs-table"), filtered);
     renderJobEvents();
     renderActivityStream();
+    renderQueueSnapshot();
     if (!state.jobs.length) {
       $("#overview-jobs").innerHTML = `<div class="empty-state compact"><span class="empty-glyph">⇄</span><span>ยังไม่มีงานประมวลผล</span></div>`;
       return;
@@ -365,6 +366,46 @@
     ).join("")}</tbody></table></div>`;
   }
 
+  function renderQueueSnapshot() {
+    const grid = $("#queue-snapshot-grid");
+    const alerts = $("#queue-snapshot-alerts");
+    if (!grid || !alerts) return;
+    const counts = { queued: 0, running: 0, succeeded: 0, failed: 0, dead_letter: 0 };
+    const stale = [];
+    const now = Date.now();
+    for (const job of state.jobs) {
+      if (Object.hasOwn(counts, job.status)) counts[job.status] += 1;
+      if (job.status === "running") {
+        const updated = Date.parse(job.updated_at || job.created_at || "");
+        if (Number.isFinite(updated) && now - updated > 900000) stale.push(job);
+      }
+    }
+    const cards = [
+      ["QUEUED", counts.queued, "Waiting for worker", counts.queued > 25 ? "warn" : "neutral"],
+      ["RUNNING", counts.running, "Active executions", "active"],
+      ["SUCCEEDED", counts.succeeded, "Completed in latest 50", "good"],
+      ["FAILED", counts.failed, "Failed executions", counts.failed ? "warn" : "good"],
+      ["DEAD LETTER", counts.dead_letter, "Requires operator review", counts.dead_letter ? "bad" : "good"]
+    ];
+    grid.replaceChildren();
+    for (const [label, value, note, stateName] of cards) {
+      const card = document.createElement("article"); card.className = "queue-snapshot-card";
+      const title = document.createElement("span"); title.textContent = label;
+      const amount = document.createElement("strong"); amount.textContent = String(value);
+      const detail = document.createElement("small"); detail.textContent = note;
+      const dot = document.createElement("i"); dot.className = "queue-snapshot-dot " + stateName;
+      card.append(title, amount, detail, dot); grid.append(card);
+    }
+    $("#queue-snapshot-updated").textContent = "LATEST " + state.jobs.length + " · " + new Date().toLocaleTimeString();
+    alerts.replaceChildren();
+    const issues = [];
+    if (counts.dead_letter) issues.push({ level: "critical", message: counts.dead_letter + " dead-letter jobs need inspection" });
+    if (counts.failed) issues.push({ level: "warning", message: counts.failed + " failed jobs in the latest result window" });
+    if (counts.queued > 25) issues.push({ level: "warning", message: "Queue backlog exceeds 25 jobs in the latest result window" });
+    if (stale.length) issues.push({ level: "critical", message: stale.length + " running jobs have not updated for more than 15 minutes" });
+    if (!issues.length) { const ok = document.createElement("span"); ok.className = "queue-snapshot-ok"; ok.textContent = "ไม่พบเงื่อนไขผิดปกติในรายการล่าสุด"; alerts.append(ok); }
+    else for (const issue of issues) { const row = document.createElement("p"); row.className = "queue-snapshot-alert " + issue.level; row.textContent = issue.message; alerts.append(row); }
+  }
   function renderJobEvents() {
     const container = $("#cgn-log-rows");
     if (!state.jobs.length) {
