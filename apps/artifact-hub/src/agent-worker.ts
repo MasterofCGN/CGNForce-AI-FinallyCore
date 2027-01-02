@@ -45,7 +45,7 @@ async function claimNextRun(): Promise<QueuedAgentRun | null> {
         "UPDATE ai_workforce_runs SET status='failed',completed_at=now(),updated_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING requested_by",
         [workforceRunId]
       );
-      const failedRun = expired.rows.find((row: { workforce_run_id: string | null }) => row.workforce_run_id === workforceRunId);
+      const failedRun = expired.rows.find((row: { workforce_run_id: string | null; requested_by: string; agent_slug: string; step_index: number }) => row.workforce_run_id === workforceRunId);
       if (parent.rowCount && failedRun) {
         await client.query(
           "INSERT INTO user_notifications(user_id,category,title,message,metadata) VALUES($1,'error',$2,$3,$4::jsonb)",
