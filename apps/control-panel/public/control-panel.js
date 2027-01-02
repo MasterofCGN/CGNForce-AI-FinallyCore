@@ -3,9 +3,10 @@
 
   const TOKEN_KEY = "cgn.accessToken";
   const API_BASE_KEY = "cgn.apiBaseUrl";
-  const APP_VERSION = document.querySelector('meta[name="application-version"]')?.content || "0.6.2";
+  const APP_VERSION = document.querySelector('meta[name="application-version"]')?.content || "0.6.3";
   const RELEASES_API = "https://api.github.com/repos/MasterofCGN/CGNForce-AI-FinallyCore/releases";
   let latestUpdateUrl = "";
+  let deferredInstallPrompt = null;
   const modules = [
     { slug: "cgn-ai-center", name: "CGN AI Center", symbol: "⌘", color: "var(--cyan)" },
     { slug: "artifact-hub", name: "Artifact Hub", symbol: "◈", color: "var(--gold)" },
@@ -21,33 +22,13 @@
     { slug: "grooming-bridge", name: "Grooming Bridge", symbol: "⌘", color: "var(--cyan)" }
   ];
 
-  const moduleIconPaths = {
-    "cgn-ai-center": '<path d="M12 3a3 3 0 0 0-3 3v.4a3 3 0 0 0-3.7 4.6A3 3 0 0 0 7 16.7V18a3 3 0 0 0 5 2.2A3 3 0 0 0 17 18v-1.3a3 3 0 0 0 1.7-5.7A3 3 0 0 0 15 6.4V6a3 3 0 0 0-3-3Z"/><path d="M12 3v17M9 9l3 2 3-2M8 15l4-2 4 2"/>',
-    "artifact-hub": '<path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/>',
-    "cgnflow-auto-gen": '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3zM7 2v3m10-3v3m-10 14v3m10-3v3"/>',
-    "cgnmeta-auto-bot": '<path d="M4 8h16l-1 12H5z"/><path d="M8 8a4 4 0 0 1 8 0M9 13h6"/>',
-    "cgnreel-auto-bot": '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 6h4m-4 12h4m-1-8 3 2-3 2z"/>',
-    "cgn-multiphone-manager": '<rect x="2" y="5" width="11" height="16" rx="2"/><rect x="15" y="2" width="7" height="13" rx="1.5"/><path d="M6 18h3m8-2h1"/>',
-    "cgnpettransform": '<path d="M12 20c-5 0-8-3-8-6 0-2 2-3 4-2 1-3 3-4 4-4s3 1 4 4c2-1 4 0 4 2 0 3-3 6-8 6Z"/><path d="M5 7 3 4m7 2L9 2m7 4 2-4m1 5 2-3"/>',
-    "ai-image-studio": '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6M18 2v4m-2-2h4"/>',
-    "feline-universe": '<path d="m4 10 1-6 5 4h4l5-4 1 6v5a8 8 0 0 1-16 0z"/><path d="M9 13h.01M15 13h.01M10 17q2 2 4 0"/>',
-    "media-qc-checker": '<path d="M8 3h8l3 3v15H5V3z"/><path d="M8 3v4h8V3m-5 9 2 2 4-4M8 18h8"/>',
-    "publish-telemetry": '<path d="M3 19V5m0 14h18"/><path d="m6 15 4-4 3 2 5-6m-1 0h3v3"/>',
-    "grooming-bridge": '<path d="m4 4 16 16M20 4 4 20"/><path d="M4 4c-2 2-2 5 0 7l2 2m14-9c2 2 2 5 0 7l-2 2"/>'
-  };
-
-  function moduleIcon(module) {
-    const paths = moduleIconPaths[module.slug];
-    return paths
-      ? `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths}</svg>`
-      : escapeHtml(module.symbol || "◇");
-  }
-
   const studioWorkspaces = [
     { id:"cgnmeta", name:"CGNMeta", subtitle:"Affiliate Commerce Studio", description:"จัดการสินค้า แคมเปญ และลิงก์ Affiliate ผ่าน Partner API ที่ได้รับอนุญาต", tasks:[{type:"cgnmeta.sync_products",label:"ซิงก์ข้อมูลสินค้า"},{type:"cgnmeta.create_affiliate_links",label:"สร้าง Affiliate Links"},{type:"cgnmeta.draft_campaign",label:"ร่างแคมเปญ"}], accent:"#ff69c8", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 8h18l-1.5 12h-15z'/><path d='M8 8a4 4 0 0 1 8 0M8 13h8M10 17h4'/></svg>", tags:["Product Sync","Campaign Draft","Affiliate Links"], detail:"วางแผนแคมเปญ ตรวจข้อมูลสินค้า และเตรียมโพสต์สำหรับช่องทาง Affiliate" },
     { id:"cgnflow", name:"CGNFlow", subtitle:"AI Film & Production Studio", description:"พัฒนาแนวคิด บทภาพยนตร์ ฉาก และงานผลิตวิดีโอแบบเป็นขั้นตอน", tasks:[{type:"cgnflow.create_film",label:"สร้างงานภาพยนตร์"}], accent:"#65dff5", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='3' y='5' width='18' height='14' rx='2'/><path d='m10 9 5 3-5 3zM7 2v3m10-3v3M7 19v3m10-3v3'/></svg>", tags:["Story & Script","Scene Planning","Film Render"], detail:"ออกแบบเรื่องราว สร้าง Scene Plan และส่งงานผลิตไปยัง media worker" },
     { id:"cgnreel", name:"CGNReel", subtitle:"Short-form Video Studio", description:"จัดเตรียมคลิปสั้น แนวตั้ง คำบรรยาย และคิวเผยแพร่", tasks:[{type:"cgnreel.render_reel",label:"เรนเดอร์คลิปสั้น"}], accent:"#9d8cff", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='6' y='2' width='12' height='20' rx='3'/><path d='M10 6h4m-4 12h4m-1-8 3 2-3 2z'/></svg>", tags:["Vertical Video","Captions","Publish Approval"], detail:"วางแผนคลิปสั้น ปรับรูปแบบแนวตั้ง และตรวจอนุมัติก่อนเผยแพร่จริง" },
-    { id:"feline-universe", name:"Feline Universe", subtitle:"Character & Story Universe", description:"สร้าง Character Bible วางตอน และจัดการความต่อเนื่องของจักรวาลเรื่องราว", tasks:[{type:"feline.create_episode",label:"สร้างตอนใหม่"}], accent:"#f2c56a", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='m4 10 1-6 5 4h4l5-4 1 6v5a8 8 0 0 1-16 0z'/><path d='M9 13h.01M15 13h.01M10 17q2 2 4 0'/></svg>", tags:["Character Bible","Episode Planning","Story Continuity"], detail:"ดูแลตัวละคร โครงเรื่องรายตอน และแนวทางภาพเพื่อรักษาความต่อเนื่องของเรื่อง" }
+    { id:"feline-universe", name:"Feline Universe", subtitle:"Character & Story Universe", description:"สร้าง Character Bible วางตอน และจัดการความต่อเนื่องของจักรวาลเรื่องราว", tasks:[{type:"feline.create_episode",label:"สร้างตอนใหม่"}], accent:"#f2c56a", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='m4 10 1-6 5 4h4l5-4 1 6v5a8 8 0 0 1-16 0z'/><path d='M9 13h.01M15 13h.01M10 17q2 2 4 0'/></svg>", tags:["Character Bible","Episode Planning","Story Continuity"], detail:"ดูแลตัวละคร โครงเรื่องรายตอน และแนวทางภาพเพื่อรักษาความต่อเนื่องของเรื่อง" },
+    { id:"ai-image-studio", name:"AI Image Studio", subtitle:"Image Generation Workspace", description:"เตรียม prompt และส่งงานสร้างภาพผ่าน AI Job Queue โดยใช้ provider และ worker ที่ได้รับอนุมัติ", tasks:[{type:"ai_image.generate",label:"สร้างภาพจาก Prompt"},{type:"ai_image.edit",label:"แก้ไขภาพจากต้นฉบับ"}], accent:"#e7b86d", icon:"✦", tags:["Prompt Builder","Image Generation","Image Editing"], detail:"ออกแบบ Prompt ระบุอัตราส่วนและข้อกำหนดภาพ จากนั้นส่งงานเข้าคิว AI Center เพื่อให้ Worker ที่เปิดใช้งานประมวลผล" },
+    { id:"cgnpettransform", name:"CGN PetTransform", subtitle:"Pet Media Transformation", description:"เตรียมงานแปลงภาพสัตว์เลี้ยงและคลิป โดยส่งงานผ่าน AI Job Queue", tasks:[{type:"pet_transform.image",label:"แปลงภาพสัตว์เลี้ยง"}], accent:"#ed86b8", icon:"🐾", tags:["Pet Photo","Video Transform","Style Presets"], detail:"เลือกประเภทสื่อ ใส่ prompt และ preset เพื่อสร้างงานแปลงภาพหรือวิดีโอ โดยต้องมี Worker ที่รองรับ job type นี้" }
   ];
   let selectedStudio = "cgnflow";
   function renderCreativeStudios() {
@@ -85,7 +66,10 @@
       "cgnmeta.draft_campaign": {platform:"facebook",tone:"helpful",products:[{name:"",price:"",url:""}]},
       "cgnflow.create_film": {brief:"",scenes:[{prompt:"",duration_seconds:5,narration:""}]},
       "cgnreel.render_reel": {source_video:"incoming/source.mp4",start_seconds:0,duration_seconds:20,platform:"reels",topic:""},
-      "feline.create_episode": {title:"",brief:"",characters:[{id:"character-1",name:"",description:"",visual_traits:[]}],scenes:[{prompt:"",duration_seconds:5}]}
+      "feline.create_episode": {title:"",brief:"",characters:[{id:"character-1",name:"",description:"",visual_traits:[]}],scenes:[{prompt:"",duration_seconds:5}]},
+      "ai_image.generate": {prompt:"",negative_prompt:"",aspect_ratio:"1:1",output_format:"png",count:1},
+      "ai_image.edit": {source_media_path:"incoming/source.png",prompt:"",output_format:"png"},
+      "pet_transform.image": {source_media_path:"incoming/pet.png",pet_type:"cat",style:"cinematic_portrait",prompt:"",output_format:"png"},
     };
     return JSON.stringify(templates[jobType] || {}, null, 2);
   }
@@ -120,9 +104,12 @@
     { slug: "cgnflow-auto-gen", name: "CGNFlow Auto Gen", group: "Media workflow", description: "สร้างวิดีโอแนวตั้งและงาน film studio", steps: ["AI Scripting", "Scene Gen", "Vertical Render"], path: "workers/cgnflow-auto-gen" },
     { slug: "cgnmeta-auto-bot", name: "CGNMeta Auto Bot", group: "Affiliate workflow", description: "โครง worker สำหรับ affiliate publishing", steps: ["Commission", "Social post", "Product linking"], path: "workers/cgnmeta-auto-bot" },
     { slug: "cgnreel-auto-bot", name: "CGNReel Auto Bot", group: "Media workflow", description: "สร้าง short-form reel และวิดีโอแนวตั้ง", steps: ["Create video", "Cut & effects", "Batch reel"], path: "workers/cgnreel-auto-bot" },
-    { slug: "cgn-multiphone-manager", name: "CGN Multiphone Manager", group: "Device workflow", description: "Local Android device inventory ผ่าน ADB พร้อมอ่านรุ่น ระบบปฏิบัติการ และแบตเตอรี่; screen mirroring ต้องใช้ scrcpy แยก", steps: ["ADB device discovery", "Device status & battery", "Authorized screen mirror (scrcpy separate)"], path: "apps/multiphone-manager" },
+    { slug: "cgn-multiphone-manager", name: "CGN Multiphone Manager", group: "Device workflow", description: "จัดการหลายอุปกรณ์และ screen mirroring", steps: ["Device manager", "Screen mirror", "Screen mirror"], path: null },
     { slug: "cgnpettransform", name: "CGN PetTransform", group: "Media workflow", description: "แนวคิด workflow สำหรับตัดต่อและแปลงคลิป", steps: ["Media transform", "Clip transform", "Auto clip cutting"], path: null },
-    { slug: "ai-image-studio", name: "AI Image Studio", group: "Image workflow", description: "แนวคิด workflow สำหรับสร้างและปรับภาพอาหาร", steps: ["Select", "AI generation", "Culinary rendering"], path: null }
+    { slug: "ai-image-studio", name: "AI Image Studio", group: "Image workflow", description: "แนวคิด workflow สำหรับสร้างและปรับภาพอาหาร", steps: ["Select", "AI generation", "Culinary rendering"], path: null },
+    { slug: "publish-telemetry", name: "Publish Telemetry", group: "Publishing operations", description: "ติดตามสถานะ job และผล callback จากคิว AI Center; ยังไม่รายงานยอดเข้าถึงหรือ conversion จากแพลตฟอร์มภายนอก", steps: ["Job status", "Callback audit", "Platform metrics integration"], path: null },
+    { slug: "grooming-bridge", name: "Grooming Bridge", group: "Partner integration", description: "พื้นที่เตรียมเชื่อมต่อระบบร้าน Grooming ผ่าน API ที่ได้รับอนุญาต; ยังไม่ส่งข้อมูลไปยังระบบคู่ค้า", steps: ["Connection profile", "Consent & mapping", "Partner API integration"], path: null },
+    { slug: "feline-universe", name: "Feline Universe", group: "Story workflow", description: "Character bible, episode planning and story continuity workspace", steps: ["Character Bible", "Episode Planning", "Continuity Review"], path: null }
   ];
 
   const state = {
@@ -142,7 +129,9 @@
     workforceRun: null,
     workforcePollTimer: null,
     workforceLoading: false,
-    settingsLoading: false
+    settingsLoading: false,
+    multiPhoneDevices: [],
+    multiPhoneBusy: false
   };
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -186,15 +175,31 @@
     if (token()) headers.set("authorization", `Bearer ${token()}`);
     const base = apiBase();
     const endpoint = base ? base + path : path;
-    const response = await fetch(endpoint, { ...options, headers });
-    const contentType = response.headers.get("content-type") || "";
-    const data = contentType.includes("application/json") ? await response.json() : null;
-    if (!response.ok) {
-      const message = data?.error || `Request failed (${response.status})`;
-      if (response.status === 401) setConnected(false);
-      throw new Error(message);
+    const method = String(options.method || "GET").toUpperCase();
+    const attempts = method === "GET" ? 2 : 1;
+    let lastError;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        const response = await fetch(endpoint, { ...options, headers, signal: options.signal || AbortSignal.timeout(12000), cache: options.cache || "no-store" });
+        const contentType = response.headers.get("content-type") || "";
+        const data = contentType.includes("application/json") ? await response.json() : null;
+        if (!response.ok) {
+          const message = data?.error || `Request failed (${response.status})`;
+          if (response.status === 401) setConnected(false);
+          if (method === "GET" && attempt + 1 < attempts && response.status >= 500) {
+            await new Promise((resolve) => window.setTimeout(resolve, 350 * (attempt + 1)));
+            continue;
+          }
+          throw new Error(message);
+        }
+        return data;
+      } catch (error) {
+        lastError = error;
+        if (attempt + 1 >= attempts || (error instanceof Error && error.name !== "AbortError" && error.name !== "TimeoutError" && !/fetch|network|load failed/i.test(error.message))) throw error;
+        await new Promise((resolve) => window.setTimeout(resolve, 350 * (attempt + 1)));
+      }
     }
-    return data;
+    throw lastError || new Error("API request failed");
   }
 
   function setConnected(connected, message = "") {
@@ -258,7 +263,7 @@
   function renderModuleSidebar() {
     $("#sidebar-modules").innerHTML = modules.map((module) => `
       <button class="nav-item" data-page="${["cgnflow-auto-gen","cgnmeta-auto-bot","cgnreel-auto-bot","feline-universe"].includes(module.slug) ? "creative" : "projects"}" title="${escapeHtml(module.name)}">
-        <span class="nav-icon">${moduleIcon(module)}</span><span>${escapeHtml(module.name)}</span><i class="module-status"></i>
+        <span class="nav-icon">${module.symbol}</span><span>${escapeHtml(module.name)}</span><i class="module-status"></i>
       </button>`).join("");
   }
 
@@ -271,7 +276,7 @@
       const registryStatus = project ? `Registry: ${project.status}` : "Not registered in Supabase";
       const implementationStatus = inRepository ? `Repository: ${module.path}` : "Planned · no implementation in repository";
       return `<article class="workflow-module-card panel">
-        <div class="workflow-card-head"><span class="workflow-module-icon">${moduleIcon(module)}</span><span class="section-kicker">${escapeHtml(module.group)}</span><i class="module-status ${project?.status === "active" ? "active" : ""}" title="${escapeHtml(registryStatus)}"></i></div>
+        <div class="workflow-card-head"><span class="section-kicker">${escapeHtml(module.group)}</span><i class="module-status ${project?.status === "active" ? "active" : ""}" title="${escapeHtml(registryStatus)}"></i></div>
         <h3>${escapeHtml(module.name)}</h3>
         <p>${escapeHtml(module.description)}</p>
         <div class="workflow-steps">${module.steps.map((step, index) =>
@@ -296,7 +301,7 @@
       const info = projectInfo(project);
       const status = escapeHtml(project.status || "active");
       return `<article class="project-card">
-        <div class="project-card-top"><span class="module-badge" style="--module-color:${info.color}">${moduleIcon(info)}</span><span class="status-pill ${status}">${status}</span></div>
+        <div class="project-card-top"><span class="module-badge" style="--module-color:${info.color}">${info.symbol}</span><span class="status-pill ${status}">${status}</span></div>
         <h3>${escapeHtml(info.name)}</h3><p>${escapeHtml(project.slug)}</p>
         <div class="project-card-footer"><span>PROJECT MODULE</span><span>${escapeHtml(project.id || "REGISTRY")}</span></div>
       </article>`;
@@ -309,7 +314,7 @@
       const info = projectInfo(entry);
       const status = state.projects.length ? entry.status : "awaiting sync";
       return `<div class="module-card">
-        <span class="module-badge" style="--module-color:${info.color}">${moduleIcon(info)}</span>
+        <span class="module-badge" style="--module-color:${info.color}">${info.symbol}</span>
         <span class="module-copy"><strong>${escapeHtml(info.name)}</strong><small>${escapeHtml(entry.slug)}</small></span>
         <i class="module-status ${status === "active" ? "active" : ""}" title="${escapeHtml(status)}"></i>
       </div>`;
@@ -351,6 +356,7 @@
     renderJobsTable($("#jobs-table"), filtered);
     renderJobEvents();
     renderActivityStream();
+    renderQueueSnapshot();
     if (!state.jobs.length) {
       $("#overview-jobs").innerHTML = `<div class="empty-state compact"><span class="empty-glyph">⇄</span><span>ยังไม่มีงานประมวลผล</span></div>`;
       return;
@@ -361,6 +367,46 @@
     ).join("")}</tbody></table></div>`;
   }
 
+  function renderQueueSnapshot() {
+    const grid = $("#queue-snapshot-grid");
+    const alerts = $("#queue-snapshot-alerts");
+    if (!grid || !alerts) return;
+    const counts = { queued: 0, running: 0, succeeded: 0, failed: 0, dead_letter: 0 };
+    const stale = [];
+    const now = Date.now();
+    for (const job of state.jobs) {
+      if (Object.hasOwn(counts, job.status)) counts[job.status] += 1;
+      if (job.status === "running") {
+        const updated = Date.parse(job.updated_at || job.created_at || "");
+        if (Number.isFinite(updated) && now - updated > 900000) stale.push(job);
+      }
+    }
+    const cards = [
+      ["QUEUED", counts.queued, "Waiting for worker", counts.queued > 25 ? "warn" : "neutral"],
+      ["RUNNING", counts.running, "Active executions", "active"],
+      ["SUCCEEDED", counts.succeeded, "Completed in latest 50", "good"],
+      ["FAILED", counts.failed, "Failed executions", counts.failed ? "warn" : "good"],
+      ["DEAD LETTER", counts.dead_letter, "Requires operator review", counts.dead_letter ? "bad" : "good"]
+    ];
+    grid.replaceChildren();
+    for (const [label, value, note, stateName] of cards) {
+      const card = document.createElement("article"); card.className = "queue-snapshot-card";
+      const title = document.createElement("span"); title.textContent = label;
+      const amount = document.createElement("strong"); amount.textContent = String(value);
+      const detail = document.createElement("small"); detail.textContent = note;
+      const dot = document.createElement("i"); dot.className = "queue-snapshot-dot " + stateName;
+      card.append(title, amount, detail, dot); grid.append(card);
+    }
+    $("#queue-snapshot-updated").textContent = "LATEST " + state.jobs.length + " · " + new Date().toLocaleTimeString();
+    alerts.replaceChildren();
+    const issues = [];
+    if (counts.dead_letter) issues.push({ level: "critical", message: counts.dead_letter + " dead-letter jobs need inspection" });
+    if (counts.failed) issues.push({ level: "warning", message: counts.failed + " failed jobs in the latest result window" });
+    if (counts.queued > 25) issues.push({ level: "warning", message: "Queue backlog exceeds 25 jobs in the latest result window" });
+    if (stale.length) issues.push({ level: "critical", message: stale.length + " running jobs have not updated for more than 15 minutes" });
+    if (!issues.length) { const ok = document.createElement("span"); ok.className = "queue-snapshot-ok"; ok.textContent = "ไม่พบเงื่อนไขผิดปกติในรายการล่าสุด"; alerts.append(ok); }
+    else for (const issue of issues) { const row = document.createElement("p"); row.className = "queue-snapshot-alert " + issue.level; row.textContent = issue.message; alerts.append(row); }
+  }
   function renderJobEvents() {
     const container = $("#cgn-log-rows");
     if (!state.jobs.length) {
@@ -400,10 +446,105 @@
     }).join("")}</tbody></table>`;
   }
 
+  const mediaObjectUrls = new Set();
+
+  function clearJobMediaUrls() {
+    for (const objectUrl of mediaObjectUrls) URL.revokeObjectURL(objectUrl);
+    mediaObjectUrls.clear();
+  }
+
+  function appendJobMedia(container, result) {
+    if (!result || typeof result !== "object") return;
+    const candidates = [];
+    for (const key of ["media_urls", "scene_image_urls"]) {
+      if (Array.isArray(result[key])) {
+        result[key].forEach((url, index) => candidates.push({ label: key === "scene_image_urls" ? `Scene image ${index + 1}` : `Generated image ${index + 1}`, url, kind: "image" }));
+      }
+    }
+    if (typeof result.media_url === "string") candidates.push({ label: "Generated or edited image", url: result.media_url, kind: "image" });
+    if (typeof result.video_url === "string") candidates.push({ label: "Rendered video", url: result.video_url, kind: "video" });
+    if (!candidates.length) return;
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Generated media";
+    container.append(heading);
+    const grid = document.createElement("div");
+    grid.className = "job-media-grid";
+    for (const item of candidates) {
+      let target;
+      try {
+        target = new URL(item.url, location.origin);
+      } catch {
+        continue;
+      }
+      if (target.origin !== location.origin || !target.pathname.startsWith("/api/v1/media/")) continue;
+      const card = document.createElement("article");
+      card.className = "job-media-card";
+      const title = document.createElement("strong");
+      title.textContent = item.label;
+      const actions = document.createElement("div");
+      actions.className = "job-media-actions";
+      const preview = document.createElement("button");
+      preview.type = "button";
+      preview.className = "secondary-button";
+      preview.textContent = item.kind === "video" ? "เล่นวิดีโอ" : "ดูภาพ";
+      const download = document.createElement("button");
+      download.type = "button";
+      download.className = "text-button";
+      download.textContent = "ดาวน์โหลด";
+      const loadAsset = async (asDownload) => {
+        preview.disabled = true;
+        download.disabled = true;
+        try {
+          const response = await fetch(target.href, {
+            headers: { authorization: `Bearer ${token()}` },
+            signal: AbortSignal.timeout(30000),
+            cache: "no-store",
+            redirect: "error"
+          });
+          if (!response.ok) throw new Error(`Media request failed (HTTP ${response.status})`);
+          const blob = await response.blob();
+          if (!blob.size || blob.size > 250000000) throw new Error("Media file size is invalid");
+          const objectUrl = URL.createObjectURL(blob);
+          mediaObjectUrls.add(objectUrl);
+          if (asDownload) {
+            const anchor = document.createElement("a");
+            anchor.href = objectUrl;
+            anchor.download = target.pathname.split("/").pop() || "cgn-media";
+            anchor.click();
+          } else {
+            const media = document.createElement(item.kind === "video" ? "video" : "img");
+            media.className = "job-media-preview";
+            if (item.kind === "video") {
+              media.controls = true;
+              media.preload = "metadata";
+            } else {
+              media.alt = item.label;
+            }
+            media.src = objectUrl;
+            card.append(media);
+          }
+        } catch (error) {
+          showToast(error instanceof Error ? error.message : "Could not load media", "error");
+        } finally {
+          preview.disabled = false;
+          download.disabled = false;
+        }
+      };
+      preview.addEventListener("click", () => loadAsset(false));
+      download.addEventListener("click", () => loadAsset(true));
+      actions.append(preview, download);
+      card.append(title, actions);
+      grid.append(card);
+    }
+    if (grid.childElementCount) container.append(grid);
+  }
+
   async function loadJobDetails(id) {
     try {
       const job = await api(`/api/v1/jobs/${encodeURIComponent(id)}`);
       const container = $("#job-details-content");
+      clearJobMediaUrls();
       container.replaceChildren();
       const details = [
         ["Job ID", job.id],
@@ -424,6 +565,31 @@
         list.append(term, description);
       }
       container.append(list);
+      if (job.status === "failed" || job.status === "dead_letter") {
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "button button-primary job-retry-button";
+        const retryLimitReached = Number(job.retry_count || 0) >= 10;
+        retry.disabled = retryLimitReached;
+        retry.textContent = retryLimitReached ? "Retry limit reached" : "Retry job";
+        if (retryLimitReached) retry.title = "10 manual retries have been used; inspect the job before further action";
+        retry.addEventListener("click", async () => {
+          retry.disabled = true;
+          retry.textContent = "Queueing…";
+          try {
+            const result = await api(`/api/v1/jobs/${encodeURIComponent(job.id)}/retry`, { method: "POST", body: JSON.stringify({}) });
+            showToast("Job queued for retry · attempt " + result.retry_count, "success");
+            await loadJobs();
+            await loadJobDetails(job.id);
+          } catch (error) {
+            showToast(error instanceof Error ? error.message : "Could not retry job", "error");
+            retry.disabled = false;
+            retry.textContent = "Retry job";
+          }
+        });
+        container.append(retry);
+      }
+      appendJobMedia(container, job.result);
       for (const [label, value] of [["Payload", job.payload], ["Result", job.result]]) {
         const heading = document.createElement("h3");
         heading.textContent = label;
@@ -552,17 +718,27 @@
       $("#workforce-runtime-title").textContent = runtime.inference_ready
         ? "AI Runtime พร้อมประมวลผล"
         : "Registry เชื่อมต่อแล้ว · AI Runtime ยังไม่พร้อม";
+      const blockers = Array.isArray(runtime.activation_blockers) ? runtime.activation_blockers : [];
+      const activationLabel = runtime.activation_state === "ready" ? "ACTIVATION READY" : "ACTIVATION BLOCKED · " + blockers.length + " GATES";
       $("#workforce-runtime-note").textContent =
-        "Worker " + (runtime.worker_enabled ? (runtime.worker_online ? "ONLINE" : "ENABLED · OFFLINE") : "OFF") +
+        activationLabel +
+        " · Worker " + (runtime.worker_enabled ? (runtime.worker_online ? "ONLINE" : "ENABLED · OFFLINE") : "OFF") +
         " · Provider " + (runtime.provider_configured ? "CONFIGURED" : "MISSING") +
         " · Data approval " + (runtime.provider_data_approved ? "APPROVED" : "PENDING") +
         " · Queue " + (runtime.queue?.queued ?? 0) + " queued / " + (runtime.queue?.running ?? 0) + " running / " + (runtime.queue?.dead_letter ?? 0) + " dead-letter" +
+        " · Priority high " + (runtime.queue?.high_priority_queued ?? 0) + " / low " + (runtime.queue?.low_priority_queued ?? 0) + " / max " + (runtime.queue?.highest_queued_priority ?? "—") +
+        " · Aged queue " + (runtime.queue?.queued_over_15m ?? 0) + " / oldest " + Math.floor((runtime.queue?.oldest_queued_age_seconds ?? 0) / 60) + "m" +
         " · 24h runs " + (runtime.usage_24h?.runs ?? 0) + " · tokens " + (runtime.usage_24h?.prompt_tokens ?? 0) + "/" + (runtime.usage_24h?.completion_tokens ?? 0) +
         " · Domain workers " + (runtime.domain_workers_online ?? 0) + "/" + (runtime.domain_workers_total ?? 4) + " online" +
-        " · Active agents " + runtime.active_agents + "/" + runtime.total_agents;
+        " · Active agents " + runtime.active_agents + "/" + runtime.total_agents +
+        (blockers.length ? " · Blockers: " + blockers.join(", ") : "");
       $("#workforce-agent-count").textContent = runtime.active_agents + " ACTIVE · " +
         state.workforceAgents.length + " / " + runtime.total_agents + " ROLES";
       $("#workforce-submit").disabled = !state.workforceIdentity.can_run;
+      const enableAllButton = $("#workforce-enable-all");
+      if (enableAllButton) {
+        enableAllButton.hidden = !state.workforceIdentity.can_manage || state.workforceAgents.every((agent) => agent.status === "archived" || (agent.status === "active" && agent.is_enabled === true));
+      }
       $("#workforce-form-message").textContent = state.workforceIdentity.can_run
         ? ""
         : "บัญชีนี้ดูสถานะได้ แต่ไม่มีสิทธิ์ส่งงาน (ต้องเป็น owner/admin/editor)";
@@ -595,6 +771,11 @@
         [result.catalog_total ?? 0, "Agent ทั้งหมด"],
         [result.enabled_agents ?? 0, "เปิดใช้งาน"],
         [queue.queued ?? 0, "Queued"],
+        [queue.high_priority_queued ?? 0, "High priority"],
+        [queue.low_priority_queued ?? 0, "Low priority"],
+        [queue.highest_queued_priority ?? "—", "Highest priority"],
+        [queue.queued_over_15m ?? 0, "Queued >15m"],
+        [Math.floor((queue.oldest_queued_age_seconds ?? 0) / 60), "Oldest queue min"],
         [queue.dead_letter ?? 0, "Dead letter"]
       ].map(([value, label]) => '<div><strong>' + escapeHtml(value) + '</strong><span>' + escapeHtml(label) + '</span></div>').join("");
       stateNode.textContent = result.execution_ready ? "RUNTIME CONFIGURED" : "RUNTIME GATED";
@@ -764,6 +945,26 @@
     }
   }
 
+  async function enableAllWorkforceAgents() {
+    if (!state.workforceIdentity || !state.workforceIdentity.can_manage) {
+      showToast("ต้องมีสิทธิ์ owner/admin เพื่อเปิด Specialist ทั้งหมด", "error");
+      return;
+    }
+    const confirmed = window.confirm("เปิดใช้งาน Specialist ทั้งหมดใน Registry หรือไม่? ระบบจะตรวจ Provider, data approval และ Worker heartbeat ก่อนเปลี่ยนสถานะ");
+    if (!confirmed) return;
+    const button = $("#workforce-enable-all");
+    if (button) button.disabled = true;
+    try {
+      const result = await api("/api/v1/agents/enable-all-approved", { method: "POST", body: "{}" });
+      showToast("เปิดใช้งาน Specialist สำเร็จ " + result.enabled_count + " รายการ");
+      await loadWorkforce();
+    } catch (error) {
+      showToast(error.message || "เปิด Specialist ทั้งหมดไม่สำเร็จ", "error");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   function renderWorkforceRun(run, steps) {
     state.workforceRun = run;
     const status = String(run.status || "unknown");
@@ -848,6 +1049,7 @@
           context,
           tags,
           max_agents: Number($("#workforce-max-agents").value),
+          priority: Number($("#workforce-priority").value),
           idempotency_key: "command-deck:" + crypto.randomUUID()
         })
       });
@@ -892,18 +1094,380 @@
     }
   }
 
+
+  const hostToolConfig = {
+    multiphone: { port: 3030, urlId: "multiphone-url", tokenId: "multiphone-token", statusId: "multiphone-status", outputId: "multiphone-output" },
+    resource: { port: 3031, urlId: "resource-url", tokenId: "resource-token", statusId: "resource-status", outputId: "resource-output" },
+    "media-qc": { port: 3032, urlId: "media-qc-url", tokenId: "media-qc-token", statusId: "media-qc-status", outputId: "media-qc-output" }
+  };
+
+  function hostToolCredentials(name) {
+    const config = hostToolConfig[name];
+    const base = normalizeApiBase($( "#" + config.urlId).value.trim());
+    const credential = $( "#" + config.tokenId).value.trim();
+    if (!base || (!base.startsWith("https://") && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(base))) {
+      throw new Error("ต้องใช้ HTTPS URL (อนุญาต HTTP เฉพาะ localhost สำหรับทดสอบบนเครื่องเดียวกัน)");
+    }
+    if (new URL(base).port && Number(new URL(base).port) !== config.port) {
+      throw new Error("Port ต้องเป็น " + config.port + " ตามบริการที่เลือก");
+    }
+    if (credential.length < 32) throw new Error("Access Token ต้องมีอย่างน้อย 32 ตัวอักษร");
+    sessionStorage.setItem("cgn.host." + name + ".url", base);
+    sessionStorage.setItem("cgn.host." + name + ".token", credential);
+    return { base, credential, config };
+  }
+
+  async function hostToolRequest(name, path, options = {}) {
+    const { base, credential } = hostToolCredentials(name);
+    const response = await fetch(base + path, {
+      ...options,
+      headers: { ...(options.headers || {}), authorization: "Bearer " + credential, ...(options.body ? { "content-type": "application/json" } : {}) },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(12000)
+    });
+    const type = response.headers.get("content-type") || "";
+    const payload = type.includes("application/json") ? await response.json() : null;
+    if (!response.ok) throw new Error(payload?.message || payload?.error || ("Host service HTTP " + response.status));
+    return payload;
+  }
+
+  function renderHostToolResult(name, payload) {
+    const config = hostToolConfig[name];
+    $("#" + config.statusId).textContent = "CONNECTED";
+    $("#" + config.statusId).className = "status-pill active";
+    $("#" + config.outputId).textContent = JSON.stringify(payload, null, 2);
+  }
+
+  function renderHostToolError(name, error) {
+    const config = hostToolConfig[name];
+    $("#" + config.statusId).textContent = "ERROR";
+    $("#" + config.statusId).className = "status-pill error";
+    $("#" + config.outputId).textContent = error.message || "ไม่สามารถเชื่อมต่อ Host Service";
+    showToast(error.message || "Host Service unavailable", "error");
+  }
+
+  async function refreshMultiPhone() {
+    try {
+      const payload = await hostToolRequest("multiphone", "/api/devices");
+      renderHostToolResult("multiphone", payload);
+    } catch (error) { renderHostToolError("multiphone", error); }
+  }
+
+  async function refreshSystemResources() {
+    try {
+      const payload = await hostToolRequest("resource", "/api/metrics");
+      renderHostToolResult("resource", payload);
+    } catch (error) { renderHostToolError("resource", error); }
+  }
+
+  async function runMediaQualityCheck() {
+    const filePath = $("#media-qc-path").value.trim();
+    if (!filePath) { showToast("ระบุ Media file path ก่อนตรวจสอบ", "error"); return; }
+    try {
+      const payload = await hostToolRequest("media-qc", "/api/qc", {
+        method: "POST",
+        body: JSON.stringify({ filePath, policy: {} })
+      });
+      renderHostToolResult("media-qc", payload);
+    } catch (error) { renderHostToolError("media-qc", error); }
+  }
+
+  function restoreHostToolSettings() {
+    for (const [name, config] of Object.entries(hostToolConfig)) {
+      const url = sessionStorage.getItem("cgn.host." + name + ".url");
+      const credential = sessionStorage.getItem("cgn.host." + name + ".token");
+      if (url) $("#" + config.urlId).value = url;
+      if (credential) $("#" + config.tokenId).value = credential;
+    }
+  }
+
+  const MULTIPHONE_ENDPOINT_KEY = "cgn.multiphone.endpoint";
+  const MULTIPHONE_TOKEN_KEY = "cgn.multiphone.token";
+  function multiPhoneEndpoint() {
+    const raw = $("#multiphone-endpoint")?.value.trim() || localStorage.getItem(MULTIPHONE_ENDPOINT_KEY) || "http://127.0.0.1:3030";
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.username || url.password || url.search || url.hash) return "";
+      return url.origin;
+    } catch { return ""; }
+  }
+  async function multiPhoneRequest(path, options = {}) {
+    const endpoint = multiPhoneEndpoint();
+    const accessToken = sessionStorage.getItem(MULTIPHONE_TOKEN_KEY) || "";
+    if (!endpoint || accessToken.length < 32) throw new Error("กำหนด Local Agent URL และ Access Token ที่ถูกต้องก่อน");
+    const headers = new Headers(options.headers || {});
+    headers.set("authorization", "Bearer " + accessToken);
+    if (options.body) headers.set("content-type", "application/json");
+    const response = await fetch(endpoint + path, { ...options, headers, cache: "no-store", signal: AbortSignal.timeout(12000) });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || payload.error || "Local Agent request failed (" + response.status + ")");
+    return payload;
+  }
+  async function connectMultiPhone() {
+    const endpoint = multiPhoneEndpoint();
+    const accessToken = $("#multiphone-token").value.trim();
+    if (!endpoint || accessToken.length < 32) throw new Error("Agent ต้องเป็น localhost และ Token ต้องยาวอย่างน้อย 32 ตัวอักษร");
+    localStorage.setItem(MULTIPHONE_ENDPOINT_KEY, endpoint);
+    sessionStorage.setItem(MULTIPHONE_TOKEN_KEY, accessToken);
+    $("#multiphone-endpoint").value = endpoint;
+    $("#multiphone-token").value = "";
+    await refreshMultiPhoneDevices();
+  }
+  async function refreshMultiPhoneDevices() {
+    if (state.multiPhoneBusy) return;
+    state.multiPhoneBusy = true;
+    const status = $("#multiphone-status");
+    const container = $("#multiphone-devices");
+    try {
+      const healthResponse = await fetch(multiPhoneEndpoint() + "/health", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+      if (!healthResponse.ok) throw new Error("Local Agent health check failed (" + healthResponse.status + ")");
+      const health = await healthResponse.json();
+      if (!health.authenticated) throw new Error("Local Agent ยังไม่ได้ตั้งค่า Authentication");
+      const result = await multiPhoneRequest("/api/devices");
+      state.multiPhoneDevices = result.devices || [];
+      status.textContent = "CONNECTED · " + state.multiPhoneDevices.length + " DEVICE(S)";
+      $("#multiphone-summary").textContent = "ADB: " + (health.adbConfigured ? "Available" : "Missing") + " · scrcpy: " + (health.scrcpyConfigured ? "Available" : "Missing") + " · Active mirrors: " + health.activeMirrors;
+      container.replaceChildren();
+      if (!state.multiPhoneDevices.length) {
+        const empty = document.createElement("div"); empty.className = "empty-state"; empty.textContent = "ไม่พบอุปกรณ์ — ตรวจ USB debugging และ ADB authorization"; container.append(empty);
+      }
+      for (const device of state.multiPhoneDevices) {
+        const card = document.createElement("article"); card.className = "multiphone-device-card";
+        const title = document.createElement("h3"); title.textContent = device.model || device.serial;
+        const serial = document.createElement("code"); serial.textContent = device.serial;
+        const line = document.createElement("p"); line.textContent = "State: " + device.state + (device.product ? " · Product: " + device.product : "");
+        const actions = document.createElement("div"); actions.className = "multiphone-device-actions";
+        const mirrorState = device.state === "device" ? await multiPhoneRequest("/api/devices/" + encodeURIComponent(device.serial) + "/mirror") : { running: false };
+        const mirror = document.createElement("button"); mirror.type = "button"; mirror.className = "secondary-button"; mirror.dataset.multiphoneMirror = device.serial; mirror.dataset.action = mirrorState.running ? "stop" : "start"; mirror.textContent = mirrorState.running ? "ปิด Screen Mirror" : "เปิด Screen Mirror"; mirror.disabled = device.state !== "device" || (!health.scrcpyConfigured && !mirrorState.running);
+        const detail = document.createElement("button"); detail.type = "button"; detail.className = "text-button"; detail.dataset.multiphoneDetail = device.serial; detail.textContent = "Device details"; detail.disabled = device.state !== "device";
+        actions.append(mirror, detail); card.append(title, serial, line, actions); container.append(card);
+      }
+    } catch (error) {
+      status.textContent = "DISCONNECTED"; $("#multiphone-summary").textContent = error.message || "เชื่อมต่อ Local Agent ไม่สำเร็จ";
+      container.replaceChildren(); const empty = document.createElement("div"); empty.className = "empty-state"; empty.textContent = "ตรวจ Agent, Token, ADB และ CORS allowlist"; container.append(empty); throw error;
+    } finally { state.multiPhoneBusy = false; }
+  }
+  async function toggleMultiPhoneMirror(serial, action) {
+    await multiPhoneRequest("/api/devices/" + encodeURIComponent(serial) + "/mirror", { method: "POST", body: JSON.stringify({ action }) });
+    showToast(action === "start" ? "ส่งคำสั่งเปิด Screen Mirror แล้ว" : "ส่งคำสั่งปิด Screen Mirror แล้ว");
+    await refreshMultiPhoneDevices();
+  }
+  async function showMultiPhoneDetails(serial) {
+    const detail = await multiPhoneRequest("/api/devices/" + encodeURIComponent(serial));
+    showToast([detail.manufacturer, detail.model, "Android " + detail.androidVersion, "SDK " + detail.sdk, "Battery " + detail.batteryPercent + "%"].filter(Boolean).join(" · "));
+  }
+
+  async function refreshCloudServiceHealth() {
+    const grid = $("#cloud-health-grid");
+    const status = $("#cloud-health-status");
+    const opsGrid = $("#ops-metric-grid");
+    const opsStatus = $("#ops-health-status");
+    const alerts = $("#ops-alerts");
+    if (!token()) {
+      status.textContent = "AUTH REQUIRED";
+      opsStatus.textContent = "AUTH REQUIRED";
+      for (const target of [grid, opsGrid, alerts]) {
+        target.replaceChildren();
+        const note = document.createElement("div");
+        note.className = "empty-state";
+        note.textContent = "ตั้งค่า API Access Token เพื่ออ่านสถานะ Cloud และ AI Workforce";
+        target.append(note);
+      }
+      return;
+    }
+    status.textContent = "CHECKING";
+    opsStatus.textContent = "CHECKING";
+    const [apiResult, workersResult, workforceResult, n8nResult] = await Promise.allSettled([
+      api("/health"),
+      api("/api/v1/workers/health"),
+      api("/api/v1/workforce/status"),
+      api("/api/v1/integrations/n8n/health")
+    ]);
+    grid.replaceChildren();
+    let healthy = 0;
+    let total = 0;
+    const addCloud = (name, stateText, ok, detail) => {
+      total += 1;
+      if (ok) healthy += 1;
+      const card = document.createElement("article");
+      card.className = "cloud-health-card";
+      const heading = document.createElement("div");
+      heading.className = "cloud-health-heading";
+      const title = document.createElement("strong");
+      title.textContent = name;
+      const state = document.createElement("span");
+      state.className = ok ? "cloud-health-pill is-online" : "cloud-health-pill is-offline";
+      state.textContent = stateText;
+      heading.append(title, state);
+      const note = document.createElement("small");
+      note.textContent = detail;
+      card.append(heading, note);
+      grid.append(card);
+    };
+    if (apiResult.status === "fulfilled") {
+      const value = apiResult.value;
+      addCloud("CGN AI Center API", value.status === "ok" ? "ONLINE" : "DEGRADED", value.status === "ok", "Health endpoint");
+      addCloud("Supabase Database", value.database === "ok" ? "ONLINE" : "UNAVAILABLE", value.database === "ok", "Supabase projects query");
+    } else {
+      addCloud("CGN AI Center API", "UNREACHABLE", false, apiResult.reason?.message || "API request failed");
+      addCloud("Supabase Database", "UNKNOWN", false, "Cannot verify without API");
+    }
+    if (n8nResult.status === "fulfilled") {
+      const value = n8nResult.value;
+      addCloud("n8n Workflow", String(value.status || "unknown").toUpperCase().replaceAll("_", " "), Boolean(value.healthy), value.configured ? (value.http_status ? "HTTP " + value.http_status : "n8n health endpoint") : "N8N_WEBHOOK_URL not configured");
+    } else {
+      addCloud("n8n Workflow", "UNKNOWN", false, n8nResult.reason?.message || "n8n health request failed");
+    }
+    if (workersResult.status === "fulfilled") {
+      const value = workersResult.value;
+      for (const worker of value.workers || []) {
+        addCloud(worker.name, String(worker.status || "unknown").toUpperCase().replaceAll("_", " "), Boolean(worker.healthy), worker.configured ? (worker.http_status ? "HTTP " + worker.http_status : worker.status) : "Worker URL not configured");
+      }
+    } else {
+      addCloud("Domain Workers", "UNKNOWN", false, workersResult.reason?.message || "Worker health request failed");
+    }
+    status.textContent = healthy + " / " + total + " HEALTHY";
+    opsGrid.replaceChildren();
+    const notices = [];
+    const addMetric = (labelText, value, note, stateName = "neutral") => {
+      const card = document.createElement("article");
+      card.className = "ops-metric-card";
+      const label = document.createElement("span");
+      label.className = "ops-metric-label";
+      label.textContent = labelText;
+      const amount = document.createElement("strong");
+      amount.className = "ops-metric-value";
+      amount.textContent = String(value);
+      const detail = document.createElement("small");
+      detail.textContent = note;
+      const state = document.createElement("i");
+      state.className = "ops-state-dot " + stateName;
+      card.append(label, amount, detail, state);
+      opsGrid.append(card);
+    };
+    if (workforceResult.status !== "fulfilled") {
+      opsStatus.textContent = "RUNTIME UNAVAILABLE";
+      addMetric("AI WORKFORCE", "UNKNOWN", workforceResult.reason?.message || "Runtime API unavailable", "bad");
+      notices.push({ level: "critical", text: "อ่านสถานะ AI Workforce ไม่สำเร็จ" });
+    } else {
+      const runtime = workforceResult.value;
+      const queue = runtime.queue || {};
+      const usage = runtime.usage_24h || {};
+      const workers = Array.isArray(runtime.domain_workers) ? runtime.domain_workers : [];
+      const heartbeat = runtime.heartbeat || {};
+      const active = Number(runtime.active_agents || 0);
+      const totalAgents = Number(runtime.total_agents || 0);
+      const queued = Number(queue.queued || 0);
+      const running = Number(queue.running || 0);
+      const dead = Number(queue.dead_letter || 0);
+      const failed = Number(queue.failed || 0);
+      const workerReady = Boolean(runtime.worker_enabled && runtime.worker_online);
+      const providerReady = Boolean(runtime.provider_configured);
+      const approvalReady = Boolean(runtime.provider_data_approved);
+      const inferenceReady = Boolean(runtime.inference_ready);
+      addMetric("AI AGENTS", active + " / " + totalAgents, "Enabled specialist profiles", active > 0 ? "good" : "warn");
+      addMetric("WORKER RUNTIME", workerReady ? "ONLINE" : runtime.worker_enabled ? "OFFLINE" : "DISABLED", runtime.worker_enabled ? (runtime.worker_online ? "Heartbeat detected" : "No recent heartbeat") : "Worker disabled by configuration", workerReady ? "good" : "bad");
+      addMetric("HEARTBEAT FLEET", Number(heartbeat.online_workers || 0) + " ONLINE", Number(heartbeat.stale_workers || 0) + " stale · threshold " + Number(heartbeat.threshold_seconds || 45) + "s", Number(heartbeat.stale_workers || 0) > 0 || !runtime.worker_online ? "warn" : "good");
+      addMetric("AI PROVIDER", providerReady ? "CONFIGURED" : "MISSING", runtime.provider_fallback_configured ? "Primary + approved fallback configured" : "Primary provider only; no fallback configured", providerReady ? "good" : "warn");
+      addMetric("DATA APPROVAL", approvalReady ? "APPROVED" : "PENDING", "External provider data-use gate", approvalReady ? "good" : "warn");
+      addMetric("INFERENCE GATE", inferenceReady ? "READY" : "BLOCKED", "Worker + provider + approval", inferenceReady ? "good" : "bad");
+      addMetric("QUEUE · QUEUED", queued, "Waiting for execution", queued > 50 ? "warn" : "neutral");
+      addMetric("QUEUE · RUNNING", running, "Currently executing", "neutral");
+      addMetric("DEAD LETTER", dead, "Retry budget exhausted", dead > 0 ? "bad" : "good");
+      addMetric("FAILED RUNS", failed, "Terminal execution failures", failed > 0 ? "warn" : "good");
+      addMetric("DOMAIN WORKERS", (runtime.domain_workers_online || 0) + " / " + (runtime.domain_workers_total || workers.length), "Healthy worker endpoints", (runtime.domain_workers_online || 0) === (runtime.domain_workers_total || workers.length) ? "good" : "warn");
+      addMetric("RUNS · 24 HOURS", Number(usage.runs || 0), Number(usage.unsuccessful || 0) + " unsuccessful", "neutral");
+      addMetric("TOKENS · 24 HOURS", Number(usage.prompt_tokens || 0) + Number(usage.completion_tokens || 0), "Prompt + completion tokens", "neutral");
+      if (!runtime.worker_enabled) notices.push({ level: "warning", text: "AI Agent Worker ถูกปิดด้วย configuration" });
+      else if (!runtime.worker_online) notices.push({ level: "critical", text: "AI Agent Worker เปิดอยู่แต่ไม่พบ heartbeat ล่าสุด" });
+      if (Number(heartbeat.stale_workers || 0) > 0) notices.push({ level: "warning", text: "พบ AI worker heartbeat stale " + heartbeat.stale_workers + " ตัว (เกิน " + Number(heartbeat.threshold_seconds || 45) + " วินาที)" });
+      if (!providerReady) notices.push({ level: "warning", text: "ยังไม่ได้ตั้งค่า AI Provider" });
+      if (!approvalReady) notices.push({ level: "warning", text: "Data-use approval ยังไม่อนุมัติ จึงไม่เปิด inference" });
+      if (dead > 0) notices.push({ level: "critical", text: "พบ Dead Letter " + dead + " งาน ต้องตรวจสอบก่อน retry" });
+      if (failed > 0) notices.push({ level: "warning", text: "พบงานล้มเหลว " + failed + " รายการ" });
+      if (queued > 50) notices.push({ level: "warning", text: "Queue backlog สูง: " + queued + " queued jobs" });
+      for (const worker of workers) {
+        if (worker.status === "offline" || worker.status === "degraded") notices.push({ level: "critical", text: worker.slug + " · " + worker.status });
+        else if (worker.status === "not_configured") notices.push({ level: "info", text: worker.slug + " ยังไม่ได้ตั้งค่า endpoint" });
+      }
+      opsStatus.textContent = inferenceReady ? "RUNTIME READY" : "ACTION REQUIRED";
+    }
+    alerts.replaceChildren();
+    const heading = document.createElement("strong");
+    heading.textContent = "Operations Alerts · " + notices.length;
+    alerts.append(heading);
+    if (!notices.length) {
+      const ok = document.createElement("span");
+      ok.textContent = "ไม่พบเงื่อนไขแจ้งเตือนจากข้อมูลล่าสุด";
+      alerts.append(ok);
+    } else {
+      for (const item of notices) {
+        const line = document.createElement("div");
+        line.className = "ops-alert-item " + item.level;
+        const level = document.createElement("b");
+        level.textContent = item.level.toUpperCase();
+        const message = document.createElement("span");
+        message.textContent = item.text;
+        line.append(level, message);
+        alerts.append(line);
+      }
+    }
+  }
+
+
+  function formatBytes(value) {
+    if (!Number.isFinite(value) || value < 0) return "Unavailable";
+    const units = ["B", "KB", "MB", "GB", "TB"]; let amount = value; let index = 0;
+    while (amount >= 1024 && index < units.length - 1) { amount /= 1024; index += 1; }
+    return amount.toFixed(index === 0 ? 0 : 1) + " " + units[index];
+  }
+  function monitorMetric(title, value, percent, detail) {
+    const card = document.createElement("article"); card.className = "system-metric-card";
+    const label = document.createElement("span"); label.className = "system-metric-label"; label.textContent = title;
+    const amount = document.createElement("strong"); amount.className = "system-metric-value"; amount.textContent = value;
+    const note = document.createElement("small"); note.textContent = detail;
+    card.append(label, amount);
+    if (Number.isFinite(percent)) { const track = document.createElement("div"); track.className = "system-metric-track"; const bar = document.createElement("span"); bar.style.width = Math.max(0, Math.min(100, percent)) + "%"; track.append(bar); card.append(track); }
+    card.append(note); return card;
+  }
+  async function refreshSystemMonitor() {
+    await refreshCloudServiceHealth();
+    const status = $("#system-monitor-status"); const metrics = $("#system-metrics");
+    if (!sessionStorage.getItem(MULTIPHONE_TOKEN_KEY) || !multiPhoneEndpoint()) { status.textContent = "DISCONNECTED"; $("#system-monitor-message").textContent = "ต้องเชื่อมต่อ MultiPhone Local Agent ก่อน"; metrics.replaceChildren(); const empty = document.createElement("div"); empty.className = "empty-state"; empty.textContent = "ไม่มีข้อมูล Host — เชื่อมต่อ Agent เพื่อเริ่มตรวจสอบ"; metrics.append(empty); return; }
+    status.textContent = "CHECKING";
+    try {
+      const data = await multiPhoneRequest("/api/system");
+      metrics.replaceChildren();
+      metrics.append(
+        monitorMetric("CPU LOAD", data.host.loadAverage ? data.host.loadAverage.map(v => v.toFixed(2)).join(" / ") : "N/A", null, data.host.cpuCount + " logical cores · " + data.host.cpuModel),
+        monitorMetric("MEMORY", formatBytes(data.memory.usedBytes) + " / " + formatBytes(data.memory.totalBytes), data.memory.usedPercent, data.memory.usedPercent + "% used · " + formatBytes(data.memory.freeBytes) + " free"),
+        monitorMetric("DISK", data.disk ? formatBytes(data.disk.usedBytes) + " / " + formatBytes(data.disk.totalBytes) : "N/A", data.disk?.usedPercent, data.disk ? data.disk.usedPercent + "% used · " + formatBytes(data.disk.freeBytes) + " free" : "Filesystem statistics unavailable"),
+        monitorMetric("HOST UPTIME", Math.floor(data.host.uptimeSeconds / 3600) + "h " + Math.floor(data.host.uptimeSeconds % 3600 / 60) + "m", null, data.host.platform + " · " + data.host.architecture),
+        monitorMetric("ACTIVE MIRRORS", data.services.activeMirrors + " / " + data.services.maxMirrors, data.services.activeMirrors / data.services.maxMirrors * 100, "scrcpy sessions on this host"),
+        monitorMetric("AGENT PROCESS", Math.floor(data.host.processUptimeSeconds / 60) + " min", null, "Node.js process uptime")
+      );
+      const details = $("#system-host-details"); details.replaceChildren();
+      const fields = [["Hostname", data.host.hostname], ["Platform", data.host.platform + " " + data.host.release], ["Architecture", data.host.architecture], ["CPU", data.host.cpuModel], ["Logical cores", data.host.cpuCount], ["Observed at", new Date(data.observedAt).toLocaleString()]];
+      for (const [labelText, value] of fields) { const row = document.createElement("div"); const dt = document.createElement("dt"); dt.textContent = labelText; const dd = document.createElement("dd"); dd.textContent = String(value ?? "Unavailable"); row.append(dt, dd); details.append(row); }
+      status.textContent = "ONLINE"; $("#system-monitor-message").textContent = "ข้อมูลจาก " + data.host.hostname + " · อัปเดต " + new Date(data.observedAt).toLocaleTimeString();
+    } catch (error) { status.textContent = "ERROR"; $("#system-monitor-message").textContent = error.message || "ไม่สามารถอ่านข้อมูล Host"; throw error; }
+  }
+
   function navigate(page) {
     state.currentPage = page;
     $$(".page-section").forEach((section) => section.classList.toggle("active", section.id === `page-${page}`));
     $$(".main-nav .nav-item, .module-nav .nav-item, .help-link").forEach((button) => {
       button.classList.toggle("active", button.dataset.page === page);
     });
-    const labels = { overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", settings: "Settings & Connections" };
+    const labels = { programs: "ศูนย์รวมโปรแกรม", overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", devices: "MultiPhone Manager", monitor: "System Monitor", settings: "Settings & Connections" };
     $("#breadcrumb-current").textContent = labels[page] || page;
     if (page === "projects" && token()) loadProjects().catch((error) => showToast(error.message, "error"));
     if (page === "jobs" && token()) loadJobs().catch((error) => showToast(error.message, "error"));
     if (page === "workforce") { void loadWorkforce(); void loadMirinStatus(); }
     if (page === "settings") void loadSettings();
+    if (page === "devices") { $("#multiphone-endpoint").value = localStorage.getItem(MULTIPHONE_ENDPOINT_KEY) || "http://127.0.0.1:3030"; if (sessionStorage.getItem(MULTIPHONE_TOKEN_KEY)) void refreshMultiPhoneDevices().catch(() => {}); }
+    if (page === "monitor") void refreshSystemMonitor().catch((error) => showToast(error.message, "error"));
   }
 
   async function loadSettings() {
@@ -925,22 +1489,33 @@
     state.settingsLoading = true;
     $("#settings-runtime-note").textContent = "กำลังตรวจสอบ Identity และ AI Runtime…";
     try {
-      const [identity, runtime] = await Promise.all([
+      const [identityResult, runtimeResult, domainHealthResult] = await Promise.allSettled([
         api("/api/v1/workforce/me"),
-        api("/api/v1/workforce/status")
+        api("/api/v1/workforce/status"),
+        api("/api/v1/workers/health")
       ]);
+      if (identityResult.status !== "fulfilled") throw identityResult.reason;
+      if (runtimeResult.status !== "fulfilled") throw runtimeResult.reason;
+      const identity = identityResult.value;
+      const runtime = runtimeResult.value;
+      const domainHealth = domainHealthResult.status === "fulfilled" ? domainHealthResult.value : null;
       $("#settings-auth-state").textContent = "CONNECTED";
       $("#settings-identity").textContent = identity.email || identity.id || "Verified user";
       $("#settings-role").textContent = identity.role || "viewer";
       const ready = Boolean(runtime.inference_ready);
       $("#settings-runtime-state").textContent = ready ? "READY" : "GATED";
-      $("#settings-worker-state").textContent = runtime.worker_enabled ? "ENABLED" : "DISABLED";
-      $("#settings-provider-state").textContent = runtime.provider_configured ? "CONFIGURED" : "MISSING";
+      const domainReady = domainHealth?.healthy_count ?? 0;
+      const domainTotal = domainHealth?.configured_count ?? 0;
+      $("#settings-worker-state").textContent = (runtime.worker_enabled ? "SPECIALIST ENABLED" : "SPECIALIST DISABLED") +
+        " · DOMAIN " + domainReady + "/" + domainTotal;
+
+      $("#settings-provider-state").textContent = (runtime.provider_configured ? "CONFIGURED" : "MISSING") + (runtime.provider_fallback_configured ? " · FALLBACK READY" : " · NO FALLBACK");
       $("#settings-approval-state").textContent = runtime.provider_data_approved ? "APPROVED" : "PENDING";
       $("#settings-agent-count").textContent = String(runtime.active_agents ?? 0) + " / " + String(runtime.total_agents ?? 0);
-      $("#settings-runtime-note").textContent = ready
+      $("#settings-runtime-note").textContent = (ready
         ? "AI Runtime พร้อมรับงานตามสิทธิ์และนโยบายที่ตั้งค่าไว้"
-        : "Runtime ยังถูก Gate: ตรวจสอบ Worker, Provider credentials และ Data approval ฝั่ง Server";
+        : "Runtime ยังถูก Gate: ตรวจสอบ Worker, Provider credentials และ Data approval ฝั่ง Server") +
+        (domainHealth ? " · Domain workers: " + domainHealth.healthy_count + "/" + domainHealth.configured_count + " healthy" : " · ไม่สามารถอ่าน Domain worker health ได้");
     } catch (error) {
       $("#settings-auth-state").textContent = "AUTH ERROR";
       $("#settings-runtime-state").textContent = "UNAVAILABLE";
@@ -983,6 +1558,55 @@
     $("#api-token").value = "";
     closeModal($("#connect-modal"));
     loadDashboard();
+  }
+
+  async function uploadJobSourceImage(event) {
+    const file = event.currentTarget.files?.[0];
+    const status = $("#job-source-image-status");
+    if (!file) return;
+    const isImage = file.type === "image/png" && /\.png$/i.test(file.name);
+    const isVideo = file.type === "video/mp4" && /\.mp4$/i.test(file.name);
+    if ((!isImage && !isVideo) || file.size < 100 || file.size > 100_000_000) {
+      status.textContent = "รองรับไฟล์ PNG หรือ MP4 ขนาด 100 bytes ถึง 100 MB";
+      status.className = "form-message error";
+      event.currentTarget.value = "";
+      return;
+    }
+    const input = event.currentTarget;
+    const jobType = $("#job-type").value.trim();
+    if ((isImage && jobType !== "ai_image.edit" && jobType !== "pet_transform.image") || (isVideo && jobType !== "cgnreel.render_reel")) {
+      status.textContent = "เลือกประเภทงานให้ตรงกับไฟล์: PNG สำหรับ Image Edit/PetTransform หรือ MP4 สำหรับ CGNReel";
+      status.className = "form-message error";
+      input.value = "";
+      return;
+    }
+    input.disabled = true;
+    status.textContent = "กำลังอัปโหลดสื่อต้นฉบับอย่างปลอดภัย…";
+    status.className = "form-message";
+    try {
+      const stored = await api("/api/v1/media/upload", {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body: file
+      });
+      let payload;
+      try {
+        payload = JSON.parse($("#job-payload").value || "{}");
+      } catch {
+        throw new Error("Payload ต้องเป็น JSON object ก่อนแนบภาพต้นฉบับ");
+      }
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Payload ต้องเป็น JSON object");
+      if (isImage) payload.source_media_path = stored.source_media_path;
+      if (isVideo) payload.source_video = stored.source_video_path;
+      $("#job-payload").value = JSON.stringify(payload, null, 2);
+      status.textContent = `อัปโหลดสำเร็จ · ${stored.size_bytes} bytes · แนบกับ Payload แล้ว`;
+      status.className = "form-message success";
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : "อัปโหลดสื่อไม่สำเร็จ";
+      status.className = "form-message error";
+    } finally {
+      input.disabled = false;
+    }
   }
 
   async function createJob(event) {
@@ -1194,12 +1818,10 @@
     }
   }
 
-  let deferredInstallPrompt = null;
-
   async function promptInstallApp() {
     const button = $("#install-app-button");
     if (!deferredInstallPrompt) {
-      showToast("หากไม่พบหน้าติดตั้ง ให้เปิดเมนู Chrome แล้วเลือก Add to Home screen", "info");
+      showToast("หากไม่พบหน้าติดตั้ง ให้เปิดเมนูเบราว์เซอร์แล้วเลือก Add to Home screen", "info");
       return;
     }
     const promptEvent = deferredInstallPrompt;
@@ -1236,6 +1858,12 @@
 
   function bindEvents() {
     document.addEventListener("click", (event) => {
+      const program = event.target.closest("[data-open-page]");
+      if (program) {
+        if (program.dataset.openStudio) selectStudio(program.dataset.openStudio);
+        navigate(program.dataset.openPage);
+      }
+
       const studioButton = event.target.closest("[data-studio]");
       if (studioButton && studioButton.id !== "studio-create-job") selectStudio(studioButton.dataset.studio);
       if (event.target.closest("#studio-create-job")) void startStudioJob();
@@ -1260,8 +1888,18 @@
           updateConnectionProgress();
         });
       }
+      if (event.target.closest("#system-monitor-refresh")) void refreshSystemMonitor().catch((error) => showToast(error.message, "error"));
+      if (event.target.closest("#multiphone-connect")) void connectMultiPhone().catch((error) => showToast(error.message, "error"));
+      if (event.target.closest("#multiphone-refresh")) void refreshMultiPhoneDevices().catch((error) => showToast(error.message, "error"));
+      if (event.target.closest("#multiphone-disconnect")) { sessionStorage.removeItem(MULTIPHONE_TOKEN_KEY); state.multiPhoneDevices = []; $("#multiphone-status").textContent = "DISCONNECTED"; $("#multiphone-summary").textContent = "ตัดการเชื่อมต่อแล้ว"; $("#multiphone-devices").replaceChildren(); }
+      const mirrorButton = event.target.closest("[data-multiphone-mirror]");
+      if (mirrorButton) { const serial = mirrorButton.dataset.multiphoneMirror; void toggleMultiPhoneMirror(serial, mirrorButton.dataset.action || "start").catch((error) => showToast(error.message, "error")); }
+      const detailButton = event.target.closest("[data-multiphone-detail]");
+      if (detailButton) void showMultiPhoneDetails(detailButton.dataset.multiphoneDetail).catch((error) => showToast(error.message, "error"));
+
       if (event.target.closest("#settings-refresh-button")) void loadSettings();
       if (event.target.closest("#check-updates-button")) void checkForUpdates();
+      if (event.target.closest("#install-app-button")) void promptInstallApp();
       if (event.target.closest("#install-update-button")) void openUpdateUrl(latestUpdateUrl).catch((error) => showToast(error.message || "เปิดหน้าดาวน์โหลดไม่สำเร็จ", "error"));
       if (event.target.closest("#settings-disconnect")) {
         sessionStorage.removeItem(TOKEN_KEY);
@@ -1297,6 +1935,7 @@
       if (approvalButton) void decideMirinApproval(approvalButton);
       const agentToggle = event.target.closest("[data-agent-toggle]");
       if (agentToggle) void toggleWorkforceAgent(agentToggle.dataset.agentToggle, agentToggle.dataset.enabled === "true");
+      if (event.target.closest("#workforce-enable-all")) void enableAllWorkforceAgents();
     });
 
     $("[data-connection-step]").forEach((input) => {
@@ -1332,7 +1971,10 @@
       renderJobs();
       showToast("ล้าง access token จาก session แล้ว");
     });
-    $("#install-app-button").addEventListener("click", () => void promptInstallApp());
+    $("#multiphone-refresh").addEventListener("click", refreshMultiPhone);
+    $("#resource-refresh").addEventListener("click", refreshSystemResources);
+    $("#media-qc-run").addEventListener("click", runMediaQualityCheck);
+    restoreHostToolSettings();
     $("#refresh-button").addEventListener("click", () => {
       loadHealth().then(loadDashboard);
     });
@@ -1348,6 +1990,7 @@
     $("#artifact-key").addEventListener("keydown", (event) => {
       if (event.key === "Enter") searchArtifacts();
     });
+    $("#job-source-image")?.addEventListener("change", uploadJobSourceImage);
     $("#job-form").addEventListener("submit", createJob);
     $("#artifact-form").addEventListener("submit", createArtifact);
     $("#workforce-form").addEventListener("submit", createWorkforceRun);
@@ -1391,5 +2034,6 @@
     }
   });
   window.setInterval(refreshLiveMonitor, 5000);
+  window.setInterval(() => { if (state.currentPage === "monitor" && !document.hidden) void refreshSystemMonitor().catch(() => {}); }, 15000);
   void initializeDashboard();
 })();

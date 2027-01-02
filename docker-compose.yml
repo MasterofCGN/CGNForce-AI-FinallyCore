@@ -44,6 +44,8 @@ services:
       CGN_FLOW_WORKER_HEALTH_URL: http://cgnflow-auto-gen:8080/health
       CGN_REEL_WORKER_HEALTH_URL: http://cgnreel-auto-bot:8080/health
       FELINE_UNIVERSE_WORKER_HEALTH_URL: http://feline-universe:8080/health
+    volumes:
+      - ${CGN_MEDIA_HOST_DIR:-./data/media}:/data/media:ro
     ports:
       - "${ARTIFACT_BIND_HOST:-127.0.0.1}:3001:3001"
     healthcheck:

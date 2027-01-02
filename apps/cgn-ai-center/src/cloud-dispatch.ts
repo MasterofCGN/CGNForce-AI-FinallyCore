@@ -31,6 +31,9 @@ export function workerUrl(type: string, config: CloudWorkerConfig): string | und
     ["cgnmeta.create_affiliate_links", config.urls.meta],
     ["cgnmeta.draft_campaign", config.urls.meta],
     ["cgnflow.create_film", config.urls.flow],
+    ["ai_image.generate", config.urls.flow],
+    ["ai_image.edit", config.urls.flow],
+    ["pet_transform.image", config.urls.flow],
     ["cgnreel.render_reel", config.urls.reel],
     ["feline.create_episode", config.urls.feline]
   ]);

@@ -1,5 +1,5 @@
 const CACHE_NAME = "cgnforce-command-deck-v0.6.3";
-const APP_SHELL = ["./","./index.html","./control-panel.css","./cgn-neon.css","./control-panel.js","./cgnforce-mark.svg","./cgnforce-wordmark.svg","./cgnforce-icon-256.png","./manifest.webmanifest"].map((asset) => new URL(asset, self.registration.scope).href);
+const APP_SHELL = ["./","./index.html","./control-panel.css","./cgn-neon.css","./control-panel.js","./cgnforce-mark.svg","./cgnforce-wordmark.svg","./manifest.webmanifest","./cgn-ui-v2.css"].map((asset) => new URL(asset, self.registration.scope).href);
 const INDEX_URL = new URL("./index.html", self.registration.scope).href;
 
 self.addEventListener("install", (event) => {

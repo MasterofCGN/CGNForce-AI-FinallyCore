@@ -3,22 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#050817" />
+    <meta name="theme-color" content="#050611" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="color-scheme" content="dark" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="./cgnforce-mark.svg" />
-    <link rel="apple-touch-icon" href="./cgnforce-icon-256.png" />
+    <link rel="mask-icon" href="./cgnforce-mark.svg" color="#45eaff" />
     <meta name="application-name" content="CGNForce AI FinallyCore" />
     <meta name="application-version" content="0.6.3" />
+    <link rel="apple-touch-icon" href="./cgnforce-mark.svg" />
     <meta
       name="description"
       content="CGNForce AI FinallyCore - ศูนย์ควบคุมระบบ AI, workflow และคลัง artifacts"
     />
     <title>CGNForce AI FinallyCore — Creative Command Deck</title>
+    <link rel="icon" type="image/svg+xml" href="./cgnforce-mark.svg" />
     <link rel="stylesheet" href="./control-panel.css" />
     <link rel="stylesheet" href="./cgn-neon.css" />
+    <link rel="stylesheet" href="./cgn-ui-v2.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -34,6 +37,9 @@
           <button class="nav-item active" data-page="overview">
             <span class="nav-icon">⌂</span><span>ภาพรวมระบบ</span><kbd>01</kbd>
           </button>
+          <button class="nav-item" data-page="programs">
+            <span class="nav-icon">▦</span><span>ศูนย์รวมโปรแกรม</span><kbd>00</kbd>
+          </button>
           <button class="nav-item" data-page="creative">
             <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5 12 2l8 3.5v13L12 22l-8-3.5z"/><path d="m4 5.5 8 4 8-4M12 9.5V22"/></svg></span><span>Creative Studios</span><kbd>02</kbd>
           </button>
@@ -43,6 +49,8 @@
           <button class="nav-item" data-page="projects">
             <span class="nav-icon">◈</span><span>โปรเจกต์</span><kbd>03</kbd>
           </button>
+          <button class="nav-item" data-page="monitor"><span class="nav-icon">◉</span><span>System Monitor</span><kbd>10</kbd></button>
+          <button class="nav-item" data-page="devices"><span class="nav-icon">▣</span><span>MultiPhone Manager</span><kbd>09</kbd></button>
           <button class="nav-item" data-page="jobs">
             <span class="nav-icon">⇄</span><span>งานประมวลผล</span><kbd>04</kbd>
           </button>
@@ -87,8 +95,8 @@
           <div class="breadcrumb"><span>CGNFORCE AI FINALLYCORE</span><b>/</b><strong id="breadcrumb-current">ภาพรวมระบบ</strong></div>
           <div class="topbar-actions">
             <div class="live-clock"><span class="pulse-dot"></span><span id="local-time">--:--:--</span><small>LOCAL</small></div>
-            <button id="refresh-button" class="icon-button refresh-button" aria-label="รีเฟรชข้อมูล">⟳</button>
             <button id="install-app-button" class="install-app-button" type="button" hidden aria-label="ติดตั้ง CGNForce AI FinallyCore"><span aria-hidden="true">⇩</span> ติดตั้งแอป</button>
+            <button id="refresh-button" class="icon-button refresh-button" aria-label="รีเฟรชข้อมูล">⟳</button>
             <button id="header-connect" class="user-chip"><span class="avatar small">CG</span><span id="auth-label">เชื่อมต่อ API</span><span class="chevron">⌄</span></button>
           </div>
         </header>
@@ -257,6 +265,59 @@
             <footer class="page-footer"><span>CGNFORCE AI FINALLYCORE <b>·</b> OPERATOR CONSOLE</span><span>SECURE BY DESIGN <i>✳</i></span></footer>
           </section>
 
+          <section class="page-section" id="page-programs">
+            <div class="hero-row">
+              <div><div class="eyebrow"><span class="eyebrow-line"></span> CGNFORCE APP ECOSYSTEM</div><h1>ศูนย์รวม <span class="gradient-text">โปรแกรม</span></h1><p class="hero-subtitle">เปิดใช้งานและตรวจสถานะทุกโมดูลจาก APK เดียว</p></div>
+            </div>
+            <div class="status-banner"><div class="banner-icon">▦</div><div class="banner-copy"><strong>One APK · Multiple Workspaces</strong><span>Core workspaces อยู่ในแอป ส่วนเครื่องมือที่ทำงานบน PC ให้เชื่อมต่อผ่าน LAN และใช้ Access Token แยกตามบริการ</span></div></div>
+            <div class="section-heading"><div><span class="section-kicker">CREATIVE & AI WORKSPACES</span><h2>พื้นที่ทำงานหลัก</h2></div></div>
+            <div class="program-grid">
+              <button class="program-card" data-open-page="creative"><span class="program-icon">▶</span><strong>CGNFlow</strong><small>AI Film & Production Studio</small><span class="program-action">เปิด Creative Studio ↗</span></button>
+              <button class="program-card" data-open-page="creative" data-open-studio="cgnmeta"><span class="program-icon">↗</span><strong>CGNMeta</strong><small>Affiliate Commerce Studio</small><span class="program-action">เปิด Workspace ↗</span></button>
+              <button class="program-card" data-open-page="creative" data-open-studio="cgnreel"><span class="program-icon">▣</span><strong>CGNReel</strong><small>Short-form Video Studio</small><span class="program-action">เปิด Workspace ↗</span></button>
+              <button class="program-card" data-open-page="creative" data-open-studio="feline-universe"><span class="program-icon">✳</span><strong>Feline Universe</strong><small>Character & Story Universe</small><span class="program-action">เปิด Workspace ↗</span></button>
+              <button class="program-card" data-open-page="creative" data-open-studio="ai-image-studio"><span class="program-icon">✦</span><strong>AI Image Studio</strong><small>Prompt · Generate · Edit</small><span class="program-action">เปิด Workspace ↗</span></button>
+              <button class="program-card" data-open-page="creative" data-open-studio="cgnpettransform"><span class="program-icon">🐾</span><strong>CGN PetTransform</strong><small>Pet Photo & Video Transformation</small><span class="program-action">เปิด Workspace ↗</span></button>
+              <a class="program-card" href="./baemoo-ai/"><span class="program-icon">🐾</span><strong>BaeMoo AI</strong><small>Assistant · Chat · Model Monitor</small><span class="program-action">เปิด BaeMoo ↗</span></a>
+              <button class="program-card" data-open-page="workforce"><span class="program-icon">✧</span><strong>MIRIN & AI Workforce</strong><small>Chief of Staff · 19 Specialists</small><span class="program-action">เปิด Workforce ↗</span></button>
+              <button class="program-card" data-open-page="projects"><span class="program-icon">◈</span><strong>CGN AI Center</strong><small>API Gateway · Jobs · Projects</small><span class="program-action">เปิด Project Registry ↗</span></button>
+              <button class="program-card" data-open-page="artifacts"><span class="program-icon">▤</span><strong>Artifact Hub</strong><small>Versioned Assets · SHA-256</small><span class="program-action">เปิด Artifact Vault ↗</span></button>
+            </div>
+            <div class="section-heading"><div><span class="section-kicker">HOST CONNECTED TOOLS</span><h2>เครื่องมือบนคอมพิวเตอร์</h2></div><span class="data-caption">ต้องเปิด Host Service บน PC</span></div>
+            <div class="program-tools-grid">
+              <article class="panel program-tool" data-tool="multiphone">
+                <div class="panel-heading"><div><span class="section-kicker">DEVICE WORKFLOW · PORT 3030</span><h2>CGN MultiPhone Manager</h2></div><span class="status-pill" id="multiphone-status">NOT CONNECTED</span></div>
+                <p>ตรวจพบอุปกรณ์ Android ผ่าน ADB และอ่านข้อมูลรุ่น/แบตเตอรี่ (Read-only)</p>
+                <label class="form-label" for="multiphone-url">Host URL</label><input class="form-input" id="multiphone-url" type="url" placeholder="http://192.168.1.10:3030">
+                <label class="form-label" for="multiphone-token">Access Token</label><input class="form-input" id="multiphone-token" type="password" autocomplete="off" placeholder="Host service token">
+                <button class="primary-button" id="multiphone-refresh" type="button">เชื่อมต่อและอ่านอุปกรณ์</button><pre class="program-output" id="multiphone-output" aria-live="polite">ยังไม่ได้เชื่อมต่อ Host Service</pre>
+              </article>
+              <article class="panel program-tool" data-tool="resource">
+                <div class="panel-heading"><div><span class="section-kicker">SYSTEM TELEMETRY · PORT 3031</span><h2>System Resource Monitor</h2></div><span class="status-pill" id="resource-status">NOT CONNECTED</span></div>
+                <p>อ่าน CPU, Memory และ Disk metrics จากเครื่อง Host ที่รันบริการ</p>
+                <label class="form-label" for="resource-url">Host URL</label><input class="form-input" id="resource-url" type="url" placeholder="http://192.168.1.10:3031">
+                <label class="form-label" for="resource-token">Access Token</label><input class="form-input" id="resource-token" type="password" autocomplete="off" placeholder="Host service token">
+                <button class="primary-button" id="resource-refresh" type="button">อ่าน System Metrics</button><pre class="program-output" id="resource-output" aria-live="polite">ยังไม่ได้เชื่อมต่อ Host Service</pre>
+              </article>
+              <article class="panel program-tool" data-tool="media-qc">
+                <div class="panel-heading"><div><span class="section-kicker">MEDIA VALIDATION · PORT 3032</span><h2>Media QC Checker</h2></div><span class="status-pill" id="media-qc-status">NOT CONNECTED</span></div>
+                <p>ตรวจ metadata และคุณภาพไฟล์ผ่าน FFprobe โดยระบุ path ที่อยู่ภายใน MEDIA_QC_ROOT ของ Host</p>
+                <label class="form-label" for="media-qc-url">Host URL</label><input class="form-input" id="media-qc-url" type="url" placeholder="http://192.168.1.10:3032">
+                <label class="form-label" for="media-qc-token">Access Token</label><input class="form-input" id="media-qc-token" type="password" autocomplete="off" placeholder="Host service token">
+                <label class="form-label" for="media-qc-path">Media file path (relative to MEDIA_QC_ROOT)</label><input class="form-input" id="media-qc-path" type="text" placeholder="incoming/video.mp4">
+                <button class="primary-button" id="media-qc-run" type="button">ตรวจสอบไฟล์</button><pre class="program-output" id="media-qc-output" aria-live="polite">ยังไม่ได้เชื่อมต่อ Host Service</pre>
+              </article>
+            </div>
+            <div class="section-heading"><div><span class="section-kicker">SYSTEM CONTROL</span><h2>โมดูลจัดการ</h2></div></div>
+            <div class="program-grid compact">
+              <button class="program-card" data-open-page="workflow"><span class="program-icon">⌘</span><strong>Workflow & Skill Tree</strong><small>Worker Registry & Workflow Map</small><span class="program-action">เปิดโมดูล ↗</span></button>
+              <button class="program-card" data-open-page="jobs"><span class="program-icon">⇄</span><strong>Job Queue</strong><small>Queued · Running · Retry · Results</small><span class="program-action">เปิดโมดูล ↗</span></button>
+              <button class="program-card" data-open-page="settings"><span class="program-icon">⚙</span><strong>Settings & Connections</strong><small>API · Runtime · Integrations</small><span class="program-action">เปิดโมดูล ↗</span></button>
+              <button class="program-card" data-open-page="jobs"><span class="program-icon">⌁</span><strong>Publish Telemetry</strong><small>Job Status · Callback Audit</small><span class="program-action">เปิด Operations ↗</span></button>
+              <button class="program-card" data-open-page="settings"><span class="program-icon">✂</span><strong>Grooming Bridge</strong><small>Partner API · Consent · Mapping</small><span class="program-action">ตั้งค่าการเชื่อมต่อ ↗</span></button>
+            </div>
+          </section>
+
           <section class="page-section" id="page-workflow">
             <div class="page-title-row">
               <div><div class="eyebrow"><span class="eyebrow-line"></span> CGN AUTOMATION ARCHITECTURE</div><h1>Workflow <span class="gradient-text">& Skill Tree</span></h1><p class="hero-subtitle">แผนผังการเชื่อมต่อระหว่าง CGN AI Center, Artifact Hub และ workflow modules</p></div>
@@ -338,7 +399,10 @@
 
             <div class="section-heading">
               <div><span class="section-kicker">SPECIALIST REGISTRY</span><h2>ผู้เชี่ยวชาญทั้งหมด</h2></div>
-              <span class="data-caption" id="workforce-agent-count">กำลังโหลดทะเบียน</span>
+              <div class="section-heading-actions">
+                <span class="data-caption" id="workforce-agent-count">กำลังโหลดทะเบียน</span>
+                <button class="secondary-button" id="workforce-enable-all" type="button" hidden>เปิด Specialist ทั้งหมด</button>
+              </div>
             </div>
             <div id="workforce-agents" class="workforce-agent-grid" aria-live="polite">
               <div class="empty-state panel">กำลังโหลด Specialist Registry…</div>
@@ -372,6 +436,18 @@
                     <label class="form-label" for="workforce-context">Context (JSON)</label>
                     <textarea class="form-input code-input" id="workforce-context" rows="3">{}</textarea>
                   </div>
+                </div>
+                <div class="form-two workforce-form-row">
+                  <div>
+                    <label class="form-label" for="workforce-priority">ลำดับความสำคัญของงาน</label>
+                    <select class="form-input" id="workforce-priority">
+                      <option value="25">Low · 25</option>
+                      <option value="50" selected>Normal · 50</option>
+                      <option value="75">High · 75</option>
+                      <option value="100">Critical · 100</option>
+                    </select>
+                  </div>
+                  <div class="security-note">งานระดับสูงจะถูกจัดคิวก่อนงานระดับต่ำ โดยยังคงลำดับ Specialist ภายใน Workflow และการควบคุมสิทธิ์เดิม</div>
                 </div>
                 <div class="workforce-consent-note">ข้อมูล Task และ Context จะถูกส่งไปยัง AI Provider ที่ผู้ดูแลระบบกำหนด ห้ามใส่รหัสผ่าน API Key หรือข้อมูลลับ</div>
                 <div class="modal-actions workforce-actions">
@@ -407,6 +483,7 @@
               <div><div class="eyebrow"><span class="eyebrow-line"></span> ASYNC EXECUTION MONITOR</div><h1>Job <span class="gradient-text">Control</span></h1><p class="hero-subtitle">ติดตามงานสร้างสื่อและ workflow แบบ asynchronous</p></div>
               <button class="primary-button" id="jobs-new-button"><span>＋</span> ส่งงานเข้า Queue</button>
             </div>
+            <section class="queue-overview panel" aria-label="Queue overview"><div class="queue-overview-heading"><div><span class="section-kicker">LIVE QUEUE SNAPSHOT</span><strong>Queue Operations</strong></div><span id="queue-snapshot-updated" class="data-caption">รอข้อมูล</span></div><div id="queue-snapshot-grid" class="queue-snapshot-grid"><div class="empty-state compact">เชื่อมต่อ API เพื่ออ่านสถานะคิว</div></div><div id="queue-snapshot-alerts" class="queue-snapshot-alerts" aria-live="polite"></div></section>
             <div class="filter-row">
               <div class="filter-tabs" id="job-filters">
                 <button class="filter-tab active" data-status="">ทั้งหมด</button>
@@ -433,6 +510,26 @@
             </div>
             <div class="artifact-note"><span class="note-icon">◈</span><span>ไฟล์จริงเก็บใน Supabase Storage หรือ Google Drive; Artifact Vault เก็บ URL, SHA-256, metadata และประวัติ version</span></div>
             <div class="panel table-panel"><div id="artifacts-table" class="table-wrap"><div class="empty-state"><span class="empty-glyph">◈</span><strong>คลัง Artifact พร้อมค้นหา</strong><span>ค้นหาด้วย key หรือ metadata เมื่อเชื่อมต่อ API แล้ว</span></div></div></div>
+          </section>
+
+          <section class="page-section" id="page-monitor">
+            <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> HOST RESOURCE TELEMETRY</div><h1>System <span class="gradient-text">Monitor</span></h1><p class="hero-subtitle">ตรวจสอบทรัพยากรเครื่อง Host ที่รัน Local Agent พร้อมสถานะ ADB และ Screen Mirror</p></div><button class="secondary-button" id="system-monitor-refresh" type="button">⟳ Refresh</button></div>
+            <section class="panel monitor-agent-panel"><div class="panel-heading"><div><span class="section-kicker">LOCAL AGENT CONNECTION</span><h2>MultiPhone Host Telemetry</h2></div><span class="workforce-run-state" id="system-monitor-status">DISCONNECTED</span></div><p id="system-monitor-message" class="form-hint">เชื่อมต่อ Local Agent ผ่านหน้า MultiPhone Manager ก่อน เพื่ออ่านข้อมูลจริง</p><button class="text-button" data-go="devices" type="button">เปิด MultiPhone Manager →</button></section>
+            <section class="panel monitor-cloud-panel"><div class="panel-heading"><div><span class="section-kicker">CLOUD SERVICES & WORKERS</span><h2>Cloud Service Health</h2></div><span class="workforce-run-state" id="cloud-health-status">WAITING</span></div><div class="cloud-health-grid" id="cloud-health-grid"><div class="empty-state">เชื่อมต่อ API เพื่ออ่านสถานะ Cloud Services</div></div></section>
+            <section class="panel monitor-ops-panel"><div class="panel-heading"><div><span class="section-kicker">AI WORKFORCE · QUEUE TELEMETRY</span><h2>Central Operations</h2></div><span class="workforce-run-state" id="ops-health-status">WAITING</span></div><div class="ops-metric-grid" id="ops-metric-grid"><div class="empty-state">รอข้อมูลจาก AI Workforce Runtime</div></div><div class="ops-alerts" id="ops-alerts" aria-live="polite"><strong>Operations Alerts</strong><span>ยังไม่มีข้อมูลแจ้งเตือน</span></div></section>
+            <div class="system-metric-grid" id="system-metrics" aria-live="polite"><div class="empty-state"><strong>รอข้อมูลจาก Host</strong><span>ไม่มีการแสดงค่าจำลอง</span></div></div>
+            <section class="panel monitor-host-panel"><div class="panel-heading"><div><span class="section-kicker">HOST IDENTITY</span><h2>Host & Runtime</h2></div></div><dl id="system-host-details" class="system-host-details"><div><dt>Hostname</dt><dd>—</dd></div></dl></section>
+            <p class="studio-disclaimer"><span>ⓘ</span> ค่าทรัพยากรเป็นข้อมูลจากเครื่องที่รัน MultiPhone Local Agent ไม่ใช่สถานะรวมของ Cloud, Supabase หรือ n8n</p>
+          </section>
+
+          <section class="page-section" id="page-devices">
+            <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> LOCAL ANDROID DEVICE CONTROL</div><h1>MultiPhone <span class="gradient-text">Manager</span></h1><p class="hero-subtitle">ค้นหาอุปกรณ์ Android ที่อนุญาต ADB และเปิด Screen Mirror แบบดูอย่างเดียวผ่าน scrcpy</p></div><button class="secondary-button" id="multiphone-refresh" type="button">⟳ Refresh devices</button></div>
+            <section class="panel multiphone-connection"><div class="panel-heading"><div><span class="section-kicker">LOCAL DEVICE AGENT</span><h2>เชื่อมต่อ Host ที่ติดตั้ง ADB + scrcpy</h2></div><span id="multiphone-status" class="workforce-run-state">DISCONNECTED</span></div>
+              <div class="multiphone-connect-grid"><label class="multiphone-field">Agent URL<input id="multiphone-endpoint" class="form-input" type="url" value="http://127.0.0.1:3030"></label><label class="multiphone-field">Access Token<input id="multiphone-token" class="form-input" type="password" autocomplete="off" placeholder="MULTIPHONE_ACCESS_TOKEN"></label><div class="multiphone-connect-actions"><button class="primary-button" id="multiphone-connect" type="button">Connect Agent</button><button class="secondary-button" id="multiphone-disconnect" type="button">Disconnect</button></div></div>
+              <p class="form-hint">URL จำกัดเฉพาะ localhost / 127.0.0.1 / ::1 · Token เก็บใน Session ของ Browser และไม่ส่งไปยัง CGN AI Center</p></section>
+            <div class="multiphone-summary" id="multiphone-summary">รอเชื่อมต่อ Local Agent</div>
+            <div class="multiphone-device-grid" id="multiphone-devices" aria-live="polite"><div class="empty-state"><span class="empty-glyph">▣</span><strong>ยังไม่ได้เชื่อมต่ออุปกรณ์</strong><span>เชื่อมต่อ Local Agent เพื่อค้นหา Android Devices</span></div></div>
+            <p class="studio-disclaimer"><span>ⓘ</span> Screen Mirror ทำงานบน Host ที่รัน scrcpy ในโหมด read-only ไม่รองรับ tap, swipe, install APK หรือจัดการบัญชี</p>
           </section>
 
           <section class="page-section" id="page-settings">
@@ -622,6 +719,9 @@
           <label class="form-label" for="job-type">ประเภทงาน</label><input class="form-input" id="job-type" required placeholder="เช่น render_vertical_video" />
           <label class="form-label" for="job-entity">Entity ID / รหัสงาน</label><input class="form-input" id="job-entity" required placeholder="เช่น episode-01" />
           <div class="form-two"><div><label class="form-label" for="job-platform">แพลตฟอร์ม</label><select class="form-input" id="job-platform"><option value="internal">Internal</option><option>tiktok</option><option>reels</option><option>shorts</option><option>facebook</option><option>line</option></select></div><div><label class="form-label" for="job-slot">Slot</label><input class="form-input" id="job-slot" required placeholder="เช่น 2026-12-23" /></div></div>
+          <label class="form-label" for="job-source-image">สื่อต้นฉบับสำหรับ Image Edit / PetTransform (PNG) หรือ CGNReel (MP4)</label>
+          <input class="form-input" id="job-source-image" type="file" accept="image/png,.png,video/mp4,.mp4" />
+          <p class="form-hint" id="job-source-image-status" role="status">เลือก PNG สำหรับแก้ไขภาพ หรือ MP4 สำหรับตัดคลิป CGNReel (สูงสุด 100 MB)</p>
           <label class="form-label" for="job-payload">Payload (JSON)</label><p class="form-hint">แก้ไข Payload ให้ตรงกับงานจริงก่อนส่ง โดยห้ามใช้ข้อมูลตัวอย่างเป็นข้อมูลเผยแพร่จริง</p><textarea class="form-input code-input" id="job-payload" rows="8" spellcheck="false">{}</textarea>
           <div class="modal-actions"><span class="security-note">ตอบกลับทันทีด้วย HTTP 202</span><button class="primary-button" type="submit">ส่งเข้า Queue →</button></div>
           <div class="form-message" id="job-form-message" role="status"></div>

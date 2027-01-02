@@ -167,6 +167,20 @@ docker compose logs -f cgnmeta-auto-bot cgnflow-auto-gen cgnreel-auto-bot feline
 
 Import `workflows/n8n/cgn-job-loop.json` into n8n and activate it after verifying all four worker URLs and the shared signature. The workflow is intentionally not auto-activated by source control.
 
+
+## Operator health endpoint
+
+Command Deck Settings reads the authenticated AI Center endpoint:
+
+```http
+GET /api/v1/workers/health
+Authorization: Bearer <SUPABASE_USER_ACCESS_TOKEN>
+```
+
+The endpoint probes the four configured worker `/health` endpoints with a 2.5-second timeout per worker and reports `healthy`, `unhealthy`, `unreachable`, `invalid_configuration`, or `not_configured`. It returns only worker names and status; internal service URLs and credentials are never returned. Overall status is `healthy` only when all four workers are configured and healthy; otherwise it is `degraded`.
+
+This is an operational health probe, not proof that provider credentials, partner APIs, image generation, FFmpeg rendering, publishing approvals or signed callback delivery are all valid. Those require the final end-to-end verification run.
+
 ## Failure modes
 
 - HTTP 401 from worker: `CGN_WORKER_SIGNATURE` differs between n8n and worker.

@@ -24,7 +24,16 @@ function buildApp() {
     n8nWebhookUrl: "https://n8n.example.test/webhook/cgn-job",
     n8nWebhookSecret: "n8n-webhook-secret-test-value-0123456789",
     artifactHubUrl: "http://artifact-hub:3001",
-    internalAuthSecret: bridgeSecret
+    internalAuthSecret: bridgeSecret,
+    cloudWorkers: {
+      signature: "worker-signature-test-value-0123456789",
+      urls: {
+        meta: "http://cgnmeta-auto-bot:8080/jobs",
+        flow: "http://cgnflow-auto-gen:8080/jobs",
+        reel: "http://cgnreel-auto-bot:8080/jobs",
+        feline: "http://feline-universe:8080/jobs"
+      }
+    }
   });
 }
 
@@ -147,6 +156,79 @@ describe("Command Deck to Artifact Hub identity bridge", () => {
         headers: { authorization: "Bearer static-service-token" }
       });
       expect(response.statusCode).toBe(403);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+
+describe("AI Workforce bulk activation proxy", () => {
+  it("forwards the owner/admin activation route through the signed internal bridge", async () => {
+    let capturedUrl = "";
+    let capturedInit: RequestInit | undefined;
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      capturedUrl = String(input);
+      capturedInit = init;
+      return new Response(JSON.stringify({ status: "enabled", enabled_count: 19 }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    }));
+    const app = buildApp();
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/agents/enable-all-approved",
+        headers: { authorization: "Bearer supabase-access-token" },
+        payload: {}
+      });
+      expect(response.statusCode).toBe(200);
+      expect(capturedUrl).toBe("http://artifact-hub:3001/api/agents/enable-all-approved");
+      const headers = capturedInit?.headers as Record<string, string>;
+      expect(headers["x-cgn-internal-role"]).toBe("admin");
+      expect(headers["x-cgn-internal-signature"]).toMatch(/^[0-9a-f]{64}$/);
+      expect(response.json()).toMatchObject({ status: "enabled", enabled_count: 19 });
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+
+describe("authenticated domain worker health", () => {
+  it("checks all configured worker health endpoints without exposing internal URLs", async () => {
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      requested.push(String(input));
+      return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+    }));
+    const app = buildApp();
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/v1/workers/health",
+        headers: { authorization: "Bearer supabase-access-token" }
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        status: "healthy",
+        configured_count: 4,
+        healthy_count: 4,
+        workers: [
+          { name: "CGNMeta", status: "healthy" },
+          { name: "CGNFlow", status: "healthy" },
+          { name: "CGNReel", status: "healthy" },
+          { name: "Feline Universe", status: "healthy" }
+        ]
+      });
+      expect(requested.sort()).toEqual([
+        "http://cgnflow-auto-gen:8080/health",
+        "http://cgnmeta-auto-bot:8080/health",
+        "http://cgnreel-auto-bot:8080/health",
+        "http://feline-universe:8080/health"
+      ]);
+      expect(response.body).not.toContain("http://");
     } finally {
       await app.close();
     }
