@@ -15,6 +15,9 @@ services:
     restart: unless-stopped
 
   artifact-hub:
+    networks:
+      - default
+      - tool_broker_net
     build:
       context: .
       dockerfile: apps/artifact-hub/Dockerfile
@@ -65,6 +68,8 @@ services:
       artifact-db:
         condition: service_healthy
       tool-broker:
+    networks:
+      - tool_broker_net
         condition: service_healthy
     restart: unless-stopped
 
@@ -289,6 +294,10 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
     restart: unless-stopped
+
+networks:
+  tool_broker_net:
+    internal: true
 
 volumes:
   artifact_db_data:
