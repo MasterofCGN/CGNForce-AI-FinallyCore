@@ -644,6 +644,7 @@
     try {
       await Promise.all([loadProjects(), loadJobs()]);
       setConnected(true, "ข้อมูล project registry และ job queue ซิงก์จาก API แล้ว");
+      void loadNotifications().catch(() => {});
     } catch (error) {
       setConnected(false, error.message);
       showToast(error.message, "error");
