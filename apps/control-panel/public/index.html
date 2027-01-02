@@ -433,6 +433,18 @@
                     <textarea class="form-input code-input" id="workforce-context" rows="3">{}</textarea>
                   </div>
                 </div>
+                <div class="form-two workforce-form-row">
+                  <div>
+                    <label class="form-label" for="workforce-priority">ลำดับความสำคัญของงาน</label>
+                    <select class="form-input" id="workforce-priority">
+                      <option value="25">Low · 25</option>
+                      <option value="50" selected>Normal · 50</option>
+                      <option value="75">High · 75</option>
+                      <option value="100">Critical · 100</option>
+                    </select>
+                  </div>
+                  <div class="security-note">งานระดับสูงจะถูกจัดคิวก่อนงานระดับต่ำ โดยยังคงลำดับ Specialist ภายใน Workflow และการควบคุมสิทธิ์เดิม</div>
+                </div>
                 <div class="workforce-consent-note">ข้อมูล Task และ Context จะถูกส่งไปยัง AI Provider ที่ผู้ดูแลระบบกำหนด ห้ามใส่รหัสผ่าน API Key หรือข้อมูลลับ</div>
                 <div class="modal-actions workforce-actions">
                   <span class="form-message" id="workforce-form-message" role="status"></span>
