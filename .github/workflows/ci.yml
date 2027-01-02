@@ -142,6 +142,25 @@ jobs:
           center_auth_status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/api/v1/workforce/me)"
           test "$artifact_auth_status" = "401"
           test "$center_auth_status" = "401"
+          node --input-type=module <<'NODE'
+          const login = await fetch("http://127.0.0.1:3001/api/auth/login", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ email: process.env.ARTIFACT_ADMIN_EMAIL, password: process.env.ARTIFACT_ADMIN_PASSWORD })
+          });
+          if (!login.ok) throw new Error("Artifact Hub CI admin login failed: " + login.status);
+          const identity = await login.json();
+          const result = await fetch("http://127.0.0.1:3001/api/tools/execute", {
+            method: "POST",
+            headers: { authorization: "Bearer " + identity.token, "content-type": "application/json" },
+            body: JSON.stringify({ tool: "text.analyze", input: { text: "CGN Tool Broker CI smoke test" } })
+          });
+          const payload = await result.json();
+          if (!result.ok || payload.status !== "succeeded" || payload.result?.words !== 5) {
+            throw new Error("Tool Broker authenticated smoke test failed: " + JSON.stringify(payload));
+          }
+          process.stdout.write("PASS authenticated Artifact Hub → isolated Tool Broker → allowlisted tool\n");
+          NODE
           baemoo_auth_status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/api/v1/baemoo/conversations)"
           test "$baemoo_auth_status" = "401"
           chat_schema="$(docker compose exec -T artifact-db psql -U "${ARTIFACT_DB_USER:-cgn}" -d "${ARTIFACT_DB_NAME:-cgn_artifacts}" -tAc "SELECT to_regclass('public.baemoo_conversations') IS NOT NULL AND to_regclass('public.baemoo_messages') IS NOT NULL")"
