@@ -46,6 +46,7 @@
           <button class="nav-item" data-page="projects">
             <span class="nav-icon">◈</span><span>โปรเจกต์</span><kbd>03</kbd>
           </button>
+          <button class="nav-item" data-page="devices"><span class="nav-icon">▣</span><span>MultiPhone Manager</span><kbd>09</kbd></button>
           <button class="nav-item" data-page="jobs">
             <span class="nav-icon">⇄</span><span>งานประมวลผล</span><kbd>04</kbd>
           </button>
@@ -491,6 +492,16 @@
             </div>
             <div class="artifact-note"><span class="note-icon">◈</span><span>ไฟล์จริงเก็บใน Supabase Storage หรือ Google Drive; Artifact Vault เก็บ URL, SHA-256, metadata และประวัติ version</span></div>
             <div class="panel table-panel"><div id="artifacts-table" class="table-wrap"><div class="empty-state"><span class="empty-glyph">◈</span><strong>คลัง Artifact พร้อมค้นหา</strong><span>ค้นหาด้วย key หรือ metadata เมื่อเชื่อมต่อ API แล้ว</span></div></div></div>
+          </section>
+
+          <section class="page-section" id="page-devices">
+            <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> LOCAL ANDROID DEVICE CONTROL</div><h1>MultiPhone <span class="gradient-text">Manager</span></h1><p class="hero-subtitle">ค้นหาอุปกรณ์ Android ที่อนุญาต ADB และเปิด Screen Mirror แบบดูอย่างเดียวผ่าน scrcpy</p></div><button class="secondary-button" id="multiphone-refresh" type="button">⟳ Refresh devices</button></div>
+            <section class="panel multiphone-connection"><div class="panel-heading"><div><span class="section-kicker">LOCAL DEVICE AGENT</span><h2>เชื่อมต่อ Host ที่ติดตั้ง ADB + scrcpy</h2></div><span id="multiphone-status" class="workforce-run-state">DISCONNECTED</span></div>
+              <div class="multiphone-connect-grid"><label class="multiphone-field">Agent URL<input id="multiphone-endpoint" class="form-input" type="url" value="http://127.0.0.1:3030"></label><label class="multiphone-field">Access Token<input id="multiphone-token" class="form-input" type="password" autocomplete="off" placeholder="MULTIPHONE_ACCESS_TOKEN"></label><div class="multiphone-connect-actions"><button class="primary-button" id="multiphone-connect" type="button">Connect Agent</button><button class="secondary-button" id="multiphone-disconnect" type="button">Disconnect</button></div></div>
+              <p class="form-hint">URL จำกัดเฉพาะ localhost / 127.0.0.1 / ::1 · Token เก็บใน Session ของ Browser และไม่ส่งไปยัง CGN AI Center</p></section>
+            <div class="multiphone-summary" id="multiphone-summary">รอเชื่อมต่อ Local Agent</div>
+            <div class="multiphone-device-grid" id="multiphone-devices" aria-live="polite"><div class="empty-state"><span class="empty-glyph">▣</span><strong>ยังไม่ได้เชื่อมต่ออุปกรณ์</strong><span>เชื่อมต่อ Local Agent เพื่อค้นหา Android Devices</span></div></div>
+            <p class="studio-disclaimer"><span>ⓘ</span> Screen Mirror ทำงานบน Host ที่รัน scrcpy ในโหมด read-only ไม่รองรับ tap, swipe, install APK หรือจัดการบัญชี</p>
           </section>
 
           <section class="page-section" id="page-settings">
