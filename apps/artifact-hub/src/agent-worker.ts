@@ -55,7 +55,7 @@ async function claimNextRun(): Promise<QueuedAgentRun | null> {
       " AND run.attempts < run.max_attempts " +
       " AND ((run.status='queued' AND run.next_attempt_at <= now()) OR (run.status='running' AND run.lease_until < now())) " +
       " AND (run.depends_on_run_id IS NULL OR EXISTS (SELECT 1 FROM ai_agent_runs AS predecessor WHERE predecessor.id=run.depends_on_run_id AND predecessor.status='succeeded')) " +
-      " ORDER BY run.priority DESC,run.created_at,run.step_index LIMIT 1 FOR UPDATE OF run SKIP LOCKED " +
+      " ORDER BY LEAST(100,run.priority + floor(EXTRACT(EPOCH FROM (now()-run.created_at))/300)::integer) DESC,run.created_at,run.step_index LIMIT 1 FOR UPDATE OF run SKIP LOCKED " +
       ") " +
       "UPDATE ai_agent_runs AS run SET status='running',attempts=run.attempts+1,lease_until=now() + interval '4 minutes',started_at=COALESCE(run.started_at,now()),updated_at=now() " +
       "FROM candidate WHERE run.id=candidate.id " +
