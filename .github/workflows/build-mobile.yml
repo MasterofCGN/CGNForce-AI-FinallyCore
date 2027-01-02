@@ -139,6 +139,23 @@ jobs:
               image = source.resize((size, size), Image.Resampling.LANCZOS)
               image.save(target / "ic_launcher.png", optimize=True)
               image.save(target / "ic_launcher_round.png", optimize=True)
+          adaptive = root / "mipmap-anydpi-v26"
+          adaptive.mkdir(parents=True, exist_ok=True)
+          icon_xml = """<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/cgnforce_launcher_background" />
+              <foreground android:drawable="@mipmap/ic_launcher" />
+          </adaptive-icon>
+          """
+          (adaptive / "ic_launcher.xml").write_text(icon_xml, encoding="utf-8")
+          (adaptive / "ic_launcher_round.xml").write_text(icon_xml, encoding="utf-8")
+          colors = root / "values"
+          colors.mkdir(parents=True, exist_ok=True)
+          color_file = colors / "cgnforce_launcher_colors.xml"
+          color_file.write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <resources><color name="cgnforce_launcher_background">#050611</color></resources>
+          """, encoding="utf-8")
+          print("Launcher raster densities and Android adaptive icon resources generated")
           PY
       - name: Build installable debug APK
         run: |
