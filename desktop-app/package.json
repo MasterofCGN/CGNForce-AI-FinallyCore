@@ -1,6 +1,6 @@
 {
   "name": "cgnforce-ai-finallycore-desktop",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "private": true,
   "description": "Windows desktop shell for CGNForce AI FinallyCore Command Deck",
   "main": "main.cjs",
