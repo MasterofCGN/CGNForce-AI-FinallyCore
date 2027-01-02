@@ -219,11 +219,14 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     )
   ]);
   let providerConfigured = false;
+  let providerFallbackConfigured = false;
   try {
-    readAgentProviderConfig(process.env, false);
+    const providerConfig = readAgentProviderConfig(process.env, false);
     providerConfigured = true;
+    providerFallbackConfigured = Boolean(providerConfig.fallback);
   } catch {
     providerConfigured = false;
+    providerFallbackConfigured = false;
   }
   const workerEnabled = process.env.AI_AGENT_WORKER_ENABLED === "true";
   const dataApproved = process.env.AI_PROVIDER_DATA_APPROVED === "true";
@@ -300,6 +303,7 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
       health: workerOnline ? "healthy" : "offline"
     },
     provider_configured: providerConfigured,
+    provider_fallback_configured: providerFallbackConfigured,
     provider_data_approved: dataApproved,
     inference_ready: workerEnabled && workerOnline && providerConfigured && dataApproved,
     total_agents: counts.rows[0].total,
