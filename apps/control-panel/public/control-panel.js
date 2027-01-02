@@ -1144,7 +1144,8 @@
         const serial = document.createElement("code"); serial.textContent = device.serial;
         const line = document.createElement("p"); line.textContent = "State: " + device.state + (device.product ? " · Product: " + device.product : "");
         const actions = document.createElement("div"); actions.className = "multiphone-device-actions";
-        const mirror = document.createElement("button"); mirror.type = "button"; mirror.className = "secondary-button"; mirror.dataset.multiphoneMirror = device.serial; mirror.textContent = "เปิด Screen Mirror"; mirror.disabled = device.state !== "device" || !health.scrcpyConfigured;
+        const mirrorState = device.state === "device" ? await multiPhoneRequest("/api/devices/" + encodeURIComponent(device.serial) + "/mirror") : { running: false };
+        const mirror = document.createElement("button"); mirror.type = "button"; mirror.className = "secondary-button"; mirror.dataset.multiphoneMirror = device.serial; mirror.dataset.action = mirrorState.running ? "stop" : "start"; mirror.textContent = mirrorState.running ? "ปิด Screen Mirror" : "เปิด Screen Mirror"; mirror.disabled = device.state !== "device" || (!health.scrcpyConfigured && !mirrorState.running);
         const detail = document.createElement("button"); detail.type = "button"; detail.className = "text-button"; detail.dataset.multiphoneDetail = device.serial; detail.textContent = "Device details"; detail.disabled = device.state !== "device";
         actions.append(mirror, detail); card.append(title, serial, line, actions); container.append(card);
       }
