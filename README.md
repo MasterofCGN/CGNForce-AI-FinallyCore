@@ -202,3 +202,8 @@ The AI runtime PowerShell probe is intentionally not run during ordinary CI. It 
 ### Tool Broker (allowlisted utility runtime)
 
 The internal `@cgn/tool-broker` service exposes only four deterministic operations (`text.analyze`, `json.validate`, `sha256.digest`, `url.parse`) through the authenticated Artifact Hub endpoint `POST /api/tools/execute`. It runs privately in a hardened, resource-limited container. It does not execute shell commands or arbitrary model-generated code. Configure a random `CGN_TOOL_BROKER_SECRET` of at least 32 characters in the server-side `.env`; the broker has no published host port. See `apps/tool-broker/README.md`.
+
+
+### Notification Center
+
+Artifact Hub persists user-scoped notifications in PostgreSQL. `GET /api/notifications`, `POST /api/notifications/:id/read` and `POST /api/notifications/read-all` require an authenticated account and never expose another user's inbox. AI Workforce queue and MIRIN approval events create notifications. The Control Deck renders the unread count and read controls. Notifications expire after 90 days; external email/push/SMS delivery adapters are not enabled by this module.
