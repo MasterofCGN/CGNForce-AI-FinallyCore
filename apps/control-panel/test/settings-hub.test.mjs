@@ -5,6 +5,7 @@ const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf
 const javascript = readFileSync(new URL("../public/control-panel.js", import.meta.url), "utf8");
 const stylesheet = readFileSync(new URL("../public/control-panel.css", import.meta.url), "utf8");
 const artifactHub = readFileSync(new URL("../../artifact-hub/src/server.ts", import.meta.url), "utf8");
+const artifactWorker = readFileSync(new URL("../../artifact-hub/src/agent-worker.ts", import.meta.url), "utf8");
 
 describe("Control Panel Settings & Connections hub", () => {
   it("registers Settings as the final primary navigation destination", () => {
@@ -113,7 +114,7 @@ describe("AI Image Studio and PetTransform workspaces", () => {
     expect(javascript).toContain('"ai_image.generate"');
     expect(javascript).toContain('"ai_image.edit"');
     expect(javascript).toContain('"pet_transform.image"');
-    expect(javascript).toContain('"pet_transform.video"');
+    expect(javascript).not.toContain('"pet_transform.video"');
   });
 
   it("registers publishing telemetry and grooming integration with honest capability boundaries", () => {
