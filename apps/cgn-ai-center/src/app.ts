@@ -208,6 +208,59 @@ export function createApp(options: AppOptions): FastifyInstance {
     }
   };
 
+  app.get<{ Params: { jobId: string; filename: string } }>("/api/v1/media/:jobId/:filename", { preHandler: requireBearerAuth }, async (request, reply) => {
+    const { jobId, filename } = request.params;
+    if (!/^[0-9a-f-]{36}$/i.test(jobId) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,120}\\.(?:png|mp4)$/i.test(filename)) {
+      return reply.code(400).send({ error: "Invalid media identifier" });
+    }
+    const internalSecret = options.internalAuthSecret ?? "";
+    const artifactHubUrl = options.artifactHubUrl ?? "";
+    const identity = request.cgnUser;
+    if (internalSecret.length < 32 || !artifactHubUrl || !identity) {
+      return reply.code(503).send({ error: "Authenticated media delivery is not configured" });
+    }
+    const artifactPath = "/api/media/" + encodeURIComponent(jobId) + "/" + encodeURIComponent(filename);
+    const target = new URL(artifactPath, artifactHubUrl);
+    const timestamp = String(Date.now());
+    const nonce = randomUUID();
+    const bodyHash = createHash("sha256").update("").digest("hex");
+    const signedPayload = [timestamp, "GET", target.pathname, bodyHash, identity.id, identity.email, identity.role, nonce].join("\\n");
+    const signature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
+    try {
+      const upstream = await fetch(target, {
+        method: "GET",
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+        headers: {
+          "x-cgn-internal-subject": identity.id,
+          "x-cgn-internal-email": identity.email,
+          "x-cgn-internal-role": identity.role,
+          "x-cgn-internal-timestamp": timestamp,
+          "x-cgn-internal-body-sha256": bodyHash,
+          "x-cgn-internal-signature": signature,
+          "x-cgn-internal-nonce": nonce
+        }
+      });
+      if (!upstream.ok) {
+        const detail = await upstream.text();
+        return reply.code(upstream.status).send({ error: detail.slice(0, 500) || "Media unavailable" });
+      }
+      const declaredLength = Number(upstream.headers.get("content-length") ?? 0);
+      if (declaredLength > 250_000_000) return reply.code(413).send({ error: "Media exceeds the 250 MB delivery limit" });
+      const bytes = Buffer.from(await upstream.arrayBuffer());
+      if (bytes.length < 1 || bytes.length > 250_000_000) return reply.code(413).send({ error: "Media has an invalid size" });
+      reply.header("content-type", upstream.headers.get("content-type") ?? "application/octet-stream");
+      reply.header("content-length", String(bytes.length));
+      reply.header("cache-control", "private, no-store");
+      reply.header("x-content-type-options", "nosniff");
+      reply.header("content-disposition", upstream.headers.get("content-disposition") ?? "inline");
+      return reply.send(bytes);
+    } catch (error) {
+      request.log.error({ err: error, jobId }, "Authenticated media proxy failed");
+      return reply.code(502).send({ error: "Media service unavailable or timed out" });
+    }
+  });
+
   app.get("/api/v1/workforce/me", { preHandler: requireBearerAuth }, async (request, reply) => {
     const identity = request.cgnUser;
     if (!identity) return reply.code(403).send({ error: "A verified Supabase identity is required" });
