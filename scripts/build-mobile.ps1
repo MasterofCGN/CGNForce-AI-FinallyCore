@@ -3,7 +3,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 $WebRoot = Join-Path $Root "apps\control-panel\public"
 $IndexFile = Join-Path $WebRoot "index.html"
-$RequiredAssets = @("control-panel.css", "cgn-neon.css", "control-panel.js", "cgnforce-mark.svg", "cgnforce-wordmark.svg", "cgnforce-icon-256.png")
+$RequiredAssets = @("control-panel.css", "cgn-neon.css", "control-panel.js", "cgnforce-mark.svg", "cgnforce-wordmark.svg", "cgnforce-icon-256.png", "manifest.webmanifest", "sw.js")
 if (-not (Test-Path $IndexFile)) { throw "Control Deck entry point is missing: $IndexFile" }
 if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw "Python 3.10+ is required to generate the branded app icon." }
 python -m pip install --user --disable-pip-version-check Pillow==11.3.0
@@ -14,7 +14,7 @@ foreach ($Asset in $RequiredAssets) {
   if (-not (Test-Path (Join-Path $WebRoot $Asset))) { throw "Required mobile web asset is missing: $Asset" }
 }
 $IndexHtml = Get-Content $IndexFile -Raw
-foreach ($AssetUrl in @("./control-panel.css", "./cgn-neon.css", "./control-panel.js", "./cgnforce-mark.svg", "./cgnforce-wordmark.svg", "./workflow-architecture.jpg")) {
+foreach ($AssetUrl in @("./control-panel.css", "./cgn-neon.css", "./control-panel.js", "./cgnforce-mark.svg", "./cgnforce-wordmark.svg", "./manifest.webmanifest", "./sw.js", "./cgnforce-icon-256.png", "./workflow-architecture.jpg")) {
   if (-not $IndexHtml.Contains($AssetUrl)) { throw "Control Deck references a missing packaged asset URL: $AssetUrl" }
 }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js 20+ is required." }
