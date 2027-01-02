@@ -1172,6 +1172,46 @@
     }
   }
 
+  let deferredInstallPrompt = null;
+
+  async function promptInstallApp() {
+    const button = $("#install-app-button");
+    if (!deferredInstallPrompt) {
+      showToast("หากไม่พบหน้าติดตั้ง ให้เปิดเมนู Chrome แล้วเลือก Add to Home screen", "info");
+      return;
+    }
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    button.hidden = true;
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice?.outcome === "accepted") showToast("เริ่มติดตั้ง CGNForce AI FinallyCore แล้ว");
+    else showToast("ยกเลิกการติดตั้งแอป");
+  }
+
+  function setupInstallExperience() {
+    const button = $("#install-app-button");
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (standalone) button.hidden = true;
+    else {
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        button.hidden = false;
+      });
+      window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        button.hidden = true;
+        showToast("ติดตั้ง CGNForce AI FinallyCore สำเร็จ");
+      });
+    }
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch((error) => console.warn("PWA service worker registration failed", error));
+      }, { once: true });
+    }
+  }
+
   function bindEvents() {
     document.addEventListener("click", (event) => {
       const studioButton = event.target.closest("[data-studio]");
@@ -1270,6 +1310,7 @@
       renderJobs();
       showToast("ล้าง access token จาก session แล้ว");
     });
+    $("#install-app-button").addEventListener("click", () => void promptInstallApp());
     $("#refresh-button").addEventListener("click", () => {
       loadHealth().then(loadDashboard);
     });
@@ -1302,6 +1343,7 @@
   renderOverviewModules();
   renderWorkflowModules();
   bindEvents();
+  setupInstallExperience();
   updateConnectionProgress();
   updateClock();
   window.setInterval(updateClock, 1000);
