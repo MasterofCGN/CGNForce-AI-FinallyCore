@@ -272,3 +272,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .queue-snapshot-alert.warning { color:#ffc66d; } .queue-snapshot-alert.critical { color:#ff718d; } .queue-snapshot-ok { color:#55e6ae; }
 @media(max-width:850px) { .queue-snapshot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:520px) { .queue-overview { padding:13px; } .queue-snapshot-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.job-retry-button { margin:12px 0 16px; min-height:40px; padding:0 16px; border:1px solid rgba(84,211,255,.45); border-radius:9px; background:rgba(84,211,255,.12); color:var(--cgn-cyan); font-weight:750; cursor:pointer; transition:background .18s ease, transform .18s ease; }
+.job-retry-button:hover:not(:disabled) { background:rgba(84,211,255,.2); transform:translateY(-1px); }
+.job-retry-button:focus-visible { outline:2px solid var(--cgn-cyan); outline-offset:3px; }
+.job-retry-button:disabled { cursor:wait; opacity:.65; }
