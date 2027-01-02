@@ -23,8 +23,8 @@ foreach ($worker in $workers) {
   try { npm install --omit=dev --no-audit --no-fund; if ($LASTEXITCODE -ne 0) { throw "npm production install failed: $($worker.Display)" } } finally { Pop-Location }
   $envText = "PORT=$($worker.Port)`nCGN_WORKER_SIGNATURE=REPLACE_WITH_RANDOM_SECRET_AT_LEAST_24_CHARACTERS`nCGN_WEBHOOK_SECRET=REPLACE_WITH_DIFFERENT_RANDOM_SECRET_AT_LEAST_24_CHARACTERS`nCGN_CALLBACK_URL=https://YOUR-CGN-AI-CENTER/api/v1/webhooks/job-callback`nCGN_SUPABASE_URL=https://YOUR-PROJECT.supabase.co`nCGN_SUPABASE_SERVICE_ROLE_KEY=REPLACE_WITH_SUPABASE_SERVICE_ROLE_KEY`nWORKER_DATA_DIR=./data/queue`nCGN_WORKER_POLL_MS=1000`n"
   if ($worker.Slug -eq "cgnmeta-auto-bot") { $envText += "CGNMETA_API_BASE_URL=https://YOUR-CGNMETA-API`nCGNMETA_API_TOKEN=REPLACE_WITH_PROVIDER_TOKEN`n" }
-  if ($worker.Slug -eq "cgnreel-auto-bot") { $envText += "CGNREEL_API_BASE_URL=https://YOUR-CGNREEL-API`nCGNREEL_API_TOKEN=REPLACE_WITH_PROVIDER_TOKEN`n" }
-  if ($worker.Slug -eq "feline-universe") { $envText += "FELINE_API_BASE_URL=https://YOUR-FELINE-API`nFELINE_API_TOKEN=REPLACE_WITH_PROVIDER_TOKEN`n" }
+  if ($worker.Slug -eq "cgnreel-auto-bot") { $envText += "CGNREEL_PUBLISH_URL=https://YOUR-PUBLISH-ADAPTER/submit`nCGNREEL_PUBLISH_TOKEN=REPLACE_WITH_PROVIDER_TOKEN`n" }
+  if ($worker.Slug -eq "cgnmeta-auto-bot" -or $worker.Slug -eq "cgnreel-auto-bot" -or $worker.Slug -eq "feline-universe") { $envText += "AI_PROVIDER_BASE_URL=https://YOUR-OPENAI-COMPATIBLE-ENDPOINT/v1`nAI_PROVIDER_API_KEY=REPLACE_WITH_AI_PROVIDER_KEY`nAI_PROVIDER_MODEL=YOUR_TEXT_MODEL`nCGN_WORKER_PROVIDER_TIMEOUT_MS=120000`n" }\n  if ($worker.Slug -eq "feline-universe") { $envText += "CGN_IMAGE_BASE_URL=https://YOUR-OPENAI-COMPATIBLE-ENDPOINT/v1`nCGN_IMAGE_API_KEY=REPLACE_WITH_IMAGE_PROVIDER_KEY`nCGN_IMAGE_MODEL=YOUR_IMAGE_MODEL`nCGN_IMAGE_SIZE=1024x1536`n" }\n  if ($worker.Slug -eq "cgnreel-auto-bot" -or $worker.Slug -eq "feline-universe") { $envText += "WORKER_MEDIA_DIR=./data/media`n" }
   Set-Content (Join-Path $stage ".env.example") $envText -Encoding utf8
   $start = @'
 $ErrorActionPreference = "Stop"
@@ -43,7 +43,7 @@ exit $LASTEXITCODE
   $iss = @"
 #define AppName "$($worker.Display) Worker"
 [Setup]
-AppId={{D40D5E51-6ACD-47D2-99B4-$(($worker.Slug.GetHashCode().ToString("X8")))}}
+AppId={{D40D5E51-6ACD-47D2-99B4-$(switch ($worker.Slug) { "cgnmeta-auto-bot" {"A1000001"} "cgnreel-auto-bot" {"A1000002"} "feline-universe" {"A1000003"} })}}
 AppName={#AppName}
 AppVersion=0.1.0
 DefaultDirName={autopf}\CGNForce\$($worker.Slug)
