@@ -49,6 +49,7 @@ jobs:
           node --check apps/control-panel/public/control-panel.js
           node --check apps/baemoo-ai/public/baemoo.js
           node --check apps/multiphone-manager/src/server.mjs
+          node --check apps/tool-broker/src/server.mjs
       - name: Test MultiPhone Manager
         run: npm run test --workspace @cgn/multiphone-manager
       - name: Check agent registration scripts and manifests
@@ -69,7 +70,7 @@ jobs:
             value="$(openssl rand -hex 32)"
             sed -i "s|^${key}=.*|${key}=${value}|" .env
           }
-          for key in ARTIFACT_DB_PASSWORD ARTIFACT_JWT_SECRET ARTIFACT_ADMIN_PASSWORD CGN_INTERNAL_AUTH_SECRET N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY N8N_BASIC_AUTH_PASSWORD CGN_WEBHOOK_SECRET CGN_WORKER_SIGNATURE SUPABASE_SERVICE_ROLE_KEY; do
+          for key in ARTIFACT_DB_PASSWORD ARTIFACT_JWT_SECRET ARTIFACT_ADMIN_PASSWORD CGN_INTERNAL_AUTH_SECRET N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY N8N_BASIC_AUTH_PASSWORD CGN_WEBHOOK_SECRET CGN_WORKER_SIGNATURE SUPABASE_SERVICE_ROLE_KEY CGN_TOOL_BROKER_SECRET; do
             set_secret "$key"
           done
           sed -i "s|^SUPABASE_URL=.*|SUPABASE_URL=https://ci-project.supabase.co|" .env
