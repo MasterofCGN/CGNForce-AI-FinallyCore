@@ -1,5 +1,5 @@
 {
-  "id": "/",
+  "id": "./",
   "name": "CGNForce AI FinallyCore",
   "short_name": "CGNForce",
   "description": "CGNForce AI FinallyCore — AI Command Deck",
@@ -7,10 +7,23 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#050611",
   "theme_color": "#050611",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
   "icons": [
-    { "src": "./cgnforce-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "./cgnforce-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }
