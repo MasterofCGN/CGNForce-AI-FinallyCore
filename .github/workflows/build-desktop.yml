@@ -3,6 +3,13 @@ on:
   push:
     tags:
       - "v*"
+  pull_request:
+    paths:
+      - ".github/workflows/build-desktop.yml"
+      - "scripts/build-desktop.ps1"
+      - "desktop-app/**"
+      - "apps/control-panel/public/**"
+      - "apps/baemoo-ai/public/**"
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
