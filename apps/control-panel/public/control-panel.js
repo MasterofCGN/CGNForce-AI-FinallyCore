@@ -1454,13 +1454,48 @@
     } catch (error) { status.textContent = "ERROR"; $("#system-monitor-message").textContent = error.message || "ไม่สามารถอ่านข้อมูล Host"; throw error; }
   }
 
+  async function submitToolBroker(event) {
+    event.preventDefault();
+    const button = $("#tool-broker-submit");
+    const status = $("#tool-broker-status");
+    const message = $("#tool-broker-message");
+    const output = $("#tool-broker-output");
+    const resultState = $("#tool-broker-result-state");
+    if (!token()) { openModal("connect-modal"); return; }
+    const tool = $("#tool-broker-action").value;
+    const value = $("#tool-broker-input").value;
+    if (!value.trim()) { message.textContent = "กรุณาป้อนข้อมูลก่อนเรียกใช้เครื่องมือ"; return; }
+    const input = tool === "url.parse" ? { url: value.trim() } : { text: value };
+    button.disabled = true;
+    status.textContent = "RUNNING";
+    resultState.textContent = "RUNNING";
+    message.textContent = "กำลังส่งคำขอไปยัง Tool Broker ภายใน…";
+    output.textContent = "กำลังประมวลผล";
+    try {
+      const result = await api("/api/tools/execute", { method: "POST", body: JSON.stringify({ tool, input }) });
+      output.textContent = JSON.stringify(result, null, 2);
+      status.textContent = "ONLINE";
+      resultState.textContent = "SUCCEEDED";
+      message.textContent = "ทำงานสำเร็จ · Request ID: " + String(result.request_id || "unavailable");
+      showToast("Tool Broker ทำงานสำเร็จ");
+    } catch (error) {
+      status.textContent = "ERROR";
+      resultState.textContent = "FAILED";
+      message.textContent = error.message || "Tool Broker request failed";
+      output.textContent = "คำขอไม่สำเร็จ — ตรวจสอบสถานะ API และ Tool Broker";
+      showToast(message.textContent, "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   function navigate(page) {
     state.currentPage = page;
     $$(".page-section").forEach((section) => section.classList.toggle("active", section.id === `page-${page}`));
     $$(".main-nav .nav-item, .module-nav .nav-item, .help-link").forEach((button) => {
       button.classList.toggle("active", button.dataset.page === page);
     });
-    const labels = { programs: "ศูนย์รวมโปรแกรม", overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", devices: "MultiPhone Manager", monitor: "System Monitor", settings: "Settings & Connections" };
+    const labels = { programs: "ศูนย์รวมโปรแกรม", overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", devices: "MultiPhone Manager", monitor: "System Monitor", tools: "Tool Broker", settings: "Settings & Connections" };
     $("#breadcrumb-current").textContent = labels[page] || page;
     if (page === "projects" && token()) loadProjects().catch((error) => showToast(error.message, "error"));
     if (page === "jobs" && token()) loadJobs().catch((error) => showToast(error.message, "error"));
@@ -1996,6 +2031,7 @@
     $("#workforce-form").addEventListener("submit", createWorkforceRun);
     $("#workforce-refresh").addEventListener("click", () => { void loadWorkforce(); void loadMirinStatus(); });
     $("#mirin-command-form").addEventListener("submit", submitMirinCommand);
+    $("#tool-broker-form")?.addEventListener("submit", submitToolBroker);
     $("#mirin-approvals-refresh")?.addEventListener("click", () => void loadMirinApprovals());
     $("#workforce-cancel-run").addEventListener("click", () => void cancelWorkforceRun());
     document.addEventListener("keydown", (event) => {
