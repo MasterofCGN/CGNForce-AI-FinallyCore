@@ -155,6 +155,7 @@ Configure the central server once for Android APK, Windows EXE and Web clients. 
 Current app version: **0.6.2**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
 ### Operations & integration telemetry
 
+- Workforce heartbeat telemetry: `/api/workforce/status` reports per-worker heartbeat age, effective online/offline status, the 45-second freshness threshold, online worker count and stale worker count. The Control Deck Operations panel surfaces stale-worker alerts; this is observability only and does not restart or terminate workers.
 - `GET /api/v1/integrations/n8n/health` is an authenticated, read-only probe. It derives the n8n `/healthz` endpoint from `N8N_WEBHOOK_URL`; it reports configuration and reachability only and never triggers a workflow.
 - System Monitor displays the n8n probe alongside Supabase and domain-worker health.
 - Job Control summarizes the latest 50 returned jobs by queued, running, succeeded, failed, and dead-letter status. Stale-running alerts use `updated_at` (or `created_at` if absent) and a 15-minute threshold. These UI counts describe the current result window, not an unbounded database aggregate.
