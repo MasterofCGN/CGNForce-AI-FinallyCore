@@ -67,8 +67,8 @@
       "cgnreel.render_reel": {source_video:"incoming/source.mp4",start_seconds:0,duration_seconds:20,platform:"reels",topic:""},
       "feline.create_episode": {title:"",brief:"",characters:[{id:"character-1",name:"",description:"",visual_traits:[]}],scenes:[{prompt:"",duration_seconds:5}]},
       "ai_image.generate": {prompt:"",negative_prompt:"",aspect_ratio:"1:1",output_format:"png",count:1},
-      "ai_image.edit": {source_artifact_id:"",prompt:"",strength:0.65,output_format:"png"},
-      "pet_transform.image": {source_artifact_id:"",pet_type:"cat",style:"cinematic_portrait",prompt:"",output_format:"png"},
+      "ai_image.edit": {source_media_path:"incoming/source.png",prompt:"",output_format:"png"},
+      "pet_transform.image": {source_media_path:"incoming/pet.png",pet_type:"cat",style:"cinematic_portrait",prompt:"",output_format:"png"},
       "pet_transform.video": {source_artifact_id:"",pet_type:"cat",style:"story_reel",duration_seconds:15,prompt:"",output_format:"mp4"}
     };
     return JSON.stringify(templates[jobType] || {}, null, 2);
