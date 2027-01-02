@@ -21,6 +21,28 @@
     { slug: "grooming-bridge", name: "Grooming Bridge", symbol: "⌘", color: "var(--cyan)" }
   ];
 
+  const moduleIconPaths = {
+    "cgn-ai-center": '<path d="M12 3a3 3 0 0 0-3 3v.4a3 3 0 0 0-3.7 4.6A3 3 0 0 0 7 16.7V18a3 3 0 0 0 5 2.2A3 3 0 0 0 17 18v-1.3a3 3 0 0 0 1.7-5.7A3 3 0 0 0 15 6.4V6a3 3 0 0 0-3-3Z"/><path d="M12 3v17M9 9l3 2 3-2M8 15l4-2 4 2"/>',
+    "artifact-hub": '<path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/>',
+    "cgnflow-auto-gen": '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3zM7 2v3m10-3v3m-10 14v3m10-3v3"/>',
+    "cgnmeta-auto-bot": '<path d="M4 8h16l-1 12H5z"/><path d="M8 8a4 4 0 0 1 8 0M9 13h6"/>',
+    "cgnreel-auto-bot": '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 6h4m-4 12h4m-1-8 3 2-3 2z"/>',
+    "cgn-multiphone-manager": '<rect x="2" y="5" width="11" height="16" rx="2"/><rect x="15" y="2" width="7" height="13" rx="1.5"/><path d="M6 18h3m8-2h1"/>',
+    "cgnpettransform": '<path d="M12 20c-5 0-8-3-8-6 0-2 2-3 4-2 1-3 3-4 4-4s3 1 4 4c2-1 4 0 4 2 0 3-3 6-8 6Z"/><path d="M5 7 3 4m7 2L9 2m7 4 2-4m1 5 2-3"/>',
+    "ai-image-studio": '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6M18 2v4m-2-2h4"/>',
+    "feline-universe": '<path d="m4 10 1-6 5 4h4l5-4 1 6v5a8 8 0 0 1-16 0z"/><path d="M9 13h.01M15 13h.01M10 17q2 2 4 0"/>',
+    "media-qc-checker": '<path d="M8 3h8l3 3v15H5V3z"/><path d="M8 3v4h8V3m-5 9 2 2 4-4M8 18h8"/>',
+    "publish-telemetry": '<path d="M3 19V5m0 14h18"/><path d="m6 15 4-4 3 2 5-6m-1 0h3v3"/>',
+    "grooming-bridge": '<path d="m4 4 16 16M20 4 4 20"/><path d="M4 4c-2 2-2 5 0 7l2 2m14-9c2 2 2 5 0 7l-2 2"/>'
+  };
+
+  function moduleIcon(module) {
+    const paths = moduleIconPaths[module.slug];
+    return paths
+      ? `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths}</svg>`
+      : escapeHtml(module.symbol || "◇");
+  }
+
   const studioWorkspaces = [
     { id:"cgnmeta", name:"CGNMeta", subtitle:"Affiliate Commerce Studio", description:"จัดการสินค้า แคมเปญ และลิงก์ Affiliate ผ่าน Partner API ที่ได้รับอนุญาต", tasks:[{type:"cgnmeta.sync_products",label:"ซิงก์ข้อมูลสินค้า"},{type:"cgnmeta.create_affiliate_links",label:"สร้าง Affiliate Links"},{type:"cgnmeta.draft_campaign",label:"ร่างแคมเปญ"}], accent:"#ff69c8", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 8h18l-1.5 12h-15z'/><path d='M8 8a4 4 0 0 1 8 0M8 13h8M10 17h4'/></svg>", tags:["Product Sync","Campaign Draft","Affiliate Links"], detail:"วางแผนแคมเปญ ตรวจข้อมูลสินค้า และเตรียมโพสต์สำหรับช่องทาง Affiliate" },
     { id:"cgnflow", name:"CGNFlow", subtitle:"AI Film & Production Studio", description:"พัฒนาแนวคิด บทภาพยนตร์ ฉาก และงานผลิตวิดีโอแบบเป็นขั้นตอน", tasks:[{type:"cgnflow.create_film",label:"สร้างงานภาพยนตร์"}], accent:"#65dff5", icon:"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='3' y='5' width='18' height='14' rx='2'/><path d='m10 9 5 3-5 3zM7 2v3m10-3v3M7 19v3m10-3v3'/></svg>", tags:["Story & Script","Scene Planning","Film Render"], detail:"ออกแบบเรื่องราว สร้าง Scene Plan และส่งงานผลิตไปยัง media worker" },
@@ -236,7 +258,7 @@
   function renderModuleSidebar() {
     $("#sidebar-modules").innerHTML = modules.map((module) => `
       <button class="nav-item" data-page="${["cgnflow-auto-gen","cgnmeta-auto-bot","cgnreel-auto-bot","feline-universe"].includes(module.slug) ? "creative" : "projects"}" title="${escapeHtml(module.name)}">
-        <span class="nav-icon">${module.symbol}</span><span>${escapeHtml(module.name)}</span><i class="module-status"></i>
+        <span class="nav-icon">${moduleIcon(module)}</span><span>${escapeHtml(module.name)}</span><i class="module-status"></i>
       </button>`).join("");
   }
 
@@ -249,7 +271,7 @@
       const registryStatus = project ? `Registry: ${project.status}` : "Not registered in Supabase";
       const implementationStatus = inRepository ? `Repository: ${module.path}` : "Planned · no implementation in repository";
       return `<article class="workflow-module-card panel">
-        <div class="workflow-card-head"><span class="section-kicker">${escapeHtml(module.group)}</span><i class="module-status ${project?.status === "active" ? "active" : ""}" title="${escapeHtml(registryStatus)}"></i></div>
+        <div class="workflow-card-head"><span class="workflow-module-icon">${moduleIcon(module)}</span><span class="section-kicker">${escapeHtml(module.group)}</span><i class="module-status ${project?.status === "active" ? "active" : ""}" title="${escapeHtml(registryStatus)}"></i></div>
         <h3>${escapeHtml(module.name)}</h3>
         <p>${escapeHtml(module.description)}</p>
         <div class="workflow-steps">${module.steps.map((step, index) =>
@@ -274,7 +296,7 @@
       const info = projectInfo(project);
       const status = escapeHtml(project.status || "active");
       return `<article class="project-card">
-        <div class="project-card-top"><span class="module-badge" style="--module-color:${info.color}">${info.symbol}</span><span class="status-pill ${status}">${status}</span></div>
+        <div class="project-card-top"><span class="module-badge" style="--module-color:${info.color}">${moduleIcon(info)}</span><span class="status-pill ${status}">${status}</span></div>
         <h3>${escapeHtml(info.name)}</h3><p>${escapeHtml(project.slug)}</p>
         <div class="project-card-footer"><span>PROJECT MODULE</span><span>${escapeHtml(project.id || "REGISTRY")}</span></div>
       </article>`;
@@ -287,7 +309,7 @@
       const info = projectInfo(entry);
       const status = state.projects.length ? entry.status : "awaiting sync";
       return `<div class="module-card">
-        <span class="module-badge" style="--module-color:${info.color}">${info.symbol}</span>
+        <span class="module-badge" style="--module-color:${info.color}">${moduleIcon(info)}</span>
         <span class="module-copy"><strong>${escapeHtml(info.name)}</strong><small>${escapeHtml(entry.slug)}</small></span>
         <i class="module-status ${status === "active" ? "active" : ""}" title="${escapeHtml(status)}"></i>
       </div>`;
@@ -1172,6 +1194,46 @@
     }
   }
 
+  let deferredInstallPrompt = null;
+
+  async function promptInstallApp() {
+    const button = $("#install-app-button");
+    if (!deferredInstallPrompt) {
+      showToast("หากไม่พบหน้าติดตั้ง ให้เปิดเมนู Chrome แล้วเลือก Add to Home screen", "info");
+      return;
+    }
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    button.hidden = true;
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice?.outcome === "accepted") showToast("เริ่มติดตั้ง CGNForce AI FinallyCore แล้ว");
+    else showToast("ยกเลิกการติดตั้งแอป");
+  }
+
+  function setupInstallExperience() {
+    const button = $("#install-app-button");
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (standalone) button.hidden = true;
+    else {
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        button.hidden = false;
+      });
+      window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        button.hidden = true;
+        showToast("ติดตั้ง CGNForce AI FinallyCore สำเร็จ");
+      });
+    }
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch((error) => console.warn("PWA service worker registration failed", error));
+      }, { once: true });
+    }
+  }
+
   function bindEvents() {
     document.addEventListener("click", (event) => {
       const studioButton = event.target.closest("[data-studio]");
@@ -1270,6 +1332,7 @@
       renderJobs();
       showToast("ล้าง access token จาก session แล้ว");
     });
+    $("#install-app-button").addEventListener("click", () => void promptInstallApp());
     $("#refresh-button").addEventListener("click", () => {
       loadHealth().then(loadDashboard);
     });
@@ -1302,6 +1365,7 @@
   renderOverviewModules();
   renderWorkflowModules();
   bindEvents();
+  setupInstallExperience();
   updateConnectionProgress();
   updateClock();
   window.setInterval(updateClock, 1000);

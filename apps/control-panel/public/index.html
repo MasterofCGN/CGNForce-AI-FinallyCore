@@ -4,15 +4,19 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#050817" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./cgnforce-mark.svg" />
+    <link rel="apple-touch-icon" href="./cgnforce-icon-256.png" />
     <meta name="application-name" content="CGNForce AI FinallyCore" />
-    <meta name="application-version" content="0.6.2" />
-    <link rel="apple-touch-icon" href="./cgnforce-mark.svg" />
+    <meta name="application-version" content="0.6.3" />
     <meta
       name="description"
       content="CGNForce AI FinallyCore - ศูนย์ควบคุมระบบ AI, workflow และคลัง artifacts"
     />
     <title>CGNForce AI FinallyCore — Creative Command Deck</title>
-    <link rel="icon" type="image/svg+xml" href="./cgnforce-mark.svg" />
     <link rel="stylesheet" href="./control-panel.css" />
     <link rel="stylesheet" href="./cgn-neon.css" />
   </head>
@@ -84,6 +88,7 @@
           <div class="topbar-actions">
             <div class="live-clock"><span class="pulse-dot"></span><span id="local-time">--:--:--</span><small>LOCAL</small></div>
             <button id="refresh-button" class="icon-button refresh-button" aria-label="รีเฟรชข้อมูล">⟳</button>
+            <button id="install-app-button" class="install-app-button" type="button" hidden aria-label="ติดตั้ง CGNForce AI FinallyCore"><span aria-hidden="true">⇩</span> ติดตั้งแอป</button>
             <button id="header-connect" class="user-chip"><span class="avatar small">CG</span><span id="auth-label">เชื่อมต่อ API</span><span class="chevron">⌄</span></button>
           </div>
         </header>
