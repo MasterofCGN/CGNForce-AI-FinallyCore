@@ -230,3 +230,27 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .cloud-health-pill.is-offline { color:#ff9baf; background:rgba(255,91,125,.1); border:1px solid rgba(255,91,125,.2); }
 @media(max-width:760px) { .monitor-cloud-panel { padding:14px; } .cloud-health-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:390px) { .cloud-health-grid { grid-template-columns:1fr; } }
+
+
+/* Central Operations 10-in-1 telemetry */
+.monitor-ops-panel { padding:20px; margin:18px 0; }
+.ops-metric-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:10px; }
+.ops-metric-card { position:relative; display:grid; gap:7px; min-width:0; padding:13px; border:1px solid var(--cgn-border); border-radius:11px; background:rgba(7,12,29,.72); }
+.ops-metric-label { color:var(--cgn-muted); font-size:10px; font-weight:800; letter-spacing:.09em; }
+.ops-metric-value { color:var(--cgn-text); font-size:clamp(16px,1.6vw,22px); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.ops-metric-card small { color:var(--cgn-muted); font-size:10px; line-height:1.45; }
+.ops-state-dot { position:absolute; top:14px; right:14px; width:7px; height:7px; border-radius:50%; background:var(--cgn-muted); }
+.ops-state-dot.good { background:#55e6ae; box-shadow:0 0 10px rgba(85,230,174,.4); }
+.ops-state-dot.warn { background:#ffc66d; box-shadow:0 0 10px rgba(255,198,109,.35); }
+.ops-state-dot.bad { background:#ff718d; box-shadow:0 0 10px rgba(255,113,141,.4); }
+.ops-alerts { display:grid; gap:8px; margin-top:16px; padding:13px; border:1px solid var(--cgn-border); border-radius:11px; }
+.ops-alerts>strong { color:var(--cgn-text); font-size:12px; }
+.ops-alerts>span { color:var(--cgn-muted); font-size:11px; }
+.ops-alert-item { display:flex; align-items:flex-start; gap:9px; padding:8px 10px; border-radius:8px; background:rgba(130,145,170,.07); font-size:11px; }
+.ops-alert-item b { flex:0 0 70px; font-size:9px; letter-spacing:.08em; }
+.ops-alert-item span { color:var(--cgn-text); overflow-wrap:anywhere; }
+.ops-alert-item.critical b { color:#ff718d; }
+.ops-alert-item.warning b { color:#ffc66d; }
+.ops-alert-item.info b { color:var(--cgn-cyan); }
+@media(max-width:760px) { .monitor-ops-panel { padding:14px; } .ops-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:390px) { .ops-metric-grid { grid-template-columns:1fr; } }
