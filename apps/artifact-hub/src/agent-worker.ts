@@ -33,7 +33,7 @@ async function claimNextRun(): Promise<QueuedAgentRun | null> {
   try {
     await client.query("BEGIN");
     const expired = await client.query(
-      "UPDATE ai_agent_runs SET status='dead_letter',lease_until=NULL,error_message=COALESCE(error_message,'Worker lease expired after maximum attempts'),completed_at=now(),updated_at=now() WHERE status='running' AND lease_until < now() AND attempts >= max_attempts RETURNING id,workforce_run_id"
+      "UPDATE ai_agent_runs SET status='dead_letter',lease_until=NULL,error_message=COALESCE(error_message,'Worker lease expired after maximum attempts'),completed_at=now(),updated_at=now() WHERE status='running' AND lease_until < now() AND attempts >= max_attempts RETURNING id,workforce_run_id,requested_by,agent_slug,step_index"
     );
     const failedGroups = [...new Set(expired.rows.map((row: { workforce_run_id: string | null }) => row.workforce_run_id).filter((id: string | null): id is string => Boolean(id)))];
     for (const workforceRunId of failedGroups) {
@@ -41,10 +41,17 @@ async function claimNextRun(): Promise<QueuedAgentRun | null> {
         "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='A preceding specialist step exhausted its retry budget',updated_at=now() WHERE workforce_run_id=$1 AND status='queued'",
         [workforceRunId]
       );
-      await client.query(
-        "UPDATE ai_workforce_runs SET status='failed',completed_at=now(),updated_at=now() WHERE id=$1 AND status IN ('queued','running')",
+      const parent = await client.query(
+        "UPDATE ai_workforce_runs SET status='failed',completed_at=now(),updated_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING requested_by",
         [workforceRunId]
       );
+      const failedRun = expired.rows.find((row: { workforce_run_id: string | null }) => row.workforce_run_id === workforceRunId);
+      if (parent.rowCount && failedRun) {
+        await client.query(
+          "INSERT INTO user_notifications(user_id,category,title,message,metadata) VALUES($1,'error',$2,$3,$4::jsonb)",
+          [failedRun.requested_by, "AI Workforce run failed", "A worker lease expired after the retry limit; remaining steps were cancelled.", JSON.stringify({ workforce_run_id: workforceRunId, agent_slug: failedRun.agent_slug, step_index: failedRun.step_index, final_status: "dead_letter" })]
+        );
+      }
     }
 
     const claimed = await client.query<QueuedAgentRun>(
