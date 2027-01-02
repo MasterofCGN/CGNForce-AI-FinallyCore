@@ -289,7 +289,7 @@ export function createApp(options: AppOptions): FastifyInstance {
         if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) {
           throw new Error("Unsupported worker URL");
         }
-        target.pathname = target.pathname.replace(/\\/jobs\\/?$/, "/health");
+        target.pathname = target.pathname.replace(/\/jobs\/?$/, "/health");
         healthUrl = target;
       } catch {
         return { name, configured: true, healthy: false, status: "invalid_configuration" };
