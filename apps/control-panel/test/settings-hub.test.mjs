@@ -210,6 +210,6 @@ describe("priority aging and queue starvation telemetry", () => {
     expect(artifactHub).toContain("queued_over_15m");
     expect(artifactHub).toContain("oldest_queued_age_seconds");
     expect(javascript).toContain("runtime.queue?.queued_over_15m");
-    expect(javascript).toContain(' [queue.queued_over_15m ?? 0, "Queued >15m"]'.trim());
+    expect(javascript).toContain('[queue.queued_over_15m ?? 0, "Queued >15m"]');
   });
 });
