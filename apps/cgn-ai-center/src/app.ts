@@ -225,7 +225,7 @@ export function createApp(options: AppOptions): FastifyInstance {
     const timestamp = String(Date.now());
     const nonce = randomUUID();
     const bodyHash = createHash("sha256").update("").digest("hex");
-    const signedPayload = [timestamp, "GET", target.pathname + target.search, bodyHash, identity.id, identity.email, identity.role, nonce].join("\\n");
+    const signedPayload = [timestamp, "GET", target.pathname + target.search, bodyHash, identity.id, identity.email, identity.role, nonce].join("\n");
     const signature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
     try {
       const upstream = await fetch(target, {
