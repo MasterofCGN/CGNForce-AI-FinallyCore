@@ -128,7 +128,9 @@
     workforceRun: null,
     workforcePollTimer: null,
     workforceLoading: false,
-    settingsLoading: false
+    settingsLoading: false,
+    multiPhoneDevices: [],
+    multiPhoneBusy: false
   };
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -1086,18 +1088,94 @@
     }
   }
 
+  const MULTIPHONE_ENDPOINT_KEY = "cgn.multiphone.endpoint";
+  const MULTIPHONE_TOKEN_KEY = "cgn.multiphone.token";
+  function multiPhoneEndpoint() {
+    const raw = $("#multiphone-endpoint")?.value.trim() || localStorage.getItem(MULTIPHONE_ENDPOINT_KEY) || "http://127.0.0.1:3030";
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.username || url.password || url.search || url.hash) return "";
+      return url.origin;
+    } catch { return ""; }
+  }
+  async function multiPhoneRequest(path, options = {}) {
+    const endpoint = multiPhoneEndpoint();
+    const accessToken = sessionStorage.getItem(MULTIPHONE_TOKEN_KEY) || "";
+    if (!endpoint || accessToken.length < 32) throw new Error("กำหนด Local Agent URL และ Access Token ที่ถูกต้องก่อน");
+    const headers = new Headers(options.headers || {});
+    headers.set("authorization", "Bearer " + accessToken);
+    if (options.body) headers.set("content-type", "application/json");
+    const response = await fetch(endpoint + path, { ...options, headers, cache: "no-store", signal: AbortSignal.timeout(12000) });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || payload.error || "Local Agent request failed (" + response.status + ")");
+    return payload;
+  }
+  async function connectMultiPhone() {
+    const endpoint = multiPhoneEndpoint();
+    const accessToken = $("#multiphone-token").value.trim();
+    if (!endpoint || accessToken.length < 32) throw new Error("Agent ต้องเป็น localhost และ Token ต้องยาวอย่างน้อย 32 ตัวอักษร");
+    localStorage.setItem(MULTIPHONE_ENDPOINT_KEY, endpoint);
+    sessionStorage.setItem(MULTIPHONE_TOKEN_KEY, accessToken);
+    $("#multiphone-endpoint").value = endpoint;
+    $("#multiphone-token").value = "";
+    await refreshMultiPhoneDevices();
+  }
+  async function refreshMultiPhoneDevices() {
+    if (state.multiPhoneBusy) return;
+    state.multiPhoneBusy = true;
+    const status = $("#multiphone-status");
+    const container = $("#multiphone-devices");
+    try {
+      const healthResponse = await fetch(multiPhoneEndpoint() + "/health", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+      if (!healthResponse.ok) throw new Error("Local Agent health check failed (" + healthResponse.status + ")");
+      const health = await healthResponse.json();
+      if (!health.authenticated) throw new Error("Local Agent ยังไม่ได้ตั้งค่า Authentication");
+      const result = await multiPhoneRequest("/api/devices");
+      state.multiPhoneDevices = result.devices || [];
+      status.textContent = "CONNECTED · " + state.multiPhoneDevices.length + " DEVICE(S)";
+      $("#multiphone-summary").textContent = "ADB: " + (health.adbConfigured ? "Available" : "Missing") + " · scrcpy: " + (health.scrcpyConfigured ? "Available" : "Missing") + " · Active mirrors: " + health.activeMirrors;
+      container.replaceChildren();
+      if (!state.multiPhoneDevices.length) {
+        const empty = document.createElement("div"); empty.className = "empty-state"; empty.textContent = "ไม่พบอุปกรณ์ — ตรวจ USB debugging และ ADB authorization"; container.append(empty);
+      }
+      for (const device of state.multiPhoneDevices) {
+        const card = document.createElement("article"); card.className = "multiphone-device-card";
+        const title = document.createElement("h3"); title.textContent = device.model || device.serial;
+        const serial = document.createElement("code"); serial.textContent = device.serial;
+        const line = document.createElement("p"); line.textContent = "State: " + device.state + (device.product ? " · Product: " + device.product : "");
+        const actions = document.createElement("div"); actions.className = "multiphone-device-actions";
+        const mirror = document.createElement("button"); mirror.type = "button"; mirror.className = "secondary-button"; mirror.dataset.multiphoneMirror = device.serial; mirror.textContent = "เปิด Screen Mirror"; mirror.disabled = device.state !== "device" || !health.scrcpyConfigured;
+        const detail = document.createElement("button"); detail.type = "button"; detail.className = "text-button"; detail.dataset.multiphoneDetail = device.serial; detail.textContent = "Device details"; detail.disabled = device.state !== "device";
+        actions.append(mirror, detail); card.append(title, serial, line, actions); container.append(card);
+      }
+    } catch (error) {
+      status.textContent = "DISCONNECTED"; $("#multiphone-summary").textContent = error.message || "เชื่อมต่อ Local Agent ไม่สำเร็จ";
+      container.replaceChildren(); const empty = document.createElement("div"); empty.className = "empty-state"; empty.textContent = "ตรวจ Agent, Token, ADB และ CORS allowlist"; container.append(empty); throw error;
+    } finally { state.multiPhoneBusy = false; }
+  }
+  async function toggleMultiPhoneMirror(serial, action) {
+    await multiPhoneRequest("/api/devices/" + encodeURIComponent(serial) + "/mirror", { method: "POST", body: JSON.stringify({ action }) });
+    showToast(action === "start" ? "ส่งคำสั่งเปิด Screen Mirror แล้ว" : "ส่งคำสั่งปิด Screen Mirror แล้ว");
+    await refreshMultiPhoneDevices();
+  }
+  async function showMultiPhoneDetails(serial) {
+    const detail = await multiPhoneRequest("/api/devices/" + encodeURIComponent(serial));
+    showToast([detail.manufacturer, detail.model, "Android " + detail.androidVersion, "SDK " + detail.sdk, "Battery " + detail.batteryPercent + "%"].filter(Boolean).join(" · "));
+  }
+
   function navigate(page) {
     state.currentPage = page;
     $$(".page-section").forEach((section) => section.classList.toggle("active", section.id === `page-${page}`));
     $$(".main-nav .nav-item, .module-nav .nav-item, .help-link").forEach((button) => {
       button.classList.toggle("active", button.dataset.page === page);
     });
-    const labels = { programs: "ศูนย์รวมโปรแกรม", overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", settings: "Settings & Connections" };
+    const labels = { programs: "ศูนย์รวมโปรแกรม", overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", devices: "MultiPhone Manager", settings: "Settings & Connections" };
     $("#breadcrumb-current").textContent = labels[page] || page;
     if (page === "projects" && token()) loadProjects().catch((error) => showToast(error.message, "error"));
     if (page === "jobs" && token()) loadJobs().catch((error) => showToast(error.message, "error"));
     if (page === "workforce") { void loadWorkforce(); void loadMirinStatus(); }
     if (page === "settings") void loadSettings();
+    if (page === "devices") { $("#multiphone-endpoint").value = localStorage.getItem(MULTIPHONE_ENDPOINT_KEY) || "http://127.0.0.1:3030"; if (sessionStorage.getItem(MULTIPHONE_TOKEN_KEY)) void refreshMultiPhoneDevices().catch(() => {}); }
   }
 
   async function loadSettings() {
@@ -1480,6 +1558,14 @@
           updateConnectionProgress();
         });
       }
+      if (event.target.closest("#multiphone-connect")) void connectMultiPhone().catch((error) => showToast(error.message, "error"));
+      if (event.target.closest("#multiphone-refresh")) void refreshMultiPhoneDevices().catch((error) => showToast(error.message, "error"));
+      if (event.target.closest("#multiphone-disconnect")) { sessionStorage.removeItem(MULTIPHONE_TOKEN_KEY); state.multiPhoneDevices = []; $("#multiphone-status").textContent = "DISCONNECTED"; $("#multiphone-summary").textContent = "ตัดการเชื่อมต่อแล้ว"; $("#multiphone-devices").replaceChildren(); }
+      const mirrorButton = event.target.closest("[data-multiphone-mirror]");
+      if (mirrorButton) { const serial = mirrorButton.dataset.multiphoneMirror; void toggleMultiPhoneMirror(serial, mirrorButton.dataset.action || "start").catch((error) => showToast(error.message, "error")); }
+      const detailButton = event.target.closest("[data-multiphone-detail]");
+      if (detailButton) void showMultiPhoneDetails(detailButton.dataset.multiphoneDetail).catch((error) => showToast(error.message, "error"));
+
       if (event.target.closest("#settings-refresh-button")) void loadSettings();
       if (event.target.closest("#check-updates-button")) void checkForUpdates();
       if (event.target.closest("#install-update-button")) void openUpdateUrl(latestUpdateUrl).catch((error) => showToast(error.message || "เปิดหน้าดาวน์โหลดไม่สำเร็จ", "error"));
