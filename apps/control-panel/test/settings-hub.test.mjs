@@ -48,3 +48,17 @@ describe("Control Panel Settings & Connections hub", () => {
     expect(stylesheet).toContain("@media (max-width: 900px)");
   });
 });
+
+
+describe("AI Workforce bulk activation control", () => {
+  it("renders the guarded activation action for authorized administrators", () => {
+    expect(html).toContain('id="workforce-enable-all"');
+    expect(javascript).toContain('!state.workforceIdentity.can_manage');
+    expect(javascript).toContain('window.confirm("เปิดใช้งาน Specialist ทั้งหมด');
+  });
+
+  it("calls the server-side guarded activation endpoint and refreshes registry state", () => {
+    expect(javascript).toContain('/api/v1/agents/enable-all-approved');
+    expect(javascript).toContain('await loadWorkforce()');
+  });
+});
