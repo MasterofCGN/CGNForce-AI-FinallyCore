@@ -98,7 +98,7 @@
     { slug: "cgnflow-auto-gen", name: "CGNFlow Auto Gen", group: "Media workflow", description: "สร้างวิดีโอแนวตั้งและงาน film studio", steps: ["AI Scripting", "Scene Gen", "Vertical Render"], path: "workers/cgnflow-auto-gen" },
     { slug: "cgnmeta-auto-bot", name: "CGNMeta Auto Bot", group: "Affiliate workflow", description: "โครง worker สำหรับ affiliate publishing", steps: ["Commission", "Social post", "Product linking"], path: "workers/cgnmeta-auto-bot" },
     { slug: "cgnreel-auto-bot", name: "CGNReel Auto Bot", group: "Media workflow", description: "สร้าง short-form reel และวิดีโอแนวตั้ง", steps: ["Create video", "Cut & effects", "Batch reel"], path: "workers/cgnreel-auto-bot" },
-    { slug: "cgn-multiphone-manager", name: "CGN Multiphone Manager", group: "Device workflow", description: "จัดการหลายอุปกรณ์และ screen mirroring", steps: ["Device manager", "Screen mirror", "Screen mirror"], path: null },
+    { slug: "cgn-multiphone-manager", name: "CGN Multiphone Manager", group: "Device workflow", description: "Local Android device inventory ผ่าน ADB พร้อมอ่านรุ่น ระบบปฏิบัติการ และแบตเตอรี่; screen mirroring ต้องใช้ scrcpy แยก", steps: ["ADB device discovery", "Device status & battery", "Authorized screen mirror (scrcpy separate)"], path: "apps/multiphone-manager" },
     { slug: "cgnpettransform", name: "CGN PetTransform", group: "Media workflow", description: "แนวคิด workflow สำหรับตัดต่อและแปลงคลิป", steps: ["Media transform", "Clip transform", "Auto clip cutting"], path: null },
     { slug: "ai-image-studio", name: "AI Image Studio", group: "Image workflow", description: "แนวคิด workflow สำหรับสร้างและปรับภาพอาหาร", steps: ["Select", "AI generation", "Culinary rendering"], path: null }
   ];
