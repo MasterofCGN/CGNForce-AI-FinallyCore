@@ -152,3 +152,36 @@ describe("Command Deck to Artifact Hub identity bridge", () => {
     }
   });
 });
+
+
+describe("AI Workforce bulk activation proxy", () => {
+  it("forwards the owner/admin activation route through the signed internal bridge", async () => {
+    let capturedUrl = "";
+    let capturedInit: RequestInit | undefined;
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      capturedUrl = String(input);
+      capturedInit = init;
+      return new Response(JSON.stringify({ status: "enabled", enabled_count: 19 }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    }));
+    const app = buildApp();
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/agents/enable-all-approved",
+        headers: { authorization: "Bearer supabase-access-token" },
+        payload: {}
+      });
+      expect(response.statusCode).toBe(200);
+      expect(capturedUrl).toBe("http://artifact-hub:3001/api/agents/enable-all-approved");
+      const headers = capturedInit?.headers as Record<string, string>;
+      expect(headers["x-cgn-internal-role"]).toBe("admin");
+      expect(headers["x-cgn-internal-signature"]).toMatch(/^[0-9a-f]{64}$/);
+      expect(response.json()).toMatchObject({ status: "enabled", enabled_count: 19 });
+    } finally {
+      await app.close();
+    }
+  });
+});
