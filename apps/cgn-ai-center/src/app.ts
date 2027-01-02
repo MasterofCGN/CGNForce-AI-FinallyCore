@@ -625,7 +625,14 @@ export function createApp(options: AppOptions): FastifyInstance {
       const projectRelation = current.projects;
       const projectSlug = Array.isArray(projectRelation) ? projectRelation[0]?.slug : projectRelation?.slug;
       if (!projectSlug) return reply.code(409).send({ error: "Job project is unavailable; retry is blocked" });
-      const nextRetryCount = Number(current.retry_count || 0) + 1;
+      const previousRetryCount = Number(current.retry_count || 0);
+      if (!Number.isInteger(previousRetryCount) || previousRetryCount < 0) {
+        return reply.code(409).send({ error: "Job retry metadata is invalid; manual database review is required" });
+      }
+      if (previousRetryCount >= 10) {
+        return reply.code(409).send({ error: "Manual retry limit reached (10); inspect the job before further action" });
+      }
+      const nextRetryCount = previousRetryCount + 1;
       const { data: queued, error: updateError } = await options.supabase
         .from("jobs")
         .update({ status: "queued", retry_count: nextRetryCount, error_message: null, result: null })
