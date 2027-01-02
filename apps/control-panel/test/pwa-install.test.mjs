@@ -9,15 +9,23 @@ const stylesheet = readFileSync(new URL("../public/control-panel.css", import.me
 const moduleCatalog = readFileSync(new URL("../public/control-panel.js", import.meta.url), "utf8");
 
 describe("CGNForce installable Command Deck", () => {
-  it("declares a standalone Thai PWA with the official CGNForce icon", () => {
+  it("declares a standalone Thai PWA with branded PNG and SVG icons", () => {
     expect(html).toContain('rel="manifest" href="./manifest.webmanifest"');
     expect(html).toContain('id="install-app-button"');
     expect(manifest.name).toBe("CGNForce AI FinallyCore");
     expect(manifest.lang).toBe("th");
     expect(manifest.display).toBe("standalone");
-    expect(manifest.icons[0].src).toBe("./cgnforce-mark.svg");
-    expect(manifest.icons[0].sizes).toBe("any");
-    expect(manifest.icons[0].purpose).toContain("maskable");
+
+    const pngIcon = manifest.icons.find((icon) => icon.src === "./cgnforce-icon-256.png");
+    const svgIcon = manifest.icons.find((icon) => icon.src === "./cgnforce-mark.svg");
+    expect(pngIcon).toBeDefined();
+    expect(pngIcon.sizes).toBe("256x256");
+    expect(pngIcon.type).toBe("image/png");
+    expect(pngIcon.purpose).toBe("any");
+    expect(svgIcon).toBeDefined();
+    expect(svgIcon.sizes).toBe("any");
+    expect(svgIcon.type).toBe("image/svg+xml");
+    expect(svgIcon.purpose).toContain("maskable");
   });
 
   it("wires native install prompt and registers service worker on secure origins", () => {
