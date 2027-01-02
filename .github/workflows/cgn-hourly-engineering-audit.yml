@@ -3,6 +3,11 @@ name: CGN Hourly Engineering Audit
 on:
   push:
     branches: [main]
+  pull_request:
+    paths:
+      - ".github/workflows/cgn-hourly-engineering-audit.yml"
+      - "docker-compose.yml"
+      - ".env.example"
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
@@ -52,7 +57,7 @@ jobs:
             value="$(openssl rand -hex 32)"
             sed -i "s|^${key}=.*|${key}=${value}|" .env
           }
-          for key in ARTIFACT_DB_PASSWORD ARTIFACT_JWT_SECRET ARTIFACT_ADMIN_PASSWORD CGN_INTERNAL_AUTH_SECRET N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY N8N_BASIC_AUTH_PASSWORD CGN_WEBHOOK_SECRET; do
+          for key in ARTIFACT_DB_PASSWORD ARTIFACT_JWT_SECRET ARTIFACT_ADMIN_PASSWORD CGN_INTERNAL_AUTH_SECRET CGN_TOOL_BROKER_SECRET N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY N8N_BASIC_AUTH_PASSWORD CGN_WEBHOOK_SECRET; do
             set_secret "$key"
           done
 
@@ -176,7 +181,7 @@ jobs:
 
       - name: Stop smoke-test services
         if: always()
-        run: docker compose --env-file .env.example down --volumes --remove-orphans
+        run: docker compose --env-file .env down --volumes --remove-orphans
 
   report:
     name: Publish audit report
