@@ -41,6 +41,8 @@ services:
       AI_PROVIDER_FALLBACK_MODEL: ${AI_PROVIDER_FALLBACK_MODEL:-}
       AI_PROVIDER_FALLBACK_DATA_APPROVED: ${AI_PROVIDER_FALLBACK_DATA_APPROVED:-false}
       AEGIS_PRIME_SHARED_SECRET: ${AEGIS_PRIME_SHARED_SECRET:-}
+      CGN_TOOL_BROKER_URL: http://tool-broker:8090
+      CGN_TOOL_BROKER_SECRET: ${CGN_TOOL_BROKER_SECRET:?Set CGN_TOOL_BROKER_SECRET in .env}
       AI_AGENT_DAILY_RUN_LIMIT: ${AI_AGENT_DAILY_RUN_LIMIT:-50}
       AI_AGENT_TIMEOUT_MS: ${AI_AGENT_TIMEOUT_MS:-90000}
       AI_AGENT_MAX_OUTPUT_TOKENS: ${AI_AGENT_MAX_OUTPUT_TOKENS:-3000}
@@ -61,6 +63,8 @@ services:
       start_period: 20s
     depends_on:
       artifact-db:
+        condition: service_healthy
+      tool-broker:
         condition: service_healthy
     restart: unless-stopped
 
@@ -235,6 +239,31 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  tool-broker:
+    build:
+      context: .
+      dockerfile: apps/tool-broker/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 8090
+      CGN_TOOL_BROKER_SECRET: ${CGN_TOOL_BROKER_SECRET:?Set CGN_TOOL_BROKER_SECRET in .env}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 32
+    mem_limit: 128m
+    cpus: 0.50
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
     restart: unless-stopped
 
   n8n:
