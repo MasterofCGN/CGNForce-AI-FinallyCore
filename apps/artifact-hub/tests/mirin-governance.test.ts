@@ -1,5 +1,6 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { assessMirinAction, assessMirinReleaseGate } from "../src/mirin-governance.js";
+import { assessMirinAction, assessMirinReleaseGate, createMirinReleaseDigest, verifyAegisAttestation } from "../src/mirin-governance.js";
 
 describe("MIRIN v2 governance policy", () => {
   it("allows read-only planning at L1", () => {
@@ -60,5 +61,47 @@ describe("MIRIN v2 governance policy", () => {
   it("blocks a rejected or conditional AEGIS decision", () => {
     const result = assessMirinReleaseGate({ buildPassed: true, testsPassed: true, securityReviewed: true, evidenceDigests: ["a".repeat(64)], aegisDecision: "CONDITIONAL" });
     expect(result.status).toBe("BLOCKED");
+  });
+});
+
+describe("AEGIS PRIME independent release attestation", () => {
+  const secret = "aegis-prime-shared-secret-for-tests-2027";
+  const evidence = {
+    buildPassed: true,
+    testsPassed: true,
+    securityReviewed: true,
+    evidenceDigests: ["a".repeat(64), "b".repeat(64)],
+    releaseCommit: "c".repeat(40),
+    ciRunId: "53234590799"
+  };
+
+  it("binds release evidence to an immutable commit, CI run and digest set", () => {
+    const digest = createMirinReleaseDigest(evidence);
+    expect(digest).toMatch(/^[a-f0-9]{64}$/);
+    expect(createMirinReleaseDigest({ ...evidence, ciRunId: "53234590798" })).not.toBe(digest);
+    expect(createMirinReleaseDigest({ ...evidence, releaseCommit: "d".repeat(40) })).not.toBe(digest);
+  });
+
+  it("verifies a signed, fresh AEGIS attestation for the exact release digest", () => {
+    const digest = createMirinReleaseDigest(evidence);
+    const issuedAt = new Date().toISOString();
+    const reviewerId = "aegis-prime/release-reviewer";
+    const decision = "PASS" as const;
+    const signature = createHmac("sha256", secret).update([digest, decision, reviewerId, issuedAt].join("\n")).digest("hex");
+    expect(verifyAegisAttestation({ releaseDigest: digest, decision, reviewerId, issuedAt, signature }, digest, secret)).toEqual({ verified: true, decision: "PASS", reviewerId });
+  });
+
+  it("rejects missing secrets, changed digests, tampered signatures and stale attestations", () => {
+    const digest = createMirinReleaseDigest(evidence);
+    const issuedAt = new Date().toISOString();
+    const reviewerId = "aegis-prime/release-reviewer";
+    const signature = createHmac("sha256", secret).update([digest, "PASS", reviewerId, issuedAt].join("\n")).digest("hex");
+    const attestation = { releaseDigest: digest, decision: "PASS" as const, reviewerId, issuedAt, signature };
+    expect(verifyAegisAttestation(attestation, digest, "").reason).toBe("aegis_shared_secret_missing");
+    expect(verifyAegisAttestation(attestation, "f".repeat(64), secret).reason).toBe("release_digest_mismatch");
+    expect(verifyAegisAttestation({ ...attestation, signature: "0".repeat(64) }, digest, secret).reason).toBe("attestation_signature_invalid");
+    const stale = new Date(Date.now() - 16 * 60_000).toISOString();
+    const staleSignature = createHmac("sha256", secret).update([digest, "PASS", reviewerId, stale].join("\n")).digest("hex");
+    expect(verifyAegisAttestation({ ...attestation, issuedAt: stale, signature: staleSignature }, digest, secret).reason).toBe("attestation_expired_or_not_yet_valid");
   });
 });
