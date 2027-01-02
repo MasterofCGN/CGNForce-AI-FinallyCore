@@ -177,3 +177,8 @@ Workforce submissions accept an integer `priority` from 0 to 100 (default 50). T
 ## AI Provider failover
 
 The Artifact Hub specialist runtime supports one explicitly configured fallback provider. Configure `AI_PROVIDER_FALLBACK_BASE_URL`, `AI_PROVIDER_FALLBACK_API_KEY` and `AI_PROVIDER_FALLBACK_MODEL` together, then set `AI_PROVIDER_FALLBACK_DATA_APPROVED=true` only after separately reviewing and approving the same task/context data for that provider. Fallback is attempted only for retryable primary failures (network/timeouts, HTTP 408/409/425/429 and 5xx); validation, authentication/configuration and malformed-response errors do not trigger failover. The fallback is not a silent provider substitution: its returned model and usage are recorded with the run. Both providers must be HTTPS in production, credentials remain server-side, and no fallback is configured by default.
+
+
+## AEGIS PRIME independent release attestation
+
+The MIRIN release-gate endpoint does not trust a client-supplied AEGIS decision. It binds build/test/security declarations, evidence digests, the Git commit SHA and CI run ID into one SHA-256 release digest. AEGIS PRIME must sign that exact digest with the server-only `AEGIS_PRIME_SHARED_SECRET` using HMAC-SHA256 over `releaseDigest\ndecision\nreviewerId\nissuedAt`. Attestations expire after 15 minutes, with at most 60 seconds of future clock skew. Missing attestations leave the release `UNVERIFIED`; invalid signatures are rejected. The shared secret belongs only to the independent AEGIS evaluator and Artifact Hub server, never the Control Deck, APK or EXE.
