@@ -1375,19 +1375,19 @@ app.post(
   "/api/media/upload/:uploadId",
   express.raw({
     type: "application/octet-stream",
-    limit: "25mb",
+    limit: "100mb",
     verify: (req, _res, body) => { (req as AuthReq).rawBody = Buffer.from(body); }
   }),
   auth,
   async (req: AuthReq, res) => {
     const uploadId = String(req.params.uploadId);
     if (!/^[0-9a-f-]{36}$/i.test(uploadId)) return res.status(400).json({ error: "Invalid upload identifier" });
-    if (!Buffer.isBuffer(req.body) || req.body.length < 100 || req.body.length > 25_000_000) {
-      return res.status(413).json({ error: "PNG upload must be between 100 bytes and 25 MB" });
+    if (!Buffer.isBuffer(req.body) || req.body.length < 100 || req.body.length > 100_000_000) {
+      return res.status(413).json({ error: "Media upload must be between 100 bytes and 100 MB" });
     }
-    if (req.body.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
-      return res.status(415).json({ error: "Only valid PNG images are accepted" });
-    }
+    const isPng = req.body.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+    const isMp4 = req.body.length >= 12 && req.body.subarray(4, 8).toString("ascii") === "ftyp";
+    if (!isPng && !isMp4) return res.status(415).json({ error: "Only valid PNG images or MP4 videos are accepted" });
     try {
       const configuredRoot = path.resolve(process.env.WORKER_MEDIA_DIR ?? "/data/media");
       await mkdir(configuredRoot, { recursive: true });
@@ -1396,14 +1396,17 @@ app.post(
       await mkdir(uploadDir, { recursive: true });
       const safeDir = await realpath(uploadDir);
       if (!safeDir.startsWith(root + path.sep)) return res.status(400).json({ error: "Invalid upload destination" });
-      const target = path.join(safeDir, "source.png");
+      const extension = isPng ? "png" : "mp4";
+      const contentType = isPng ? "image/png" : "video/mp4";
+      const target = path.join(safeDir, "source." + extension);
       await writeFile(target, req.body, { flag: "wx" });
       return res.status(201).json({
         upload_id: uploadId,
-        source_media_path: uploadId + "/source.png",
-        media_url: "/api/v1/media/" + uploadId + "/source.png",
+        source_media_path: isPng ? uploadId + "/source.png" : undefined,
+        source_video_path: isMp4 ? uploadId + "/source.mp4" : undefined,
+        media_url: "/api/v1/media/" + uploadId + "/source." + extension,
         size_bytes: req.body.length,
-        content_type: "image/png"
+        content_type: contentType
       });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "EEXIST") return res.status(409).json({ error: "Upload identifier already exists" });
