@@ -430,7 +430,7 @@ app.post("/api/tools/execute", auth, roles("owner", "admin", "editor"), async (r
   try {
     response = await fetch(brokerUrl + "/v1/tools/execute", {
       method: "POST",
-      headers: { authorization: "Bearer " + brokerSecret, "content-type": "application/json" },
+      headers: { authorization: "Bearer " + brokerSecret, "content-type": "application/json", "x-cgn-caller-id": req.user!.id },
       body: JSON.stringify(parsed.data),
       signal: AbortSignal.timeout(6000)
     });
