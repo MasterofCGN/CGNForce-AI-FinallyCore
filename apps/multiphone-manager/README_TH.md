@@ -11,8 +11,9 @@
 
 ## ติดตั้งและเปิดใช้บน Windows
 1. ติดตั้ง Android SDK Platform Tools จากเว็บไซต์ Android Developers และเพิ่มโฟลเดอร์ platform-tools ใน PATH
-2. เปิด USB debugging บนอุปกรณ์ที่ผู้ใช้เป็นเจ้าของ และกดยอมรับ RSA prompt บนจออุปกรณ์
-3. ตั้งค่า PowerShell:
+2. ติดตั้ง scrcpy ด้วย `winget install --id Genymobile.scrcpy -e` หรือกำหนด `SCRCPY_PATH` ให้ชี้ไปยัง executable
+3. เปิด USB debugging บนอุปกรณ์ที่ผู้ใช้เป็นเจ้าของ และกดยอมรับ RSA prompt บนจออุปกรณ์
+4. ตั้งค่า PowerShell:
 
 ```powershell
 $bytes = New-Object byte[] 48
@@ -24,8 +25,8 @@ $env:MULTIPHONE_PORT = "3030"
 npm run start --workspace @cgn/multiphone-manager
 ```
 
-4. ตรวจอุปกรณ์ด้วย `adb devices -l`
-5. เรียก API โดยส่ง `Authorization: Bearer <token>` ไปที่ `http://127.0.0.1:3030/api/devices`
+5. ตรวจอุปกรณ์ด้วย `adb devices -l`
+6. เรียก API โดยส่ง `Authorization: Bearer <token>` ไปที่ `http://127.0.0.1:3030/api/devices`
 
 ## API
 - `GET /health` — health check ไม่แสดง token พร้อมสถานะ ADB/scrcpy และจำนวน mirror
