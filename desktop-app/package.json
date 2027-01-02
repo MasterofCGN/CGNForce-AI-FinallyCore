@@ -6,7 +6,7 @@
   "main": "main.cjs",
   "scripts": {
     "dist": "electron-builder --win nsis --publish never",
-    "test": "node --test test/*.test.cjs"
+    "test": "node --test test/proxy.node.cjs"
   },
   "devDependencies": {
     "electron": "^35.0.0",
