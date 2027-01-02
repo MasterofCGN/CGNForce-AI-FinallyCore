@@ -757,6 +757,7 @@ const workforceRunRequestSchema = z.object({
   context: z.record(z.string(), z.unknown()).default({}),
   tags: z.array(z.string().trim().min(1).max(80)).max(24).default([]),
   max_agents: z.number().int().min(1).max(5).default(4),
+  priority: z.number().int().min(0).max(100).default(50),
   idempotency_key: z.string().min(8).max(160).regex(/^[a-zA-Z0-9._:-]+$/)
 });
 
@@ -1041,7 +1042,8 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
       task,
       context,
       tags: parsed.data.tags,
-      max_agents: parsed.data.max_agents
+      max_agents: parsed.data.max_agents,
+      priority: parsed.data.priority
     }))
     .digest("hex");
 
@@ -1112,8 +1114,8 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
     }
 
     const parent = await client.query(
-      "INSERT INTO ai_workforce_runs(requested_by,idempotency_key,request_hash,task,context,requested_tags,planned_agents,status) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,'queued') RETURNING id,status,planned_agents",
-      [req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context), parsed.data.tags, sequentialPlan.length]
+      "INSERT INTO ai_workforce_runs(requested_by,idempotency_key,request_hash,task,context,requested_tags,planned_agents,priority,status) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,'queued') RETURNING id,status,planned_agents,priority",
+      [req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context), parsed.data.tags, sequentialPlan.length, parsed.data.priority]
     );
     const workforceRunId = parent.rows[0].id as string;
     let previousRunId: string | null = null;
@@ -1125,14 +1127,14 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
         .update(JSON.stringify({ workforce_run_id: workforceRunId, agent_slug: specialist.slug, step_index: step.stepIndex, task }))
         .digest("hex");
       const child = await client.query(
-        "INSERT INTO ai_agent_runs(workforce_run_id,step_index,depends_on_run_id,agent_slug,requested_by,idempotency_key,request_hash,task,context,status,max_attempts) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,'queued',3) RETURNING id,agent_slug,step_index,depends_on_run_id",
+        "INSERT INTO ai_agent_runs(workforce_run_id,step_index,depends_on_run_id,agent_slug,requested_by,idempotency_key,request_hash,task,context,priority,status,max_attempts) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,'queued',3) RETURNING id,agent_slug,step_index,depends_on_run_id",
         [workforceRunId, step.stepIndex, previousRunId, specialist.slug, req.user!.id, stepKey, stepHash, task, JSON.stringify({
           ...context,
           workforce_run_id: workforceRunId,
           requested_tags: parsed.data.tags,
           specialist_step: step.stepIndex + 1,
           specialist_count: sequentialPlan.length
-        })]
+        }), parsed.data.priority]
       );
       previousRunId = child.rows[0].id as string;
     }
