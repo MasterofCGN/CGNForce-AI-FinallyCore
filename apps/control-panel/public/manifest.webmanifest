@@ -12,8 +12,8 @@
     "minimal-ui"
   ],
   "orientation": "any",
-  "background_color": "#020817",
-  "theme_color": "#020817",
+  "background_color": "#050611",
+  "theme_color": "#050611",
   "categories": [
     "productivity",
     "utilities"
@@ -24,12 +24,6 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
-    },
-    {
-      "src": "./cgnforce-icon-256.png",
-      "sizes": "256x256",
-      "type": "image/png",
-      "purpose": "any"
     }
   ]
 }
