@@ -71,7 +71,14 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   if (!rateAllowed(req.socket.remoteAddress || "unknown")) return json(res, 429, { error: "rate_limited" });
   const url = new URL(req.url || "/", `http://${host}:${port}`);
-  if (req.method === "GET" && url.pathname === "/health") return json(res, 200, { status: "ok", service: "multiphone-manager", adbConfigured: Boolean(adbPath), scrcpyConfigured: Boolean(scrcpyPath), activeMirrors: mirrors.size, authenticated: Boolean(token) });
+  if (req.method === "GET" && url.pathname === "/health") {
+    let scrcpyConfigured = false;
+    try {
+      await execFileAsync(scrcpyPath, ["--version"], { timeout: 2_000, maxBuffer: 64 * 1024, windowsHide: true });
+      scrcpyConfigured = true;
+    } catch { scrcpyConfigured = false; }
+    return json(res, 200, { status: "ok", service: "multiphone-manager", adbConfigured: Boolean(adbPath), scrcpyConfigured, activeMirrors: mirrors.size, authenticated: Boolean(token) });
+  }
   if (!authorized(req)) return json(res, 401, { error: "unauthorized" });
   try {
     if (req.method === "GET" && url.pathname === "/api/devices") {
