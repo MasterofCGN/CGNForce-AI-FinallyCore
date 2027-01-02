@@ -7,6 +7,8 @@ const stylesheet = readFileSync(new URL("../public/control-panel.css", import.me
 const artifactHub = readFileSync(new URL("../../artifact-hub/src/server.ts", import.meta.url), "utf8");
 const compose = readFileSync(new URL("../../../docker-compose.yml", import.meta.url), "utf8");
 const artifactWorker = readFileSync(new URL("../../artifact-hub/src/agent-worker.ts", import.meta.url), "utf8");
+const backupScript = readFileSync(new URL("../../../scripts/backup-cgn.ps1", import.meta.url), "utf8");
+const restoreScript = readFileSync(new URL("../../../scripts/restore-cgn.ps1", import.meta.url), "utf8");
 
 describe("Control Panel Settings & Connections hub", () => {
   it("registers Settings as the final primary navigation destination", () => {
@@ -257,5 +259,26 @@ describe("container secret wiring", () => {
     expect(artifactHubService).toContain("AI_PROVIDER_FALLBACK_MODEL:");
     expect(artifactHubService).toContain("AI_PROVIDER_FALLBACK_DATA_APPROVED:");
     expect(artifactHubService).toContain("AEGIS_PRIME_SHARED_SECRET:");
+  });
+});
+
+describe("backup and restore integrity contracts", () => {
+  it("writes a provenance manifest atomically and verifies both backup checksums", () => {
+    expect(backupScript).toContain("database_sha256");
+    expect(backupScript).toContain("n8n_sha256");
+    expect(backupScript).toContain("Move-Item -LiteralPath $manifestTempPath");
+    expect(backupScript).toContain("Backup manifest could not be verified after writing");
+    expect(backupScript).toContain("PostgreSQL backup checksum verification failed");
+    expect(backupScript).toContain("n8n backup checksum verification failed");
+  });
+
+  it("preflights restores, creates a safety backup and verifies restored services", () => {
+    expect(restoreScript).toContain("[switch]$ConfirmOverwrite");
+    expect(restoreScript).toContain("$SafetyBackupDestination");
+    expect(restoreScript).toContain("pg_restore --list");
+    expect(restoreScript).toContain("Creating a fresh safety backup before overwriting current data");
+    expect(restoreScript).toContain("to_regclass('public.baemoo_conversations')");
+    expect(restoreScript).toContain("n8n-data.tar.gz");
+    expect(restoreScript).toContain("/healthz");
   });
 });
