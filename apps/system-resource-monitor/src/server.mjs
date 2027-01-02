@@ -7,6 +7,8 @@ const port = Number(process.env.CGN_MONITOR_PORT || 3031);
 const token = process.env.CGN_MONITOR_ACCESS_TOKEN || "";
 const diskPath = process.env.CGN_MONITOR_DISK_PATH || process.cwd();
 const allowedOrigins = new Set((process.env.CGN_MONITOR_ALLOWED_ORIGINS || "http://127.0.0.1:3000,http://localhost:3000,http://127.0.0.1:3031,http://localhost:3031").split(",").map((value) => value.trim()).filter(Boolean));
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("CGN_MONITOR_PORT must be an integer between 1 and 65535");
+if (allowedOrigins.size === 0) throw new Error("CGN_MONITOR_ALLOWED_ORIGINS must contain at least one origin");
 const rate = new Map();
 const maxRequests = 60;
 const windowMs = 60_000;
@@ -24,6 +26,10 @@ function rateAllowed(ip) {
   const now = Date.now();
   const current = rate.get(ip);
   if (!current || now - current.startedAt >= windowMs) {
+    if (rate.size >= 10_000) {
+      for (const [key, value] of rate) if (now - value.startedAt >= windowMs) rate.delete(key);
+      if (rate.size >= 10_000) rate.delete(rate.keys().next().value);
+    }
     rate.set(ip, { startedAt: now, count: 1 });
     return true;
   }
