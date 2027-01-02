@@ -139,12 +139,15 @@ jobs:
               image = source.resize((size, size), Image.Resampling.LANCZOS)
               image.save(target / "ic_launcher.png", optimize=True)
               image.save(target / "ic_launcher_round.png", optimize=True)
+          foreground = root / "drawable-nodpi"
+          foreground.mkdir(parents=True, exist_ok=True)
+          source.save(foreground / "cgnforce_launcher_foreground.png", optimize=True)
           adaptive = root / "mipmap-anydpi-v26"
           adaptive.mkdir(parents=True, exist_ok=True)
           icon_xml = """<?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
               <background android:drawable="@color/cgnforce_launcher_background" />
-              <foreground android:drawable="@mipmap/ic_launcher" />
+              <foreground android:drawable="@drawable/cgnforce_launcher_foreground" />
           </adaptive-icon>
           """
           (adaptive / "ic_launcher.xml").write_text(icon_xml, encoding="utf-8")
