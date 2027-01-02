@@ -1194,16 +1194,18 @@
     const file = event.currentTarget.files?.[0];
     const status = $("#job-source-image-status");
     if (!file) return;
-    if (file.type !== "image/png" || file.size < 100 || file.size > 25_000_000) {
-      status.textContent = "รองรับเฉพาะไฟล์ PNG ขนาด 100 bytes ถึง 25 MB";
+    const isImage = file.type === "image/png" && /\\.png$/i.test(file.name);
+    const isVideo = file.type === "video/mp4" && /\\.mp4$/i.test(file.name);
+    if ((!isImage && !isVideo) || file.size < 100 || file.size > 100_000_000) {
+      status.textContent = "รองรับไฟล์ PNG หรือ MP4 ขนาด 100 bytes ถึง 100 MB";
       status.className = "form-message error";
       event.currentTarget.value = "";
       return;
     }
     const input = event.currentTarget;
     const jobType = $("#job-type").value.trim();
-    if (jobType !== "ai_image.edit" && jobType !== "pet_transform.image") {
-      status.textContent = "เลือก Image Edit หรือ PetTransform ก่อนอัปโหลดภาพต้นฉบับ";
+    if ((isImage && jobType !== "ai_image.edit" && jobType !== "pet_transform.image") || (isVideo && jobType !== "cgnreel.render_reel")) {
+      status.textContent = "เลือกประเภทงานให้ตรงกับไฟล์: PNG สำหรับ Image Edit/PetTransform หรือ MP4 สำหรับ CGNReel";
       status.className = "form-message error";
       input.value = "";
       return;
@@ -1224,12 +1226,13 @@
         throw new Error("Payload ต้องเป็น JSON object ก่อนแนบภาพต้นฉบับ");
       }
       if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Payload ต้องเป็น JSON object");
-      payload.source_media_path = stored.source_media_path;
+      if (isImage) payload.source_media_path = stored.source_media_path;
+      if (isVideo) payload.source_video = stored.source_video_path;
       $("#job-payload").value = JSON.stringify(payload, null, 2);
       status.textContent = `อัปโหลดสำเร็จ · ${stored.size_bytes} bytes · แนบกับ Payload แล้ว`;
       status.className = "form-message success";
     } catch (error) {
-      status.textContent = error instanceof Error ? error.message : "อัปโหลดภาพไม่สำเร็จ";
+      status.textContent = error instanceof Error ? error.message : "อัปโหลดสื่อไม่สำเร็จ";
       status.className = "form-message error";
     } finally {
       input.disabled = false;
