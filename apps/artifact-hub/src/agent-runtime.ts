@@ -119,14 +119,14 @@ export function readAgentProviderConfig(
     if (fallbackApiKey.length < 20) throw new Error("AI_PROVIDER_FALLBACK_API_KEY is too short");
     if (fallbackModel.length > 160) throw new Error("AI_PROVIDER_FALLBACK_MODEL is too long");
     fallback = {
-      baseUrl: fallbackParsed.toString().replace(/\\/+$/, ""),
+      baseUrl: fallbackParsed.toString().replace(/\/+$/, ""),
       apiKey: fallbackApiKey,
       model: fallbackModel
     };
   }
 
   return {
-    baseUrl: parsed.toString().replace(/\\/+$/, ""),
+    baseUrl: parsed.toString().replace(/\/+$/, ""),
     apiKey,
     model,
     timeoutMs,
