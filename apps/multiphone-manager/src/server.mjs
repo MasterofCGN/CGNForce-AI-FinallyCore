@@ -34,7 +34,7 @@ async function adb(args, timeout = 10_000) {
   const { stdout } = await execFileAsync(adbPath, args, { timeout, maxBuffer: 1024 * 1024, windowsHide: true });
   return stdout.trim();
 }
-function parseDevices(output) {
+export function parseDevices(output) {
   return output.split(/\r?\n/).slice(1).filter(Boolean).map((line) => {
     const [serial, state, ...details] = line.trim().split(/\s+/);
     const attributes = Object.fromEntries(details.map((item) => { const index = item.indexOf(":"); return index > 0 ? [item.slice(0, index), item.slice(index + 1)] : [item, ""]; }));
