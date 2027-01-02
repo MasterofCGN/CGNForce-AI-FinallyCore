@@ -186,3 +186,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   .job-media-grid { grid-template-columns:1fr; }
   .job-media-card { padding:11px; }
 }
+
+/* MultiPhone Manager */
+.multiphone-connection { padding:20px; margin-bottom:18px; }
+.multiphone-connect-grid { display:grid; grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) auto; gap:14px; align-items:end; }
+.multiphone-field { display:grid; gap:7px; color:var(--cgn-muted); font-size:12px; }
+.multiphone-connect-actions,.multiphone-device-actions { display:flex; gap:9px; flex-wrap:wrap; }
+.multiphone-summary { color:var(--cgn-muted); font-size:12px; margin:12px 0; }
+.multiphone-device-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+.multiphone-device-card { display:grid; gap:10px; padding:18px; border:1px solid var(--cgn-border); border-radius:14px; background:rgba(7,12,29,.72); min-width:0; }
+.multiphone-device-card h3 { margin:0; color:var(--cgn-text); font-size:16px; }
+.multiphone-device-card code { overflow-wrap:anywhere; color:var(--cyan); font-size:11px; }
+.multiphone-device-card p { margin:0; color:var(--cgn-muted); font-size:12px; }
+@media(max-width:760px) { .multiphone-connect-grid { grid-template-columns:1fr; } .multiphone-connect-actions>* { flex:1; } .multiphone-connection { padding:14px; } }
