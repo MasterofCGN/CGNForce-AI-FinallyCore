@@ -1165,18 +1165,152 @@
   }
 
   async function refreshCloudServiceHealth() {
-    const grid = $("#cloud-health-grid"); const status = $("#cloud-health-status");
-    if (!token()) { status.textContent = "AUTH REQUIRED"; grid.replaceChildren(); const note = document.createElement("div"); note.className = "empty-state"; note.textContent = "ตั้งค่า API Access Token ใน Settings เพื่ออ่านสถานะ Cloud Workers"; grid.append(note); return; }
+    const grid = $("#cloud-health-grid");
+    const status = $("#cloud-health-status");
+    const opsGrid = $("#ops-metric-grid");
+    const opsStatus = $("#ops-health-status");
+    const alerts = $("#ops-alerts");
+    if (!token()) {
+      status.textContent = "AUTH REQUIRED";
+      opsStatus.textContent = "AUTH REQUIRED";
+      for (const target of [grid, opsGrid, alerts]) {
+        target.replaceChildren();
+        const note = document.createElement("div");
+        note.className = "empty-state";
+        note.textContent = "ตั้งค่า API Access Token เพื่ออ่านสถานะ Cloud และ AI Workforce";
+        target.append(note);
+      }
+      return;
+    }
     status.textContent = "CHECKING";
-    const [apiResult, workersResult] = await Promise.allSettled([api("/health"), api("/api/v1/workers/health")]);
-    grid.replaceChildren(); let healthy = 0; let total = 0;
-    const add = (name, stateText, ok, detail) => { total += 1; if (ok) healthy += 1; const card = document.createElement("article"); card.className = "cloud-health-card"; const heading = document.createElement("div"); heading.className = "cloud-health-heading"; const title = document.createElement("strong"); title.textContent = name; const state = document.createElement("span"); state.className = ok ? "cloud-health-pill is-online" : "cloud-health-pill is-offline"; state.textContent = stateText; heading.append(title, state); const note = document.createElement("small"); note.textContent = detail; card.append(heading, note); grid.append(card); };
-    if (apiResult.status === "fulfilled") { const value = apiResult.value; add("CGN AI Center API", value.status === "ok" ? "ONLINE" : "DEGRADED", value.status === "ok", "API health endpoint"); add("Supabase Database", value.database === "ok" ? "ONLINE" : "UNAVAILABLE", value.database === "ok", "Database connectivity via API health check"); }
-    else { add("CGN AI Center API", "UNREACHABLE", false, apiResult.reason?.message || "API request failed"); add("Supabase Database", "UNKNOWN", false, "Cannot verify database without API"); }
-    if (workersResult.status === "fulfilled") { const value = workersResult.value; for (const worker of value.workers || []) add(worker.name, worker.status.toUpperCase().replaceAll("_", " "), Boolean(worker.healthy), worker.configured ? (worker.http_status ? "HTTP " + worker.http_status : worker.status) : "Worker URL not configured"); }
-    else add("Domain Workers", "UNKNOWN", false, workersResult.reason?.message || "Worker health request failed");
+    opsStatus.textContent = "CHECKING";
+    const [apiResult, workersResult, workforceResult] = await Promise.allSettled([
+      api("/health"),
+      api("/api/v1/workers/health"),
+      api("/api/v1/workforce/status")
+    ]);
+    grid.replaceChildren();
+    let healthy = 0;
+    let total = 0;
+    const addCloud = (name, stateText, ok, detail) => {
+      total += 1;
+      if (ok) healthy += 1;
+      const card = document.createElement("article");
+      card.className = "cloud-health-card";
+      const heading = document.createElement("div");
+      heading.className = "cloud-health-heading";
+      const title = document.createElement("strong");
+      title.textContent = name;
+      const state = document.createElement("span");
+      state.className = ok ? "cloud-health-pill is-online" : "cloud-health-pill is-offline";
+      state.textContent = stateText;
+      heading.append(title, state);
+      const note = document.createElement("small");
+      note.textContent = detail;
+      card.append(heading, note);
+      grid.append(card);
+    };
+    if (apiResult.status === "fulfilled") {
+      const value = apiResult.value;
+      addCloud("CGN AI Center API", value.status === "ok" ? "ONLINE" : "DEGRADED", value.status === "ok", "Health endpoint");
+      addCloud("Supabase Database", value.database === "ok" ? "ONLINE" : "UNAVAILABLE", value.database === "ok", "Supabase projects query");
+    } else {
+      addCloud("CGN AI Center API", "UNREACHABLE", false, apiResult.reason?.message || "API request failed");
+      addCloud("Supabase Database", "UNKNOWN", false, "Cannot verify without API");
+    }
+    if (workersResult.status === "fulfilled") {
+      const value = workersResult.value;
+      for (const worker of value.workers || []) {
+        addCloud(worker.name, String(worker.status || "unknown").toUpperCase().replaceAll("_", " "), Boolean(worker.healthy), worker.configured ? (worker.http_status ? "HTTP " + worker.http_status : worker.status) : "Worker URL not configured");
+      }
+    } else {
+      addCloud("Domain Workers", "UNKNOWN", false, workersResult.reason?.message || "Worker health request failed");
+    }
     status.textContent = healthy + " / " + total + " HEALTHY";
+    opsGrid.replaceChildren();
+    const notices = [];
+    const addMetric = (labelText, value, note, stateName = "neutral") => {
+      const card = document.createElement("article");
+      card.className = "ops-metric-card";
+      const label = document.createElement("span");
+      label.className = "ops-metric-label";
+      label.textContent = labelText;
+      const amount = document.createElement("strong");
+      amount.className = "ops-metric-value";
+      amount.textContent = String(value);
+      const detail = document.createElement("small");
+      detail.textContent = note;
+      const state = document.createElement("i");
+      state.className = "ops-state-dot " + stateName;
+      card.append(label, amount, detail, state);
+      opsGrid.append(card);
+    };
+    if (workforceResult.status !== "fulfilled") {
+      opsStatus.textContent = "RUNTIME UNAVAILABLE";
+      addMetric("AI WORKFORCE", "UNKNOWN", workforceResult.reason?.message || "Runtime API unavailable", "bad");
+      notices.push({ level: "critical", text: "อ่านสถานะ AI Workforce ไม่สำเร็จ" });
+    } else {
+      const runtime = workforceResult.value;
+      const queue = runtime.queue || {};
+      const usage = runtime.usage_24h || {};
+      const workers = Array.isArray(runtime.domain_workers) ? runtime.domain_workers : [];
+      const active = Number(runtime.active_agents || 0);
+      const totalAgents = Number(runtime.total_agents || 0);
+      const queued = Number(queue.queued || 0);
+      const running = Number(queue.running || 0);
+      const dead = Number(queue.dead_letter || 0);
+      const failed = Number(queue.failed || 0);
+      const workerReady = Boolean(runtime.worker_enabled && runtime.worker_online);
+      const providerReady = Boolean(runtime.provider_configured);
+      const approvalReady = Boolean(runtime.provider_data_approved);
+      const inferenceReady = Boolean(runtime.inference_ready);
+      addMetric("AI AGENTS", active + " / " + totalAgents, "Enabled specialist profiles", active > 0 ? "good" : "warn");
+      addMetric("WORKER RUNTIME", workerReady ? "ONLINE" : runtime.worker_enabled ? "OFFLINE" : "DISABLED", runtime.worker_enabled ? (runtime.worker_online ? "Heartbeat detected" : "No recent heartbeat") : "Worker disabled by configuration", workerReady ? "good" : "bad");
+      addMetric("AI PROVIDER", providerReady ? "CONFIGURED" : "MISSING", "Provider credentials and model configuration", providerReady ? "good" : "warn");
+      addMetric("DATA APPROVAL", approvalReady ? "APPROVED" : "PENDING", "External provider data-use gate", approvalReady ? "good" : "warn");
+      addMetric("INFERENCE GATE", inferenceReady ? "READY" : "BLOCKED", "Worker + provider + approval", inferenceReady ? "good" : "bad");
+      addMetric("QUEUE · QUEUED", queued, "Waiting for execution", queued > 50 ? "warn" : "neutral");
+      addMetric("QUEUE · RUNNING", running, "Currently executing", "neutral");
+      addMetric("DEAD LETTER", dead, "Retry budget exhausted", dead > 0 ? "bad" : "good");
+      addMetric("FAILED RUNS", failed, "Terminal execution failures", failed > 0 ? "warn" : "good");
+      addMetric("DOMAIN WORKERS", (runtime.domain_workers_online || 0) + " / " + (runtime.domain_workers_total || workers.length), "Healthy worker endpoints", (runtime.domain_workers_online || 0) === (runtime.domain_workers_total || workers.length) ? "good" : "warn");
+      addMetric("RUNS · 24 HOURS", Number(usage.runs || 0), Number(usage.unsuccessful || 0) + " unsuccessful", "neutral");
+      addMetric("TOKENS · 24 HOURS", Number(usage.prompt_tokens || 0) + Number(usage.completion_tokens || 0), "Prompt + completion tokens", "neutral");
+      if (!runtime.worker_enabled) notices.push({ level: "warning", text: "AI Agent Worker ถูกปิดด้วย configuration" });
+      else if (!runtime.worker_online) notices.push({ level: "critical", text: "AI Agent Worker เปิดอยู่แต่ไม่พบ heartbeat ล่าสุด" });
+      if (!providerReady) notices.push({ level: "warning", text: "ยังไม่ได้ตั้งค่า AI Provider" });
+      if (!approvalReady) notices.push({ level: "warning", text: "Data-use approval ยังไม่อนุมัติ จึงไม่เปิด inference" });
+      if (dead > 0) notices.push({ level: "critical", text: "พบ Dead Letter " + dead + " งาน ต้องตรวจสอบก่อน retry" });
+      if (failed > 0) notices.push({ level: "warning", text: "พบงานล้มเหลว " + failed + " รายการ" });
+      if (queued > 50) notices.push({ level: "warning", text: "Queue backlog สูง: " + queued + " queued jobs" });
+      for (const worker of workers) {
+        if (worker.status === "offline" || worker.status === "degraded") notices.push({ level: "critical", text: worker.slug + " · " + worker.status });
+        else if (worker.status === "not_configured") notices.push({ level: "info", text: worker.slug + " ยังไม่ได้ตั้งค่า endpoint" });
+      }
+      opsStatus.textContent = inferenceReady ? "RUNTIME READY" : "ACTION REQUIRED";
+    }
+    alerts.replaceChildren();
+    const heading = document.createElement("strong");
+    heading.textContent = "Operations Alerts · " + notices.length;
+    alerts.append(heading);
+    if (!notices.length) {
+      const ok = document.createElement("span");
+      ok.textContent = "ไม่พบเงื่อนไขแจ้งเตือนจากข้อมูลล่าสุด";
+      alerts.append(ok);
+    } else {
+      for (const item of notices) {
+        const line = document.createElement("div");
+        line.className = "ops-alert-item " + item.level;
+        const level = document.createElement("b");
+        level.textContent = item.level.toUpperCase();
+        const message = document.createElement("span");
+        message.textContent = item.text;
+        line.append(level, message);
+        alerts.append(line);
+      }
+    }
   }
+
 
   function formatBytes(value) {
     if (!Number.isFinite(value) || value < 0) return "Unavailable";
