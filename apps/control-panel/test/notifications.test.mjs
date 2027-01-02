@@ -6,6 +6,7 @@ const server = readFileSync(new URL("../../artifact-hub/src/server.ts", import.m
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const javascript = readFileSync(new URL("../public/control-panel.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../public/cgn-ui-v2.css", import.meta.url), "utf8");
+const agentWorker = readFileSync(new URL("../../artifact-hub/src/agent-worker.ts", import.meta.url), "utf8");
 
 describe("Persistent Notification Center", () => {
   it("creates a user-scoped inbox with expiry and unread indexes", () => {
@@ -29,6 +30,9 @@ describe("Persistent Notification Center", () => {
     expect(server).toContain('"AI Workforce run queued"');
     expect(server).toContain('"MIRIN approval requested"');
     expect(server).toContain("workforce_run_id: workforceRunId");
+    expect(agentWorker).toContain("AI Workforce run completed");
+    expect(agentWorker).toContain("AI Workforce run failed");
+    expect(agentWorker).toContain("A worker lease expired after the retry limit");
   });
 
   it("renders the Notification Center with safe text nodes and read controls", () => {
