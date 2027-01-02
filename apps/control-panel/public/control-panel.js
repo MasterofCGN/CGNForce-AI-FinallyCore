@@ -6,6 +6,7 @@
   const APP_VERSION = document.querySelector('meta[name="application-version"]')?.content || "0.6.2";
   const RELEASES_API = "https://api.github.com/repos/MasterofCGN/CGNForce-AI-FinallyCore/releases";
   let latestUpdateUrl = "";
+  let deferredInstallPrompt = null;
   const modules = [
     { slug: "cgn-ai-center", name: "CGN AI Center", symbol: "⌘", color: "var(--cyan)" },
     { slug: "artifact-hub", name: "Artifact Hub", symbol: "◈", color: "var(--gold)" },
@@ -1817,6 +1818,44 @@
     }
   }
 
+  async function promptInstallApp() {
+    const button = $("#install-app-button");
+    if (!deferredInstallPrompt) {
+      showToast("หากไม่พบหน้าติดตั้ง ให้เปิดเมนูเบราว์เซอร์แล้วเลือก Add to Home screen", "info");
+      return;
+    }
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    button.hidden = true;
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice?.outcome === "accepted") showToast("เริ่มติดตั้ง CGNForce AI FinallyCore แล้ว");
+    else showToast("ยกเลิกการติดตั้งแอป");
+  }
+
+  function setupInstallExperience() {
+    const button = $("#install-app-button");
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (standalone) button.hidden = true;
+    else {
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        button.hidden = false;
+      });
+      window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        button.hidden = true;
+        showToast("ติดตั้ง CGNForce AI FinallyCore สำเร็จ");
+      });
+    }
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch((error) => console.warn("PWA service worker registration failed", error));
+      }, { once: true });
+    }
+  }
+
   function bindEvents() {
     document.addEventListener("click", (event) => {
       const program = event.target.closest("[data-open-page]");
@@ -1860,6 +1899,7 @@
 
       if (event.target.closest("#settings-refresh-button")) void loadSettings();
       if (event.target.closest("#check-updates-button")) void checkForUpdates();
+      if (event.target.closest("#install-app-button")) void promptInstallApp();
       if (event.target.closest("#install-update-button")) void openUpdateUrl(latestUpdateUrl).catch((error) => showToast(error.message || "เปิดหน้าดาวน์โหลดไม่สำเร็จ", "error"));
       if (event.target.closest("#settings-disconnect")) {
         sessionStorage.removeItem(TOKEN_KEY);
@@ -1968,6 +2008,7 @@
   renderOverviewModules();
   renderWorkflowModules();
   bindEvents();
+  setupInstallExperience();
   updateConnectionProgress();
   updateClock();
   window.setInterval(updateClock, 1000);
