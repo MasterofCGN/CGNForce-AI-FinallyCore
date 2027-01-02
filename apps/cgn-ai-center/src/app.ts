@@ -251,7 +251,7 @@ export function createApp(options: AppOptions): FastifyInstance {
           "x-cgn-internal-signature": signature,
           "x-cgn-internal-nonce": nonce
         },
-        body: bytes
+        body: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
       });
       const responseText = await upstream.text();
       if (!upstream.ok) return reply.code(upstream.status).send({ error: responseText.slice(0, 500) || "Media upload failed" });
@@ -622,8 +622,8 @@ export function createApp(options: AppOptions): FastifyInstance {
       if (current.status !== "failed" && current.status !== "dead_letter") {
         return reply.code(409).send({ error: "Only failed or dead-letter jobs can be retried" });
       }
-      const projectRelation = current.projects;
-      const projectSlug = Array.isArray(projectRelation) ? projectRelation[0]?.slug : projectRelation?.slug;
+      const projectRelation = current.projects as unknown as { slug?: string } | Array<{ slug?: string }> | null;
+      const projectSlug = (Array.isArray(projectRelation) ? projectRelation[0] : projectRelation)?.slug;
       if (!projectSlug) return reply.code(409).send({ error: "Job project is unavailable; retry is blocked" });
       const previousRetryCount = Number(current.retry_count || 0);
       if (!Number.isInteger(previousRetryCount) || previousRetryCount < 0) {
