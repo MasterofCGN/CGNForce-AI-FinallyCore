@@ -122,3 +122,13 @@ describe("AI Image Studio and PetTransform workspaces", () => {
     expect(javascript).toContain("ยังไม่ส่งข้อมูลไปยังระบบคู่ค้า");
   });
 });
+
+
+describe("operations module launchers", () => {
+  it("exposes Publish Telemetry and Grooming Bridge from the Program Center", () => {
+    expect(html).toContain("<strong>Publish Telemetry</strong>");
+    expect(html).toContain("<strong>Grooming Bridge</strong>");
+    expect(html).toContain('data-open-page="jobs"');
+    expect(html).toContain('data-open-page="settings"');
+  });
+});
