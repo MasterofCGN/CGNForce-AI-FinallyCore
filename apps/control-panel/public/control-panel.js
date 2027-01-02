@@ -894,13 +894,101 @@
     }
   }
 
+
+  const hostToolConfig = {
+    multiphone: { port: 3030, urlId: "multiphone-url", tokenId: "multiphone-token", statusId: "multiphone-status", outputId: "multiphone-output" },
+    resource: { port: 3031, urlId: "resource-url", tokenId: "resource-token", statusId: "resource-status", outputId: "resource-output" },
+    "media-qc": { port: 3032, urlId: "media-qc-url", tokenId: "media-qc-token", statusId: "media-qc-status", outputId: "media-qc-output" }
+  };
+
+  function hostToolCredentials(name) {
+    const config = hostToolConfig[name];
+    const base = normalizeApiBase($( "#" + config.urlId).value.trim());
+    const credential = $( "#" + config.tokenId).value.trim();
+    if (!base || (!base.startsWith("https://") && !/^http:\/\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/i.test(base))) {
+      throw new Error("ต้องใช้ HTTPS URL (อนุญาต HTTP เฉพาะ localhost สำหรับทดสอบบนเครื่องเดียวกัน)");
+    }
+    if (new URL(base).port && Number(new URL(base).port) !== config.port) {
+      throw new Error("Port ต้องเป็น " + config.port + " ตามบริการที่เลือก");
+    }
+    if (credential.length < 32) throw new Error("Access Token ต้องมีอย่างน้อย 32 ตัวอักษร");
+    sessionStorage.setItem("cgn.host." + name + ".url", base);
+    sessionStorage.setItem("cgn.host." + name + ".token", credential);
+    return { base, credential, config };
+  }
+
+  async function hostToolRequest(name, path, options = {}) {
+    const { base, credential } = hostToolCredentials(name);
+    const response = await fetch(base + path, {
+      ...options,
+      headers: { ...(options.headers || {}), authorization: "Bearer " + credential, ...(options.body ? { "content-type": "application/json" } : {}) },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(12000)
+    });
+    const type = response.headers.get("content-type") || "";
+    const payload = type.includes("application/json") ? await response.json() : null;
+    if (!response.ok) throw new Error(payload?.message || payload?.error || ("Host service HTTP " + response.status));
+    return payload;
+  }
+
+  function renderHostToolResult(name, payload) {
+    const config = hostToolConfig[name];
+    $("#" + config.statusId).textContent = "CONNECTED";
+    $("#" + config.statusId).className = "status-pill active";
+    $("#" + config.outputId).textContent = JSON.stringify(payload, null, 2);
+  }
+
+  function renderHostToolError(name, error) {
+    const config = hostToolConfig[name];
+    $("#" + config.statusId).textContent = "ERROR";
+    $("#" + config.statusId).className = "status-pill error";
+    $("#" + config.outputId).textContent = error.message || "ไม่สามารถเชื่อมต่อ Host Service";
+    showToast(error.message || "Host Service unavailable", "error");
+  }
+
+  async function refreshMultiPhone() {
+    try {
+      const payload = await hostToolRequest("multiphone", "/api/devices");
+      renderHostToolResult("multiphone", payload);
+    } catch (error) { renderHostToolError("multiphone", error); }
+  }
+
+  async function refreshSystemResources() {
+    try {
+      const payload = await hostToolRequest("resource", "/api/metrics");
+      renderHostToolResult("resource", payload);
+    } catch (error) { renderHostToolError("resource", error); }
+  }
+
+  async function runMediaQualityCheck() {
+    const filePath = $("#media-qc-path").value.trim();
+    if (!filePath) { showToast("ระบุ Media file path ก่อนตรวจสอบ", "error"); return; }
+    try {
+      const payload = await hostToolRequest("media-qc", "/api/qc", {
+        method: "POST",
+        body: JSON.stringify({ filePath, policy: {} })
+      });
+      renderHostToolResult("media-qc", payload);
+    } catch (error) { renderHostToolError("media-qc", error); }
+  }
+
+  function restoreHostToolSettings() {
+    for (const [name, config] of Object.entries(hostToolConfig)) {
+      const url = sessionStorage.getItem("cgn.host." + name + ".url");
+      const credential = sessionStorage.getItem("cgn.host." + name + ".token");
+      if (url) $("#" + config.urlId).value = url;
+      if (credential) $("#" + config.tokenId).value = credential;
+    }
+  }
+
   function navigate(page) {
     state.currentPage = page;
     $$(".page-section").forEach((section) => section.classList.toggle("active", section.id === `page-${page}`));
     $$(".main-nav .nav-item, .module-nav .nav-item, .help-link").forEach((button) => {
       button.classList.toggle("active", button.dataset.page === page);
     });
-    const labels = { overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", settings: "Settings & Connections" };
+    const labels = { programs: "ศูนย์รวมโปรแกรม", overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", settings: "Settings & Connections" };
     $("#breadcrumb-current").textContent = labels[page] || page;
     if (page === "projects" && token()) loadProjects().catch((error) => showToast(error.message, "error"));
     if (page === "jobs" && token()) loadJobs().catch((error) => showToast(error.message, "error"));
@@ -1209,6 +1297,12 @@
 
   function bindEvents() {
     document.addEventListener("click", (event) => {
+      const program = event.target.closest("[data-open-page]");
+      if (program) {
+        if (program.dataset.openStudio) selectStudio(program.dataset.openStudio);
+        navigate(program.dataset.openPage);
+      }
+
       const studioButton = event.target.closest("[data-studio]");
       if (studioButton && studioButton.id !== "studio-create-job") selectStudio(studioButton.dataset.studio);
       if (event.target.closest("#studio-create-job")) void startStudioJob();
@@ -1306,6 +1400,10 @@
       renderJobs();
       showToast("ล้าง access token จาก session แล้ว");
     });
+    $("#multiphone-refresh").addEventListener("click", refreshMultiPhone);
+    $("#resource-refresh").addEventListener("click", refreshSystemResources);
+    $("#media-qc-run").addEventListener("click", runMediaQualityCheck);
+    restoreHostToolSettings();
     $("#refresh-button").addEventListener("click", () => {
       loadHealth().then(loadDashboard);
     });
