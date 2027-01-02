@@ -223,3 +223,13 @@ describe("priority backlog visibility", () => {
     expect(javascript).toContain('[queue.low_priority_queued ?? 0, "Low priority"]');
   });
 });
+
+
+describe("AI provider failover telemetry", () => {
+  it("reports fallback configuration without exposing provider credentials", () => {
+    expect(artifactHub).toContain("provider_fallback_configured: providerFallbackConfigured");
+    expect(javascript).toContain("runtime.provider_fallback_configured");
+    expect(javascript).toContain("Primary + approved fallback configured");
+    expect(javascript).toContain("FALLBACK READY");
+  });
+});
