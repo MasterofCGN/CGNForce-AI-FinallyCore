@@ -156,7 +156,7 @@ jobs:
             body: JSON.stringify({ tool: "text.analyze", input: { text: "CGN Tool Broker CI smoke test" } })
           });
           const payload = await result.json();
-          if (!result.ok || payload.status !== "succeeded" || payload.result?.words !== 5) {
+          if (!result.ok || payload.status !== "succeeded" || payload.result?.words !== 6) {
             throw new Error("Tool Broker authenticated smoke test failed: " + JSON.stringify(payload));
           }
           process.stdout.write("PASS authenticated Artifact Hub → isolated Tool Broker → allowlisted tool\n");
