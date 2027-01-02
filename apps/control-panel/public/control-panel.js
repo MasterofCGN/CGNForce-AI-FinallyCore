@@ -769,6 +769,8 @@
         [result.catalog_total ?? 0, "Agent ทั้งหมด"],
         [result.enabled_agents ?? 0, "เปิดใช้งาน"],
         [queue.queued ?? 0, "Queued"],
+        [queue.high_priority_queued ?? 0, "High priority"],
+        [queue.highest_queued_priority ?? "—", "Highest priority"],
         [queue.dead_letter ?? 0, "Dead letter"]
       ].map(([value, label]) => '<div><strong>' + escapeHtml(value) + '</strong><span>' + escapeHtml(label) + '</span></div>').join("");
       stateNode.textContent = result.execution_ready ? "RUNTIME CONFIGURED" : "RUNTIME GATED";
