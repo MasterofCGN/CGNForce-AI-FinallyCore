@@ -30,6 +30,9 @@
           <button class="nav-item active" data-page="overview">
             <span class="nav-icon">⌂</span><span>ภาพรวมระบบ</span><kbd>01</kbd>
           </button>
+          <button class="nav-item" data-page="programs">
+            <span class="nav-icon">▦</span><span>ศูนย์รวมโปรแกรม</span><kbd>00</kbd>
+          </button>
           <button class="nav-item" data-page="creative">
             <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5 12 2l8 3.5v13L12 22l-8-3.5z"/><path d="m4 5.5 8 4 8-4M12 9.5V22"/></svg></span><span>Creative Studios</span><kbd>02</kbd>
           </button>
@@ -250,6 +253,55 @@
               </div>
             </section>
             <footer class="page-footer"><span>CGNFORCE AI FINALLYCORE <b>·</b> OPERATOR CONSOLE</span><span>SECURE BY DESIGN <i>✳</i></span></footer>
+          </section>
+
+          <section class="page-section" id="page-programs">
+            <div class="hero-row">
+              <div><div class="eyebrow"><span class="eyebrow-line"></span> CGNFORCE APP ECOSYSTEM</div><h1>ศูนย์รวม <span class="gradient-text">โปรแกรม</span></h1><p class="hero-subtitle">เปิดใช้งานและตรวจสถานะทุกโมดูลจาก APK เดียว</p></div>
+            </div>
+            <div class="status-banner"><div class="banner-icon">▦</div><div class="banner-copy"><strong>One APK · Multiple Workspaces</strong><span>Core workspaces อยู่ในแอป ส่วนเครื่องมือที่ทำงานบน PC ให้เชื่อมต่อผ่าน LAN และใช้ Access Token แยกตามบริการ</span></div></div>
+            <div class="section-heading"><div><span class="section-kicker">CREATIVE & AI WORKSPACES</span><h2>พื้นที่ทำงานหลัก</h2></div></div>
+            <div class="program-grid">
+              <button class="program-card" data-open-page="creative"><span class="program-icon">▶</span><strong>CGNFlow</strong><small>AI Film & Production Studio</small><span class="program-action">เปิด Creative Studio ↗</span></button>
+              <button class="program-card" data-open-page="creative" data-open-studio="cgnmeta"><span class="program-icon">↗</span><strong>CGNMeta</strong><small>Affiliate Commerce Studio</small><span class="program-action">เปิด Workspace ↗</span></button>
+              <button class="program-card" data-open-page="creative" data-open-studio="cgnreel"><span class="program-icon">▣</span><strong>CGNReel</strong><small>Short-form Video Studio</small><span class="program-action">เปิด Workspace ↗</span></button>
+              <button class="program-card" data-open-page="creative" data-open-studio="feline-universe"><span class="program-icon">✳</span><strong>Feline Universe</strong><small>Character & Story Universe</small><span class="program-action">เปิด Workspace ↗</span></button>
+              <a class="program-card" href="./baemoo-ai/"><span class="program-icon">🐾</span><strong>BaeMoo AI</strong><small>Assistant · Chat · Model Monitor</small><span class="program-action">เปิด BaeMoo ↗</span></a>
+              <button class="program-card" data-open-page="workforce"><span class="program-icon">✧</span><strong>MIRIN & AI Workforce</strong><small>Chief of Staff · 19 Specialists</small><span class="program-action">เปิด Workforce ↗</span></button>
+              <button class="program-card" data-open-page="projects"><span class="program-icon">◈</span><strong>CGN AI Center</strong><small>API Gateway · Jobs · Projects</small><span class="program-action">เปิด Project Registry ↗</span></button>
+              <button class="program-card" data-open-page="artifacts"><span class="program-icon">▤</span><strong>Artifact Hub</strong><small>Versioned Assets · SHA-256</small><span class="program-action">เปิด Artifact Vault ↗</span></button>
+            </div>
+            <div class="section-heading"><div><span class="section-kicker">HOST CONNECTED TOOLS</span><h2>เครื่องมือบนคอมพิวเตอร์</h2></div><span class="data-caption">ต้องเปิด Host Service บน PC</span></div>
+            <div class="program-tools-grid">
+              <article class="panel program-tool" data-tool="multiphone">
+                <div class="panel-heading"><div><span class="section-kicker">DEVICE WORKFLOW · PORT 3030</span><h2>CGN MultiPhone Manager</h2></div><span class="status-pill" id="multiphone-status">NOT CONNECTED</span></div>
+                <p>ตรวจพบอุปกรณ์ Android ผ่าน ADB และอ่านข้อมูลรุ่น/แบตเตอรี่ (Read-only)</p>
+                <label class="form-label" for="multiphone-url">Host URL</label><input class="form-input" id="multiphone-url" type="url" placeholder="http://192.168.1.10:3030">
+                <label class="form-label" for="multiphone-token">Access Token</label><input class="form-input" id="multiphone-token" type="password" autocomplete="off" placeholder="Host service token">
+                <button class="primary-button" id="multiphone-refresh" type="button">เชื่อมต่อและอ่านอุปกรณ์</button><pre class="program-output" id="multiphone-output" aria-live="polite">ยังไม่ได้เชื่อมต่อ Host Service</pre>
+              </article>
+              <article class="panel program-tool" data-tool="resource">
+                <div class="panel-heading"><div><span class="section-kicker">SYSTEM TELEMETRY · PORT 3031</span><h2>System Resource Monitor</h2></div><span class="status-pill" id="resource-status">NOT CONNECTED</span></div>
+                <p>อ่าน CPU, Memory และ Disk metrics จากเครื่อง Host ที่รันบริการ</p>
+                <label class="form-label" for="resource-url">Host URL</label><input class="form-input" id="resource-url" type="url" placeholder="http://192.168.1.10:3031">
+                <label class="form-label" for="resource-token">Access Token</label><input class="form-input" id="resource-token" type="password" autocomplete="off" placeholder="Host service token">
+                <button class="primary-button" id="resource-refresh" type="button">อ่าน System Metrics</button><pre class="program-output" id="resource-output" aria-live="polite">ยังไม่ได้เชื่อมต่อ Host Service</pre>
+              </article>
+              <article class="panel program-tool" data-tool="media-qc">
+                <div class="panel-heading"><div><span class="section-kicker">MEDIA VALIDATION · PORT 3032</span><h2>Media QC Checker</h2></div><span class="status-pill" id="media-qc-status">NOT CONNECTED</span></div>
+                <p>ตรวจ metadata และคุณภาพไฟล์ผ่าน FFprobe โดยระบุ path ที่อยู่ภายใน MEDIA_QC_ROOT ของ Host</p>
+                <label class="form-label" for="media-qc-url">Host URL</label><input class="form-input" id="media-qc-url" type="url" placeholder="http://192.168.1.10:3032">
+                <label class="form-label" for="media-qc-token">Access Token</label><input class="form-input" id="media-qc-token" type="password" autocomplete="off" placeholder="Host service token">
+                <label class="form-label" for="media-qc-path">Media file path (relative to MEDIA_QC_ROOT)</label><input class="form-input" id="media-qc-path" type="text" placeholder="incoming/video.mp4">
+                <button class="primary-button" id="media-qc-run" type="button">ตรวจสอบไฟล์</button><pre class="program-output" id="media-qc-output" aria-live="polite">ยังไม่ได้เชื่อมต่อ Host Service</pre>
+              </article>
+            </div>
+            <div class="section-heading"><div><span class="section-kicker">SYSTEM CONTROL</span><h2>โมดูลจัดการ</h2></div></div>
+            <div class="program-grid compact">
+              <button class="program-card" data-open-page="workflow"><span class="program-icon">⌘</span><strong>Workflow & Skill Tree</strong><small>Worker Registry & Workflow Map</small><span class="program-action">เปิดโมดูล ↗</span></button>
+              <button class="program-card" data-open-page="jobs"><span class="program-icon">⇄</span><strong>Job Queue</strong><small>Queued · Running · Retry · Results</small><span class="program-action">เปิดโมดูล ↗</span></button>
+              <button class="program-card" data-open-page="settings"><span class="program-icon">⚙</span><strong>Settings & Connections</strong><small>API · Runtime · Integrations</small><span class="program-action">เปิดโมดูล ↗</span></button>
+            </div>
           </section>
 
           <section class="page-section" id="page-workflow">
