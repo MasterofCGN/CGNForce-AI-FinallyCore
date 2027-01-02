@@ -85,7 +85,7 @@ Base: `main` — PR mergeable แล้ว แต่ยังไม่ merge
 | AI Workforce | import/activate specialist profiles ใน live Artifact Hub, provider mapping, tool permissions และ per-agent E2E |
 | Tool Broker | เพิ่ม service ภายในแบบ allowlist-only: text.analyze, json.validate, sha256.digest, url.parse; bearer secret แบบ constant-time, per-user rate limit, bounded input, role-gated API, audit log และ container hardening; มี integration tests |
 | General-purpose Isolated Code Sandbox | ยังไม่เปิด arbitrary code/shell execution; ต้องออกแบบ VM/container-per-job แยก network/egress, ephemeral workspace, quotas และ security review ก่อนพิจารณา |
-| Notification Center | ยังไม่มี persistent user inbox/read state และ delivery adapter ที่ครบวงจร |
+| Notification Center | เพิ่ม persistent per-user inbox, unread/read state, read-all, 90-day expiry, account-scoped queries และ events จาก AI Workforce/MIRIN พร้อม Control Deck UI |
 | Backup / Restore | scripts มีอยู่ แต่ยังไม่มี restore drill, RPO/RTO evidence, PostgreSQL+n8n consistency และ off-site verification |
 | Cost / quota | provider usage ingestion, authoritative pricing map, quota enforcement และ cost alerts |
 | Vector / knowledge runtime | ingestion, retrieval, tenant/role isolation, retention, provenance และ human review |
@@ -142,3 +142,12 @@ Base: `main` — PR mergeable แล้ว แต่ยังไม่ merge
 - Four deterministic tools only: text analysis, JSON validation, SHA-256 digest and HTTP(S) URL parsing. No shell, arbitrary code, file system access or outbound network requests.
 - Per-user 30 requests/minute, 64 KiB request body and 50,000-character tool input limits. Tests cover auth, allowlist, malformed JSON, unsafe URL schemes, credentials and body limits.
 - This is a constrained utility broker, not a general-purpose code execution sandbox. The latter remains explicitly disabled until a separate VM/container-per-job threat model and security review are completed.
+
+
+## 9. Notification Center implementation (integration PR #57)
+
+- PostgreSQL table `user_notifications` references `users(id)` with `ON DELETE CASCADE`, category constraints, bounded title/message fields, metadata, `read_at`, and 90-day expiry.
+- Authenticated APIs: `GET /api/notifications`, `POST /api/notifications/:id/read`, and `POST /api/notifications/read-all`. Every query is scoped to the authenticated user; expired notifications are excluded.
+- AI Workforce queue submissions and MIRIN approval requests create persistent notifications. Notification-write failures are logged and do not roll back the primary business operation.
+- Control Deck includes unread badge, refresh, per-item read and mark-all-read controls. User-supplied content is rendered with `textContent`.
+- External email, push and SMS delivery adapters remain unconfigured; the inbox is an in-app persistent notification store.
