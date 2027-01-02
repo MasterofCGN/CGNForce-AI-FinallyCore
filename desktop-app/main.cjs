@@ -114,7 +114,10 @@ function createLocalServer() {
       if (request.method === "HEAD") return response.end();
       fs.createReadStream(file).pipe(response);
     } catch (error) {
-      if (!response.headersSent) sendJson(response, 502, { error: "Desktop local gateway failed", detail: error.message });
+      if (!response.headersSent) {
+        const status = error.statusCode === 413 ? 413 : 502;
+        sendJson(response, status, { error: status === 413 ? "Payload too large" : "Desktop local gateway failed", detail: error.message });
+      }
       else response.destroy(error);
     }
   });
