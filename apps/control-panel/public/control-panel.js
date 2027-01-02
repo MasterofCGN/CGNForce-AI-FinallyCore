@@ -1342,6 +1342,7 @@
       const queue = runtime.queue || {};
       const usage = runtime.usage_24h || {};
       const workers = Array.isArray(runtime.domain_workers) ? runtime.domain_workers : [];
+      const heartbeat = runtime.heartbeat || {};
       const active = Number(runtime.active_agents || 0);
       const totalAgents = Number(runtime.total_agents || 0);
       const queued = Number(queue.queued || 0);
@@ -1354,6 +1355,7 @@
       const inferenceReady = Boolean(runtime.inference_ready);
       addMetric("AI AGENTS", active + " / " + totalAgents, "Enabled specialist profiles", active > 0 ? "good" : "warn");
       addMetric("WORKER RUNTIME", workerReady ? "ONLINE" : runtime.worker_enabled ? "OFFLINE" : "DISABLED", runtime.worker_enabled ? (runtime.worker_online ? "Heartbeat detected" : "No recent heartbeat") : "Worker disabled by configuration", workerReady ? "good" : "bad");
+      addMetric("HEARTBEAT FLEET", Number(heartbeat.online_workers || 0) + " ONLINE", Number(heartbeat.stale_workers || 0) + " stale · threshold " + Number(heartbeat.threshold_seconds || 45) + "s", Number(heartbeat.stale_workers || 0) > 0 || !runtime.worker_online ? "warn" : "good");
       addMetric("AI PROVIDER", providerReady ? "CONFIGURED" : "MISSING", "Provider credentials and model configuration", providerReady ? "good" : "warn");
       addMetric("DATA APPROVAL", approvalReady ? "APPROVED" : "PENDING", "External provider data-use gate", approvalReady ? "good" : "warn");
       addMetric("INFERENCE GATE", inferenceReady ? "READY" : "BLOCKED", "Worker + provider + approval", inferenceReady ? "good" : "bad");
@@ -1366,6 +1368,7 @@
       addMetric("TOKENS · 24 HOURS", Number(usage.prompt_tokens || 0) + Number(usage.completion_tokens || 0), "Prompt + completion tokens", "neutral");
       if (!runtime.worker_enabled) notices.push({ level: "warning", text: "AI Agent Worker ถูกปิดด้วย configuration" });
       else if (!runtime.worker_online) notices.push({ level: "critical", text: "AI Agent Worker เปิดอยู่แต่ไม่พบ heartbeat ล่าสุด" });
+      if (Number(heartbeat.stale_workers || 0) > 0) notices.push({ level: "warning", text: "พบ AI worker heartbeat stale " + heartbeat.stale_workers + " ตัว (เกิน " + Number(heartbeat.threshold_seconds || 45) + " วินาที)" });
       if (!providerReady) notices.push({ level: "warning", text: "ยังไม่ได้ตั้งค่า AI Provider" });
       if (!approvalReady) notices.push({ level: "warning", text: "Data-use approval ยังไม่อนุมัติ จึงไม่เปิด inference" });
       if (dead > 0) notices.push({ level: "critical", text: "พบ Dead Letter " + dead + " งาน ต้องตรวจสอบก่อน retry" });
