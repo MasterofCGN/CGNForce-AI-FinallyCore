@@ -97,11 +97,11 @@ describe("AEGIS PRIME independent release attestation", () => {
     const reviewerId = "aegis-prime/release-reviewer";
     const signature = createHmac("sha256", secret).update([digest, "PASS", reviewerId, issuedAt].join("\n")).digest("hex");
     const attestation = { releaseDigest: digest, decision: "PASS" as const, reviewerId, issuedAt, signature };
-    expect(verifyAegisAttestation(attestation, digest, "").reason).toBe("aegis_shared_secret_missing");
-    expect(verifyAegisAttestation(attestation, "f".repeat(64), secret).reason).toBe("release_digest_mismatch");
-    expect(verifyAegisAttestation({ ...attestation, signature: "0".repeat(64) }, digest, secret).reason).toBe("attestation_signature_invalid");
+    expect(verifyAegisAttestation(attestation, digest, "")).toMatchObject({ verified: false, reason: "aegis_shared_secret_missing" });
+    expect(verifyAegisAttestation(attestation, "f".repeat(64), secret)).toMatchObject({ verified: false, reason: "release_digest_mismatch" });
+    expect(verifyAegisAttestation({ ...attestation, signature: "0".repeat(64) }, digest, secret)).toMatchObject({ verified: false, reason: "attestation_signature_invalid" });
     const stale = new Date(Date.now() - 16 * 60_000).toISOString();
     const staleSignature = createHmac("sha256", secret).update([digest, "PASS", reviewerId, stale].join("\n")).digest("hex");
-    expect(verifyAegisAttestation({ ...attestation, issuedAt: stale, signature: staleSignature }, digest, secret).reason).toBe("attestation_expired_or_not_yet_valid");
+    expect(verifyAegisAttestation({ ...attestation, issuedAt: stale, signature: staleSignature }, digest, secret)).toMatchObject({ verified: false, reason: "attestation_expired_or_not_yet_valid" });
   });
 });
