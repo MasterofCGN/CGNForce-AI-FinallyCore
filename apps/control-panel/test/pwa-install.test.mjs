@@ -6,6 +6,7 @@ const javascript = readFileSync(new URL("../public/control-panel.js", import.met
 const manifest = JSON.parse(readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
 const serviceWorker = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
 const stylesheet = readFileSync(new URL("../public/control-panel.css", import.meta.url), "utf8");
+const moduleCatalog = readFileSync(new URL("../public/control-panel.js", import.meta.url), "utf8");
 
 describe("CGNForce installable Command Deck", () => {
   it("declares a standalone Thai PWA with the official CGNForce icon", () => {
@@ -25,6 +26,11 @@ describe("CGNForce installable Command Deck", () => {
     expect(javascript).toContain('navigator.serviceWorker.register("./sw.js"');
     expect(javascript).toContain('window.matchMedia("(display-mode: standalone)")');
     expect(stylesheet).toContain(".install-app-button");
+    expect(moduleCatalog).toContain("const moduleIconPaths");
+    for (const slug of ["cgn-ai-center", "artifact-hub", "cgnflow-auto-gen", "cgnmeta-auto-bot", "cgnreel-auto-bot", "cgn-multiphone-manager", "cgnpettransform", "ai-image-studio", "feline-universe", "media-qc-checker", "publish-telemetry", "grooming-bridge"]) {
+      expect(moduleCatalog).toContain('"'+slug+'":');
+    }
+    expect(moduleCatalog).toContain("workflow-module-icon");
   });
 
   it("caches only the static app shell and provides an offline navigation fallback", () => {
