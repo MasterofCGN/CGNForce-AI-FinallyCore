@@ -631,3 +631,11 @@ select.form-input { appearance: auto; }
 @media(max-width:1100px){.program-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.program-grid,.program-grid.compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.program-card{min-height:142px;padding:14px}.program-tools-grid{grid-template-columns:1fr}.program-tool{padding:14px}.program-tool .panel-heading{flex-wrap:wrap}}
 @media(max-width:380px){.program-grid,.program-grid.compact{grid-template-columns:1fr}.program-card{min-height:120px}}
+
+
+/* Installable app experience */
+.install-app-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px; padding:0 13px; border:1px solid rgba(84,230,244,.38); border-radius:8px; color:var(--cyan); background:linear-gradient(135deg,rgba(31,106,137,.24),rgba(57,53,121,.2)); font-size:11px; font-weight:700; cursor:pointer; transition:transform .18s ease,border-color .18s ease,background .18s ease; }
+.install-app-button:hover { transform:translateY(-1px); border-color:var(--cyan); background:rgba(42,151,177,.2); }
+.install-app-button[hidden] { display:none; }
+.install-app-button:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+@media(max-width:560px) { .install-app-button { min-height:34px; padding:0 9px; font-size:10px; } }
