@@ -102,8 +102,13 @@ Invoke-Docker @("compose", "stop", "artifact-hub", "cgn-ai-center", "cgnmeta-aut
 Invoke-Docker @("compose", "exec", "-T", "artifact-db", "pg_restore", "-U", $dbUser, "-d", $dbName, "--clean", "--if-exists", "--no-owner", "--exit-on-error", $containerDump)
 Invoke-Docker @("compose", "exec", "-T", "artifact-db", "rm", "-f", $containerDump)
 
+$n8nUid = (& docker exec $n8nId id -u).Trim()
+$n8nGid = (& docker exec $n8nId id -g).Trim()
+if ($LASTEXITCODE -ne 0 -or $n8nUid -notmatch "^\\d+$" -or $n8nGid -notmatch "^\\d+$") {
+    throw "Could not determine the n8n container runtime UID/GID for restored file ownership."
+}
 $helperMount = (Resolve-Path $archiveHelper).Path
-Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data", "-v", "$($backupPath):/backup:ro", "-v", "$($helperMount):/restore.py:ro", "python:3.12-alpine", "python", "/restore.py", "/backup/n8n-data.tar.gz", "/data")
+Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data", "-v", "$($backupPath):/backup:ro", "-v", "$($helperMount):/restore.py:ro", "python:3.12-alpine", "python", "/restore.py", "--owner", $n8nUid, $n8nGid, "/backup/n8n-data.tar.gz", "/data")
 $n8nDataCheck = & docker run --rm -v "$($n8nMount.Name):/data:ro" alpine:3.20 sh -lc "find /data -mindepth 1 -maxdepth 1 -print -quit"
 if ($LASTEXITCODE -ne 0 -or -not $n8nDataCheck) { throw "Restored n8n volume is empty or unreadable." }
 
