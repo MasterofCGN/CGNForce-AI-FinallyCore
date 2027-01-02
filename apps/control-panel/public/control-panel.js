@@ -264,7 +264,7 @@
 
   function renderModuleSidebar() {
     $("#sidebar-modules").innerHTML = modules.map((module) => `
-      <button class="nav-item" data-page="${["cgnflow-auto-gen","cgnmeta-auto-bot","cgnreel-auto-bot","feline-universe"].includes(module.slug) ? "creative" : "projects"}" title="${escapeHtml(module.name)}">
+      <button class="nav-item" data-page="${module.slug === "tool-broker" ? "tools" : (["cgnflow-auto-gen","cgnmeta-auto-bot","cgnreel-auto-bot","feline-universe"].includes(module.slug) ? "creative" : "projects")}" title="${escapeHtml(module.name)}">
         <span class="nav-icon">${module.symbol}</span><span>${escapeHtml(module.name)}</span><i class="module-status"></i>
       </button>`).join("");
   }
