@@ -208,6 +208,55 @@ export function createApp(options: AppOptions): FastifyInstance {
     }
   };
 
+  app.post<{ Body: Buffer }>("/api/v1/media/upload", {
+    preHandler: requireBearerAuth,
+    bodyLimit: 25_000_000
+  }, async (request, reply) => {
+    const identity = request.cgnUser;
+    const bytes = request.body;
+    if (!identity || !Buffer.isBuffer(bytes)) return reply.code(400).send({ error: "A binary PNG body is required" });
+    if (bytes.length < 100 || bytes.length > 25_000_000) return reply.code(413).send({ error: "PNG upload must be between 100 bytes and 25 MB" });
+    if (bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") return reply.code(415).send({ error: "Only valid PNG images are accepted" });
+    const internalSecret = options.internalAuthSecret ?? "";
+    const artifactHubUrl = options.artifactHubUrl ?? "";
+    if (internalSecret.length < 32 || !artifactHubUrl) return reply.code(503).send({ error: "Authenticated media storage is not configured" });
+    const uploadId = randomUUID();
+    const artifactPath = "/api/media/upload/" + encodeURIComponent(uploadId);
+    const target = new URL(artifactPath, artifactHubUrl);
+    const timestamp = String(Date.now());
+    const nonce = randomUUID();
+    const bodyHash = createHash("sha256").update(bytes).digest("hex");
+    const signedPayload = [timestamp, "POST", target.pathname, bodyHash, identity.id, identity.email, identity.role, nonce].join("\n");
+    const signature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
+    try {
+      const upstream = await fetch(target, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+        headers: {
+          "content-type": "application/octet-stream",
+          "content-length": String(bytes.length),
+          "x-cgn-internal-subject": identity.id,
+          "x-cgn-internal-email": identity.email,
+          "x-cgn-internal-role": identity.role,
+          "x-cgn-internal-timestamp": timestamp,
+          "x-cgn-internal-body-sha256": bodyHash,
+          "x-cgn-internal-signature": signature,
+          "x-cgn-internal-nonce": nonce
+        },
+        body: bytes
+      });
+      const responseText = await upstream.text();
+      if (!upstream.ok) return reply.code(upstream.status).send({ error: responseText.slice(0, 500) || "Media upload failed" });
+      let result: unknown;
+      try { result = JSON.parse(responseText) as unknown; } catch { return reply.code(502).send({ error: "Media storage returned invalid JSON" }); }
+      return reply.code(201).send(result);
+    } catch (error) {
+      request.log.error({ err: error }, "Authenticated media upload proxy failed");
+      return reply.code(502).send({ error: "Media storage unavailable or timed out" });
+    }
+  });
+
   app.get<{ Params: { jobId: string; filename: string } }>("/api/v1/media/:jobId/:filename", { preHandler: requireBearerAuth }, async (request, reply) => {
     const { jobId, filename } = request.params;
     if (!/^[0-9a-f-]{36}$/i.test(jobId) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,120}\\.(?:png|mp4)$/i.test(filename)) {
