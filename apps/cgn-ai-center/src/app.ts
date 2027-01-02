@@ -273,6 +273,48 @@ export function createApp(options: AppOptions): FastifyInstance {
 
   app.get("/health/live", async () => ({ status: "ok", service: "cgn-ai-center" }));
 
+  app.get("/api/v1/workers/health", { preHandler: requireBearerAuth }, async (_request, reply) => {
+    const configured = options.cloudWorkers?.urls ?? {};
+    const entries = [
+      ["CGNMeta", configured.meta],
+      ["CGNFlow", configured.flow],
+      ["CGNReel", configured.reel],
+      ["Feline Universe", configured.feline]
+    ] as const;
+    const results = await Promise.all(entries.map(async ([name, configuredUrl]) => {
+      if (!configuredUrl) return { name, configured: false, healthy: false, status: "not_configured" };
+      let healthUrl: URL;
+      try {
+        const target = new URL(configuredUrl);
+        if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) {
+          throw new Error("Unsupported worker URL");
+        }
+        target.pathname = target.pathname.replace(/\\/jobs\\/?$/, "/health");
+        healthUrl = target;
+      } catch {
+        return { name, configured: true, healthy: false, status: "invalid_configuration" };
+      }
+      try {
+        const response = await fetch(healthUrl, {
+          method: "GET",
+          redirect: "error",
+          signal: AbortSignal.timeout(2500)
+        });
+        return { name, configured: true, healthy: response.ok, status: response.ok ? "healthy" : "unhealthy", http_status: response.status };
+      } catch {
+        return { name, configured: true, healthy: false, status: "unreachable" };
+      }
+    }));
+    const configuredCount = results.filter((worker) => worker.configured).length;
+    const healthyCount = results.filter((worker) => worker.healthy).length;
+    return reply.send({
+      status: configuredCount === results.length && healthyCount === results.length ? "healthy" : "degraded",
+      configured_count: configuredCount,
+      healthy_count: healthyCount,
+      workers: results
+    });
+  });
+
   app.get("/health", async (_request, reply) => {
     const { error } = await options.supabase.from("projects").select("id").limit(1);
     if (error) {
