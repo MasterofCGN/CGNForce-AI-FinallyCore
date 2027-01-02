@@ -83,7 +83,7 @@ Base: `main` — PR mergeable แล้ว แต่ยังไม่ merge
 | Publish Telemetry | verified platform callbacks, analytics ingestion, dedupe/retry และ metrics dashboard |
 | Grooming Bridge | ตรวจ backend/workflow, booking integration และ customer data permissions |
 | AI Workforce | import/activate specialist profiles ใน live Artifact Hub, provider mapping, tool permissions และ per-agent E2E |
-| Tool Broker / Isolated Sandbox | ยังไม่มี secure production execution broker/sandbox ที่ยืนยัน isolation, allowlist, quotas และ audit end-to-end |
+| Tool Broker | เพิ่ม service ภายในแบบ allowlist-only: text.analyze, json.validate, sha256.digest, url.parse; bearer secret แบบ constant-time, per-user rate limit, bounded input, role-gated API, audit log และ container hardening; มี integration tests |
 | Notification Center | ยังไม่มี persistent user inbox/read state และ delivery adapter ที่ครบวงจร |
 | Backup / Restore | scripts มีอยู่ แต่ยังไม่มี restore drill, RPO/RTO evidence, PostgreSQL+n8n consistency และ off-site verification |
 | Cost / quota | provider usage ingestion, authoritative pricing map, quota enforcement และ cost alerts |
@@ -112,8 +112,8 @@ Base: `main` — PR mergeable แล้ว แต่ยังไม่ merge
 - [x] Windows x64 installer artifact สร้างสำเร็จ
 - [x] Android debug APK artifact สร้างสำเร็จ
 - [x] MIRIN release gate ไม่รับ client-supplied AEGIS PASS และตรวจ HMAC attestation
-- [ ] Full Docker CI รอบล่าสุดหลัง AEGIS changes ต้องจบ success
-- [ ] PR #57 reviewed และ merge โดยผู้มีสิทธิ์
+- [ ] Full Docker CI รอบล่าสุดหลัง AEGIS และ Tool Broker changes ต้องจบ success
+- [ ] Tool Broker allowlist integration tests และ Docker hardening ผ่าน CI\n- [ ] PR #57 reviewed และ merge โดยผู้มีสิทธิ์
 - [ ] Hosted Supabase auth protection และ migration history ผ่าน owner review
 - [ ] n8n signed dispatch/callback E2E ผ่าน เมื่อได้รับอนุญาตให้กลับมาทำ
 - [ ] Provider E2E ของ CGNMeta, CGNFlow, CGNReel และ Feline Universe ผ่านด้วย test accounts
@@ -132,3 +132,12 @@ Base: `main` — PR mergeable แล้ว แต่ยังไม่ merge
 ระบบหลักมี source code และมี automated build/test evidence หลายส่วนแล้ว รวมถึง APK/EXE debug/test artifacts เวอร์ชัน 0.6.3 แต่ยังไม่ควรประกาศ Production Ready จนกว่า external providers, n8n E2E, hosted Supabase security, AEGIS independent attestation, physical-device tests, backup restore drill และ signed release จะผ่านจริง
 
 สถานะปัจจุบัน: **Integrated buildable candidate — not yet production-certified.**
+
+
+## 8. Tool Broker implementation (integration PR #57)
+
+- Private service `apps/tool-broker`, no published port, non-root container, read-only root filesystem, dropped Linux capabilities, no-new-privileges, 128 MiB memory, 0.5 CPU, 32 PID limit and no-exec tmpfs.
+- API `POST /api/tools/execute` is authenticated by Artifact Hub, restricted to owner/admin/editor, bounded by Zod schema, timeout and audit logging. Internal broker bearer secret is server-only and compared in constant time.
+- Four deterministic tools only: text analysis, JSON validation, SHA-256 digest and HTTP(S) URL parsing. No shell, arbitrary code, file system access or outbound network requests.
+- Per-user 30 requests/minute, 64 KiB request body and 50,000-character tool input limits. Tests cover auth, allowlist, malformed JSON, unsafe URL schemes, credentials and body limits.
+- This is a constrained utility broker, not a general-purpose code execution sandbox. The latter remains explicitly disabled until a separate VM/container-per-job threat model and security review are completed.
