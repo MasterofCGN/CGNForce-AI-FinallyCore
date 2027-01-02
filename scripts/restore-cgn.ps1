@@ -63,7 +63,7 @@ if ($manifest.database -ne $dbName) {
 }
 
 Invoke-Docker @("compose", "version")
-$archiveHelper = Join-Path $PSScriptRoot "restore-n8n-archive.py"
+$archiveHelper = Join-Path $PSScriptRoot "restore_n8n_archive.py"
 if (-not (Test-Path $archiveHelper -PathType Leaf)) { throw "Safe n8n archive restore helper is missing: $archiveHelper" }
 $helperMount = (Resolve-Path $archiveHelper).Path
 Invoke-Docker @("run", "--rm", "-v", "$($backupPath):/backup:ro", "-v", "$($helperMount):/restore.py:ro", "python:3.12-alpine", "python", "/restore.py", "--validate-only", "/backup/n8n-data.tar.gz")
