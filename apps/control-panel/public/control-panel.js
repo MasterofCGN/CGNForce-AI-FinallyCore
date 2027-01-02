@@ -725,6 +725,7 @@
         " · Provider " + (runtime.provider_configured ? "CONFIGURED" : "MISSING") +
         " · Data approval " + (runtime.provider_data_approved ? "APPROVED" : "PENDING") +
         " · Queue " + (runtime.queue?.queued ?? 0) + " queued / " + (runtime.queue?.running ?? 0) + " running / " + (runtime.queue?.dead_letter ?? 0) + " dead-letter" +
+        " · Priority high " + (runtime.queue?.high_priority_queued ?? 0) + " / max " + (runtime.queue?.highest_queued_priority ?? "—") +
         " · 24h runs " + (runtime.usage_24h?.runs ?? 0) + " · tokens " + (runtime.usage_24h?.prompt_tokens ?? 0) + "/" + (runtime.usage_24h?.completion_tokens ?? 0) +
         " · Domain workers " + (runtime.domain_workers_online ?? 0) + "/" + (runtime.domain_workers_total ?? 4) + " online" +
         " · Active agents " + runtime.active_agents + "/" + runtime.total_agents +
