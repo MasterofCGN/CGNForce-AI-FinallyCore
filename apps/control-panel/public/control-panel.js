@@ -1369,7 +1369,7 @@
       addMetric("AI AGENTS", active + " / " + totalAgents, "Enabled specialist profiles", active > 0 ? "good" : "warn");
       addMetric("WORKER RUNTIME", workerReady ? "ONLINE" : runtime.worker_enabled ? "OFFLINE" : "DISABLED", runtime.worker_enabled ? (runtime.worker_online ? "Heartbeat detected" : "No recent heartbeat") : "Worker disabled by configuration", workerReady ? "good" : "bad");
       addMetric("HEARTBEAT FLEET", Number(heartbeat.online_workers || 0) + " ONLINE", Number(heartbeat.stale_workers || 0) + " stale · threshold " + Number(heartbeat.threshold_seconds || 45) + "s", Number(heartbeat.stale_workers || 0) > 0 || !runtime.worker_online ? "warn" : "good");
-      addMetric("AI PROVIDER", providerReady ? "CONFIGURED" : "MISSING", "Provider credentials and model configuration", providerReady ? "good" : "warn");
+      addMetric("AI PROVIDER", providerReady ? "CONFIGURED" : "MISSING", runtime.provider_fallback_configured ? "Primary + approved fallback configured" : "Primary provider only; no fallback configured", providerReady ? "good" : "warn");
       addMetric("DATA APPROVAL", approvalReady ? "APPROVED" : "PENDING", "External provider data-use gate", approvalReady ? "good" : "warn");
       addMetric("INFERENCE GATE", inferenceReady ? "READY" : "BLOCKED", "Worker + provider + approval", inferenceReady ? "good" : "bad");
       addMetric("QUEUE · QUEUED", queued, "Waiting for execution", queued > 50 ? "warn" : "neutral");
@@ -1509,7 +1509,7 @@
       $("#settings-worker-state").textContent = (runtime.worker_enabled ? "SPECIALIST ENABLED" : "SPECIALIST DISABLED") +
         " · DOMAIN " + domainReady + "/" + domainTotal;
 
-      $("#settings-provider-state").textContent = runtime.provider_configured ? "CONFIGURED" : "MISSING";
+      $("#settings-provider-state").textContent = (runtime.provider_configured ? "CONFIGURED" : "MISSING") + (runtime.provider_fallback_configured ? " · FALLBACK READY" : " · NO FALLBACK");
       $("#settings-approval-state").textContent = runtime.provider_data_approved ? "APPROVED" : "PENDING";
       $("#settings-agent-count").textContent = String(runtime.active_agents ?? 0) + " / " + String(runtime.total_agents ?? 0);
       $("#settings-runtime-note").textContent = (ready
