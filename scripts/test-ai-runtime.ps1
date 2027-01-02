@@ -6,7 +6,9 @@ param(
     [Parameter()]
     [switch]$ProbeProvider,
     [Parameter()]
-    [switch]$EnableWorker
+    [switch]$EnableWorker,
+    [Parameter()]
+    [switch]$ConfirmWorkerActivation
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -44,6 +46,7 @@ function Set-DotEnvValue {
 }
 
 $resolvedEnv = (Resolve-Path -LiteralPath $EnvFile).Path
+if ($EnableWorker -and -not $ConfirmWorkerActivation) { throw "Worker activation changes a persistent setting. Re-run with -ConfirmWorkerActivation only after provider, data-use and owner approvals are verified." }
 $config = Read-DotEnv -Path $resolvedEnv
 $required = @("AI_PROVIDER_BASE_URL", "AI_PROVIDER_API_KEY", "AI_PROVIDER_MODEL")
 $missing = @($required | Where-Object { -not $config.ContainsKey($_) -or [string]::IsNullOrWhiteSpace([string]$config[$_]) })
@@ -100,7 +103,7 @@ if ($EnableWorker) {
     Set-DotEnvValue -Path $resolvedEnv -Name "AI_AGENT_WORKER_ENABLED" -Value "true"
     Write-Host "AI_AGENT_WORKER_ENABLED set to true. Backup created: $backup" -ForegroundColor Green
     Write-Host "Apply the setting by restarting Artifact Hub: docker compose up -d --no-deps --force-recreate artifact-hub"
-    Write-Host "Then enable one low-risk specialist in Artifact Hub and verify /api/workforce/status and a completed test run before enabling more."
+    Write-Host "Enable one low-risk specialist in Artifact Hub and verify /api/workforce/status and a completed test run before enabling more."
 }
 elseif (-not $ProbeProvider) {
     Write-Host "No provider request was sent. Run with -ProbeProvider to test real inference."
