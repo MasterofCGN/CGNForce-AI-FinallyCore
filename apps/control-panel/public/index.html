@@ -46,6 +46,7 @@
           <button class="nav-item" data-page="projects">
             <span class="nav-icon">◈</span><span>โปรเจกต์</span><kbd>03</kbd>
           </button>
+          <button class="nav-item" data-page="monitor"><span class="nav-icon">◉</span><span>System Monitor</span><kbd>10</kbd></button>
           <button class="nav-item" data-page="devices"><span class="nav-icon">▣</span><span>MultiPhone Manager</span><kbd>09</kbd></button>
           <button class="nav-item" data-page="jobs">
             <span class="nav-icon">⇄</span><span>งานประมวลผล</span><kbd>04</kbd>
@@ -492,6 +493,14 @@
             </div>
             <div class="artifact-note"><span class="note-icon">◈</span><span>ไฟล์จริงเก็บใน Supabase Storage หรือ Google Drive; Artifact Vault เก็บ URL, SHA-256, metadata และประวัติ version</span></div>
             <div class="panel table-panel"><div id="artifacts-table" class="table-wrap"><div class="empty-state"><span class="empty-glyph">◈</span><strong>คลัง Artifact พร้อมค้นหา</strong><span>ค้นหาด้วย key หรือ metadata เมื่อเชื่อมต่อ API แล้ว</span></div></div></div>
+          </section>
+
+          <section class="page-section" id="page-monitor">
+            <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> HOST RESOURCE TELEMETRY</div><h1>System <span class="gradient-text">Monitor</span></h1><p class="hero-subtitle">ตรวจสอบทรัพยากรเครื่อง Host ที่รัน Local Agent พร้อมสถานะ ADB และ Screen Mirror</p></div><button class="secondary-button" id="system-monitor-refresh" type="button">⟳ Refresh</button></div>
+            <section class="panel monitor-agent-panel"><div class="panel-heading"><div><span class="section-kicker">LOCAL AGENT CONNECTION</span><h2>MultiPhone Host Telemetry</h2></div><span class="workforce-run-state" id="system-monitor-status">DISCONNECTED</span></div><p id="system-monitor-message" class="form-hint">เชื่อมต่อ Local Agent ผ่านหน้า MultiPhone Manager ก่อน เพื่ออ่านข้อมูลจริง</p><button class="text-button" data-go="devices" type="button">เปิด MultiPhone Manager →</button></section>
+            <div class="system-metric-grid" id="system-metrics" aria-live="polite"><div class="empty-state"><strong>รอข้อมูลจาก Host</strong><span>ไม่มีการแสดงค่าจำลอง</span></div></div>
+            <section class="panel monitor-host-panel"><div class="panel-heading"><div><span class="section-kicker">HOST IDENTITY</span><h2>Host & Runtime</h2></div></div><dl id="system-host-details" class="system-host-details"><div><dt>Hostname</dt><dd>—</dd></div></dl></section>
+            <p class="studio-disclaimer"><span>ⓘ</span> ค่าทรัพยากรเป็นข้อมูลจากเครื่องที่รัน MultiPhone Local Agent ไม่ใช่สถานะรวมของ Cloud, Supabase หรือ n8n</p>
           </section>
 
           <section class="page-section" id="page-devices">
