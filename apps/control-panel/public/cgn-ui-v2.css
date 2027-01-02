@@ -277,3 +277,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .job-retry-button:hover:not(:disabled) { background:rgba(84,211,255,.2); transform:translateY(-1px); }
 .job-retry-button:focus-visible { outline:2px solid var(--cgn-cyan); outline-offset:3px; }
 .job-retry-button:disabled { cursor:wait; opacity:.65; }
+
+
+.tool-broker-panel,.tool-broker-result { margin-bottom:18px; padding:22px; }
+.tool-broker-form { display:grid; gap:16px; }
+.tool-broker-field { display:grid; gap:8px; color:var(--text-secondary); font-size:13px; font-weight:700; }
+.tool-broker-field .form-input { width:100%; min-width:0; }
+.tool-broker-field textarea { resize:vertical; min-height:150px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:13px; }
+.tool-broker-actions { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.tool-broker-output { overflow:auto; max-height:420px; margin:0; padding:16px; border:1px solid var(--border); border-radius:12px; background:rgba(2,8,18,.72); color:var(--cyan); white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace; }
+#tool-broker-submit:disabled { opacity:.6; cursor:wait; }
+@media(max-width:680px) { .tool-broker-panel,.tool-broker-result { padding:15px; } .tool-broker-actions { align-items:stretch; flex-direction:column; } .tool-broker-actions .primary-button { width:100%; } }
