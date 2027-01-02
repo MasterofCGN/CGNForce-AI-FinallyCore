@@ -1,6 +1,16 @@
 name: Standalone Worker Installers
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "workers/cgnmeta-auto-bot/**"
+      - "workers/cgnreel-auto-bot/**"
+      - "workers/feline-universe/**"
+      - "packages/worker-runtime/**"
+      - "packages/shared-types/**"
+      - "scripts/package-worker-installers.ps1"
+      - ".github/workflows/build-worker-installers.yml"
   push:
     branches: [main]
     paths:
