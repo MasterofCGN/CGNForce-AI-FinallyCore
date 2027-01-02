@@ -11,7 +11,7 @@ const MEDIA_UPLOAD_POLICY = Object.freeze({
 });
 
 function getProxyRequestPolicy(pathname) {
-  if (pathname === "/api/v1/media/upload") return MEDIA_UPLOAD_POLICY;
+  if (/^\/api\/media\/upload\/[0-9a-f-]{36}$/i.test(pathname)) return MEDIA_UPLOAD_POLICY;
   return DEFAULT_PROXY_POLICY;
 }
 
