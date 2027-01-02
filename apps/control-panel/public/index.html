@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#050611" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="color-scheme" content="dark" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="mask-icon" href="./cgnforce-mark.svg" color="#45eaff" />
@@ -92,6 +95,7 @@
           <div class="breadcrumb"><span>CGNFORCE AI FINALLYCORE</span><b>/</b><strong id="breadcrumb-current">ภาพรวมระบบ</strong></div>
           <div class="topbar-actions">
             <div class="live-clock"><span class="pulse-dot"></span><span id="local-time">--:--:--</span><small>LOCAL</small></div>
+            <button id="install-app-button" class="install-app-button" type="button" hidden aria-label="ติดตั้ง CGNForce AI FinallyCore"><span aria-hidden="true">⇩</span> ติดตั้งแอป</button>
             <button id="refresh-button" class="icon-button refresh-button" aria-label="รีเฟรชข้อมูล">⟳</button>
             <button id="header-connect" class="user-chip"><span class="avatar small">CG</span><span id="auth-label">เชื่อมต่อ API</span><span class="chevron">⌄</span></button>
           </div>
