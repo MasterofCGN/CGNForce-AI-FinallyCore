@@ -209,7 +209,7 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
       "SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS active FROM ai_agents"
     ),
     pool.query(
-      "SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter,count(*) FILTER (WHERE status='failed')::integer AS failed,count(*) FILTER (WHERE status='queued' AND priority >= 75)::integer AS high_priority_queued,count(*) FILTER (WHERE status='queued' AND priority <= 25)::integer AS low_priority_queued,max(priority) FILTER (WHERE status='queued')::integer AS highest_queued_priority FROM ai_agent_runs"
+      "SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter,count(*) FILTER (WHERE status='failed')::integer AS failed,count(*) FILTER (WHERE status='queued' AND priority >= 75)::integer AS high_priority_queued,count(*) FILTER (WHERE status='queued' AND priority <= 25)::integer AS low_priority_queued,max(priority) FILTER (WHERE status='queued')::integer AS highest_queued_priority,count(*) FILTER (WHERE status='queued' AND created_at <= now() - interval '15 minutes')::integer AS queued_over_15m,COALESCE(max(EXTRACT(EPOCH FROM (now()-created_at))) FILTER (WHERE status='queued'),0)::integer AS oldest_queued_age_seconds FROM ai_agent_runs"
     ),
     pool.query(
       "SELECT worker_id,status,current_run_id,started_at,last_seen_at,updated_at FROM ai_worker_heartbeats WHERE last_seen_at > now() - interval '24 hours' ORDER BY last_seen_at DESC LIMIT 10"
@@ -327,7 +327,7 @@ const mirinCommandSchema = z.object({
 app.get("/api/mirin/status", auth, async (_req, res) => {
   const [agents, queue, latest] = await Promise.all([
     pool.query("SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS enabled FROM ai_agents"),
-    pool.query("SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter,count(*) FILTER (WHERE status='queued' AND priority >= 75)::integer AS high_priority_queued,max(priority) FILTER (WHERE status='queued')::integer AS highest_queued_priority FROM ai_agent_runs"),
+    pool.query("SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter,count(*) FILTER (WHERE status='queued' AND priority >= 75)::integer AS high_priority_queued,max(priority) FILTER (WHERE status='queued')::integer AS highest_queued_priority,count(*) FILTER (WHERE status='queued' AND created_at <= now() - interval '15 minutes')::integer AS queued_over_15m,COALESCE(max(EXTRACT(EPOCH FROM (now()-created_at))) FILTER (WHERE status='queued'),0)::integer AS oldest_queued_age_seconds FROM ai_agent_runs"),
     pool.query("SELECT id,status,created_at,completed_at FROM ai_workforce_runs ORDER BY created_at DESC LIMIT 5")
   ]);
   const keys = ["mirin-chief-of-staff","chief-analyst-engineer","fullbuild-promax-agent","qa-sdet","security-iam","devops-release","ai-evaluation-redteam"];
