@@ -29,7 +29,7 @@ test("body reader rejects payloads over the configured limit", async () => {
   const payload = Buffer.alloc(1024 * 1024 + 1, 7);
   await assert.rejects(
     readRequestBody(Readable.from([payload]), 1024 * 1024),
-    /Request body exceeds the 1 MiB desktop proxy limit/
+    (error) => error.statusCode === 413 && /Request body exceeds the 1 MiB desktop proxy limit/.test(error.message)
   );
 });
 
