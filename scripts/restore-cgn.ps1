@@ -63,7 +63,10 @@ if ($manifest.database -ne $dbName) {
 }
 
 Invoke-Docker @("compose", "version")
-Invoke-Docker @("run", "--rm", "-v", "$($backupPath):/backup:ro", "alpine:3.20", "sh", "-lc", "tar -tzf /backup/n8n-data.tar.gz > /dev/null")
+$archiveHelper = Join-Path $PSScriptRoot "restore-n8n-archive.py"
+if (-not (Test-Path $archiveHelper -PathType Leaf)) { throw "Safe n8n archive restore helper is missing: $archiveHelper" }
+$helperMount = (Resolve-Path $archiveHelper).Path
+Invoke-Docker @("run", "--rm", "-v", "$($backupPath):/backup:ro", "-v", "$($helperMount):/restore.py:ro", "python:3.12-alpine", "python", "/restore.py", "--validate-only", "/backup/n8n-data.tar.gz")
 
 Invoke-Docker @("compose", "up", "-d", "artifact-db", "n8n")
 $dbReady = $false
@@ -99,7 +102,8 @@ Invoke-Docker @("compose", "stop", "artifact-hub", "cgn-ai-center", "cgnmeta-aut
 Invoke-Docker @("compose", "exec", "-T", "artifact-db", "pg_restore", "-U", $dbUser, "-d", $dbName, "--clean", "--if-exists", "--no-owner", "--exit-on-error", $containerDump)
 Invoke-Docker @("compose", "exec", "-T", "artifact-db", "rm", "-f", $containerDump)
 
-Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data", "-v", "$($backupPath):/backup:ro", "alpine:3.20", "sh", "-lc", "find /data -mindepth 1 -exec rm -rf {} \; && tar -xzf /backup/n8n-data.tar.gz -C /data")
+$helperMount = (Resolve-Path $archiveHelper).Path
+Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data", "-v", "$($backupPath):/backup:ro", "-v", "$($helperMount):/restore.py:ro", "python:3.12-alpine", "python", "/restore.py", "/backup/n8n-data.tar.gz", "/data")
 $n8nDataCheck = & docker run --rm -v "$($n8nMount.Name):/data:ro" alpine:3.20 sh -lc "find /data -mindepth 1 -maxdepth 1 -print -quit"
 if ($LASTEXITCODE -ne 0 -or -not $n8nDataCheck) { throw "Restored n8n volume is empty or unreadable." }
 
