@@ -254,3 +254,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .ops-alert-item.info b { color:var(--cgn-cyan); }
 @media(max-width:760px) { .monitor-ops-panel { padding:14px; } .ops-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:390px) { .ops-metric-grid { grid-template-columns:1fr; } }
+
+/* Job queue operations */
+.queue-overview { padding:18px; margin:16px 0; }
+.queue-overview-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.queue-overview-heading>div { display:grid; gap:4px; }
+.queue-overview-heading strong { font-size:15px; color:var(--cgn-text); }
+.queue-snapshot-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.queue-snapshot-card { position:relative; display:grid; gap:6px; padding:13px; min-width:0; border:1px solid var(--cgn-border); border-radius:10px; background:rgba(7,12,29,.7); }
+.queue-snapshot-card>span { color:var(--cgn-muted); font-size:9px; font-weight:800; letter-spacing:.09em; }
+.queue-snapshot-card>strong { color:var(--cgn-text); font-size:23px; font-variant-numeric:tabular-nums; }
+.queue-snapshot-card>small { color:var(--cgn-muted); font-size:10px; line-height:1.4; }
+.queue-snapshot-dot { position:absolute; right:13px; top:15px; width:7px; height:7px; border-radius:50%; background:#8792a8; }
+.queue-snapshot-dot.good { background:#55e6ae; } .queue-snapshot-dot.warn { background:#ffc66d; } .queue-snapshot-dot.bad { background:#ff718d; } .queue-snapshot-dot.active { background:var(--cgn-cyan); box-shadow:0 0 9px var(--cgn-cyan); }
+.queue-snapshot-alerts { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+.queue-snapshot-alert,.queue-snapshot-ok { margin:0; padding:7px 10px; border-radius:7px; background:rgba(130,145,170,.08); color:var(--cgn-muted); font-size:10px; }
+.queue-snapshot-alert.warning { color:#ffc66d; } .queue-snapshot-alert.critical { color:#ff718d; } .queue-snapshot-ok { color:#55e6ae; }
+@media(max-width:850px) { .queue-snapshot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:520px) { .queue-overview { padding:13px; } .queue-snapshot-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
