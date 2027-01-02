@@ -5,6 +5,7 @@ const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf
 const javascript = readFileSync(new URL("../public/control-panel.js", import.meta.url), "utf8");
 const stylesheet = readFileSync(new URL("../public/control-panel.css", import.meta.url), "utf8");
 const artifactHub = readFileSync(new URL("../../artifact-hub/src/server.ts", import.meta.url), "utf8");
+const compose = readFileSync(new URL("../../../docker-compose.yml", import.meta.url), "utf8");
 const artifactWorker = readFileSync(new URL("../../artifact-hub/src/agent-worker.ts", import.meta.url), "utf8");
 
 describe("Control Panel Settings & Connections hub", () => {
@@ -245,5 +246,16 @@ describe("MIRIN independent AEGIS release gate", () => {
     expect(artifactHub).toContain('return res.status(403).json({');
     expect(artifactHub).not.toContain('aegis_decision: z.enum');
     expect(artifactHub).toContain('aegis_attestation_verified: aegisAttestationVerified');
+  });
+});
+
+describe("container secret wiring", () => {
+  it("passes optional fallback and AEGIS secrets only to the Artifact Hub service", () => {
+    const artifactHubService = compose.split("\n  cgn-ai-center:")[0];
+    expect(artifactHubService).toContain("AI_PROVIDER_FALLBACK_BASE_URL:");
+    expect(artifactHubService).toContain("AI_PROVIDER_FALLBACK_API_KEY:");
+    expect(artifactHubService).toContain("AI_PROVIDER_FALLBACK_MODEL:");
+    expect(artifactHubService).toContain("AI_PROVIDER_FALLBACK_DATA_APPROVED:");
+    expect(artifactHubService).toContain("AEGIS_PRIME_SHARED_SECRET:");
   });
 });
