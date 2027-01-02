@@ -86,9 +86,27 @@ async function createFilm(job: WorkerEnvelope): Promise<Record<string, unknown>>
   };
 }
 
-export async function processJob(job: WorkerEnvelope): Promise<Record<string, unknown>> {
-  if (job.job_type !== "cgnflow.create_film") {
-    throw new Error(`Unsupported CGNFlow job type: ${job.job_type}`);
+async function generateSingleImage(job: WorkerEnvelope): Promise<Record<string, unknown>> {
+  const prompt = typeof job.payload.prompt === "string" ? job.payload.prompt.trim() : "";
+  if (!prompt || prompt.length > 4000) throw new Error("prompt is required and must be at most 4000 characters");
+  const negative = typeof job.payload.negative_prompt === "string" ? job.payload.negative_prompt.trim().slice(0, 1500) : "";
+  const ratio = typeof job.payload.aspect_ratio === "string" ? job.payload.aspect_ratio : "1:1";
+  const sizes: Record<string, string> = { "1:1": "1024x1024", "3:2": "1536x1024", "2:3": "1024x1536", "16:9": "1536x1024", "9:16": "1024x1536" };
+  if (!Object.hasOwn(sizes, ratio)) throw new Error("aspect_ratio must be one of 1:1, 3:2, 2:3, 16:9, or 9:16");
+  const count = Number(job.payload.count ?? 1);
+  if (!Number.isInteger(count) || count < 1 || count > 4) throw new Error("count must be an integer from 1 to 4");
+  const root = path.resolve(process.env.WORKER_MEDIA_DIR ?? "/data/media");
+  const paths: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const fullPrompt = negative ? `${prompt}. Avoid: ${negative}` : prompt;
+    const output = path.join(root, job.job_id, `image-${String(index + 1).padStart(2, "0")}.png`);
+    paths.push(await generateImageFile(fullPrompt, output, sizes[ratio]));
   }
-  return createFilm(job);
+  return { format: "png", aspect_ratio: ratio, count: paths.length, image_paths: paths, provider: "configured-openai-compatible-images-api" };
+}
+
+export async function processJob(job: WorkerEnvelope): Promise<Record<string, unknown>> {
+  if (job.job_type === "cgnflow.create_film") return createFilm(job);
+  if (job.job_type === "ai_image.generate") return generateSingleImage(job);
+  throw new Error(`Unsupported CGNFlow job type: ${job.job_type}`);
 }
