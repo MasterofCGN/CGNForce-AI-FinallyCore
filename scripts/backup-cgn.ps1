@@ -121,6 +121,7 @@ $manifest = [ordered]@{
     database_dump = "artifact-db.dump"
     n8n_archive = "n8n-data.tar.gz"
     n8n_volume = $n8nMount.Name
+    n8n_stopped_for_snapshot = ($quiescedServices -contains "n8n")
     snapshot_consistency = "application-writers-stopped-during-postgresql-and-n8n-snapshots"
     quiesced_services = @($quiescedServices)
     database_sha256 = (Get-FileHash $databaseDumpPath -Algorithm SHA256).Hash
