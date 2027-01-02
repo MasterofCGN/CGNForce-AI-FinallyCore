@@ -5,7 +5,8 @@
   "description": "Windows desktop shell for CGNForce AI FinallyCore Command Deck",
   "main": "main.cjs",
   "scripts": {
-    "dist": "electron-builder --win nsis --publish never"
+    "dist": "electron-builder --win nsis --publish never",
+    "test": "node --test test/*.test.cjs"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -19,6 +20,7 @@
     },
     "files": [
       "main.cjs",
+      "proxy.cjs",
       "assets/cgnforce-icon-256.png"
     ],
     "extraResources": [
