@@ -81,7 +81,9 @@ async function createFilm(job: WorkerEnvelope): Promise<Record<string, unknown>>
     scene_count: plan.scenes.length,
     duration_seconds: duration,
     scene_image_paths: images,
+    scene_image_urls: images.map((_image, index) => `/api/media/${job.job_id}/scene-${String(index + 1).padStart(2, "0")}.png`),
     video_path: videoPath,
+    video_url: `/api/media/${job.job_id}/cgnflow-vertical-film.mp4`,
     render: { format: "mp4", width: 1080, height: 1920, fps: 30, codec: "h264" }
   };
 }
@@ -102,7 +104,14 @@ async function generateSingleImage(job: WorkerEnvelope): Promise<Record<string, 
     const output = path.join(root, job.job_id, `image-${String(index + 1).padStart(2, "0")}.png`);
     paths.push(await generateImageFile(fullPrompt, output, sizes[ratio]));
   }
-  return { format: "png", aspect_ratio: ratio, count: paths.length, image_paths: paths, provider: "configured-openai-compatible-images-api" };
+  return {
+    format: "png",
+    aspect_ratio: ratio,
+    count: paths.length,
+    image_paths: paths,
+    media_urls: paths.map((_image, index) => `/api/media/${job.job_id}/image-${String(index + 1).padStart(2, "0")}.png`),
+    provider: "configured-openai-compatible-images-api"
+  };
 }
 
 export async function processJob(job: WorkerEnvelope): Promise<Record<string, unknown>> {
