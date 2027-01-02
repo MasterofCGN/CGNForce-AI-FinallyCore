@@ -23,7 +23,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check Electron main-process syntax
-        run: node --check desktop-app/main.cjs
+        run: |
+          node --check desktop-app/main.cjs
+          node --check desktop-app/proxy.cjs
+      - name: Test Electron desktop proxy
+        run: npm test --prefix desktop-app
       - name: Validate PowerShell backup and restore scripts
         shell: pwsh
         run: |
