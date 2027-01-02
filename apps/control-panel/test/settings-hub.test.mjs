@@ -271,6 +271,9 @@ describe("backup and restore integrity contracts", () => {
     expect(backupScript).toContain("Backup manifest could not be verified after writing");
     expect(backupScript).toContain("PostgreSQL backup checksum verification failed");
     expect(backupScript).toContain("n8n backup checksum verification failed");
+    expect(backupScript).toContain('Invoke-Docker @("compose", "stop", "n8n")');
+    expect(backupScript).toContain('Invoke-Docker @("compose", "start", "n8n")');
+    expect(backupScript).toContain("n8n_stopped_for_snapshot = $true");
   });
 
   it("preflights restores, creates a safety backup and verifies restored services", () => {
