@@ -151,3 +151,29 @@ describe("AI Workforce activation readiness contract", () => {
     expect(javascript).toContain('" · Blockers: " + blockers.join(", ")');
   });
 });
+
+
+describe("AI Workforce priority scheduler", () => {
+  const artifactDb = readFileSync(new URL("../../artifact-hub/src/db.ts", import.meta.url), "utf8");
+  const artifactServer = readFileSync(new URL("../../artifact-hub/src/server.ts", import.meta.url), "utf8");
+  const artifactWorker = readFileSync(new URL("../../artifact-hub/src/agent-worker.ts", import.meta.url), "utf8");
+
+  it("persists bounded priority on workforce and specialist run records", () => {
+    expect(artifactDb).toContain("priority INTEGER NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100)");
+    expect(artifactDb).toContain("ALTER TABLE ai_agent_runs ADD COLUMN IF NOT EXISTS priority");
+    expect(artifactServer).toContain("priority: z.number().int().min(0).max(100).default(50)");
+    expect(artifactServer).toContain("planned_agents,priority,status");
+    expect(artifactServer).toContain("context,priority,status,max_attempts");
+  });
+
+  it("includes priority in idempotency and claims work by priority with safe row locking", () => {
+    expect(artifactServer).toContain("priority: parsed.data.priority");
+    expect(artifactWorker).toContain("ORDER BY run.priority DESC,run.created_at,run.step_index");
+    expect(artifactWorker).toContain("FOR UPDATE OF run SKIP LOCKED");
+  });
+
+  it("exposes an operator priority selector and sends it with workforce submissions", () => {
+    expect(html).toContain('id="workforce-priority"');
+    expect(javascript).toContain('priority: Number($("#workforce-priority").value)');
+  });
+});
