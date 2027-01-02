@@ -62,3 +62,12 @@ describe("AI Workforce bulk activation control", () => {
     expect(javascript).toContain('await loadWorkforce()');
   });
 });
+
+
+describe("domain worker health visibility", () => {
+  it("loads domain worker health independently from specialist runtime status", () => {
+    expect(javascript).toContain('api("/api/v1/workers/health")');
+    expect(javascript).toContain('Promise.allSettled');
+    expect(javascript).toContain('" · DOMAIN " + domainReady + "/" + domainTotal');
+  });
+});
