@@ -68,8 +68,6 @@ services:
       artifact-db:
         condition: service_healthy
       tool-broker:
-    networks:
-      - tool_broker_net
         condition: service_healthy
     restart: unless-stopped
 
