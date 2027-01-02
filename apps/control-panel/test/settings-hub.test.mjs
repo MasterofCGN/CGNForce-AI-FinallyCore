@@ -188,3 +188,13 @@ describe("AI Workforce priority queue telemetry", () => {
     expect(javascript).toContain("runtime.queue?.highest_queued_priority");
   });
 });
+
+
+describe("MIRIN priority queue status", () => {
+  it("returns and renders priority metrics in MIRIN status", () => {
+    expect(artifactHub).toContain("high_priority_queued");
+    expect(artifactHub).toContain("highest_queued_priority");
+    expect(javascript).toContain('[queue.high_priority_queued ?? 0, "High priority"]');
+    expect(javascript).toContain('[queue.highest_queued_priority ?? "—", "Highest priority"]');
+  });
+});
