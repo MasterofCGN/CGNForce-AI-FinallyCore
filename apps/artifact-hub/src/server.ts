@@ -166,6 +166,23 @@ async function log(user: string | undefined, action: string, type?: string, id?:
   );
 }
 
+async function createUserNotification(
+  userId: string,
+  category: "info" | "success" | "warning" | "error",
+  title: string,
+  message: string,
+  metadata: Record<string, unknown> = {}
+): Promise<void> {
+  try {
+    await pool.query(
+      "INSERT INTO user_notifications(user_id,category,title,message,metadata) VALUES($1,$2,$3,$4,$5::jsonb)",
+      [userId, category, title.slice(0, 160), message.slice(0, 2000), JSON.stringify(metadata)]
+    );
+  } catch (error) {
+    console.error("User notification could not be persisted", { category, error });
+  }
+}
+
 const schema = z.object({
   name: z.string().min(1).max(160),
   slug: z.string().min(1).max(180).regex(/^[a-z0-9-]+$/),
@@ -202,6 +219,43 @@ app.post("/api/auth/login", async (req, res) => {
 });
 
 app.get("/api/me", auth, (req: AuthReq, res) => res.json({ user: req.user }));
+
+app.get("/api/notifications", auth, async (req: AuthReq, res) => {
+  const requestedLimit = Number(req.query.limit ?? 30);
+  const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(100, Math.floor(requestedLimit))) : 30;
+  const [items, unread] = await Promise.all([
+    pool.query(
+      "SELECT id,category,title,message,metadata,read_at,created_at FROM user_notifications WHERE user_id=$1 AND expires_at > now() ORDER BY created_at DESC LIMIT $2",
+      [req.user!.id, limit]
+    ),
+    pool.query(
+      "SELECT count(*)::integer AS unread_count FROM user_notifications WHERE user_id=$1 AND read_at IS NULL AND expires_at > now()",
+      [req.user!.id]
+    )
+  ]);
+  return res.json({ items: items.rows, unread_count: unread.rows[0].unread_count });
+});
+
+app.post("/api/notifications/read-all", auth, async (req: AuthReq, res) => {
+  const result = await pool.query(
+    "UPDATE user_notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL AND expires_at > now()",
+    [req.user!.id]
+  );
+  await log(req.user!.id, "notifications.read_all", "notification", undefined, { updated: result.rowCount ?? 0 });
+  return res.json({ updated: result.rowCount ?? 0 });
+});
+
+app.post("/api/notifications/:id/read", auth, async (req: AuthReq, res) => {
+  const id = String(req.params.id);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Invalid notification identifier" });
+  const result = await pool.query(
+    "UPDATE user_notifications SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND user_id=$2 AND expires_at > now() RETURNING id,read_at",
+    [id, req.user!.id]
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "Notification not found" });
+  return res.json({ notification: result.rows[0] });
+});
+
 
 app.get("/api/workforce/status", auth, async (_req, res) => {
   const [counts, queue, workerRows, usage] = await Promise.all([
@@ -557,6 +611,13 @@ app.post("/api/mirin/approvals", auth, roles("owner", "admin", "editor"), async 
       action_digest: assessment.actionDigest,
       risk_tier: assessment.riskTier
     });
+    await createUserNotification(
+      req.user!.id,
+      "warning",
+      "MIRIN approval requested",
+      parsed.data.action_type + " requires independent review in " + parsed.data.environment + ".",
+      { approval_id: approval.id, environment: parsed.data.environment, risk_tier: assessment.riskTier }
+    );
     return res.status(inserted.rowCount ? 201 : 200).json({ approval, assessment, execution_authorized: false });
   } catch (error) {
     return res.status(400).json({ error: error instanceof Error ? error.message : "Approval request rejected" });
@@ -1235,6 +1296,13 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
     );
     await client.query("COMMIT");
     transactionOpen = false;
+    await createUserNotification(
+      req.user!.id,
+      "info",
+      "AI Workforce run queued",
+      sequentialPlan.length + " specialist steps were added to your priority queue.",
+      { workforce_run_id: workforceRunId, specialist_count: sequentialPlan.length, priority: parsed.data.priority }
+    );
     return res.status(202).json({
       workforce_run_id: workforceRunId,
       status: "queued",
