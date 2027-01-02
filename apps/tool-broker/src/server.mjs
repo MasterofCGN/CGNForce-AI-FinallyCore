@@ -146,7 +146,8 @@ const server = createServer(async (request, response) => {
   if (request.headers.authorization !== "Bearer " + SECRET) {
     return json(response, 401, { error: "unauthorized", request_id: requestId });
   }
-  const callerId = String(request.headers["x-cgn-caller-id"] ?? request.socket.remoteAddress ?? "unknown").slice(0, 80);\n  if (!allowRate(callerId)) {
+  const callerId = String(request.headers["x-cgn-caller-id"] ?? request.socket.remoteAddress ?? "unknown").slice(0, 80);
+  if (!allowRate(callerId)) {
     return json(response, 429, { error: "rate_limit_exceeded", request_id: requestId });
   }
   if (!String(request.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
