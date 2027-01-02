@@ -111,7 +111,7 @@ export async function chatJson<T extends JsonObject>(
   return parsed as T;
 }
 
-export async function generateImageFile(prompt: string, outputPath: string): Promise<string> {
+export async function generateImageFile(prompt: string, outputPath: string, requestedSize = process.env.CGN_IMAGE_SIZE ?? "1024x1536"): Promise<string> {
   const base = requiredEnv("CGN_IMAGE_BASE_URL");
   const key = requiredEnv("CGN_IMAGE_API_KEY");
   const model = requiredEnv("CGN_IMAGE_MODEL");
@@ -124,7 +124,7 @@ export async function generateImageFile(prompt: string, outputPath: string): Pro
     body: JSON.stringify({
       model,
       prompt,
-      size: process.env.CGN_IMAGE_SIZE ?? "1024x1536",
+      size: requestedSize,
       n: 1,
       response_format: "b64_json"
     })
