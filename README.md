@@ -182,3 +182,15 @@ The Artifact Hub specialist runtime supports one explicitly configured fallback 
 ## AEGIS PRIME independent release attestation
 
 The MIRIN release-gate endpoint does not trust a client-supplied AEGIS decision. It binds build/test/security declarations, evidence digests, the Git commit SHA and CI run ID into one SHA-256 release digest. AEGIS PRIME must sign that exact digest with the server-only `AEGIS_PRIME_SHARED_SECRET` using HMAC-SHA256 over `releaseDigest\ndecision\nreviewerId\nissuedAt`. Attestations expire after 15 minutes, with at most 60 seconds of future clock skew. Missing attestations leave the release `UNVERIFIED`; invalid signatures are rejected. The shared secret belongs only to the independent AEGIS evaluator and Artifact Hub server, never the Control Deck, APK or EXE.
+
+
+## PostgreSQL + n8n backup and restore
+
+Run from the repository root on a Windows host with PowerShell 7, Docker Desktop and the matching `.env`:
+
+```powershell
+pwsh -NoProfile -File .\\scripts\\backup-cgn.ps1 -Destination .\\backups
+pwsh -NoProfile -File .\\scripts\\restore-cgn.ps1 -BackupDirectory .\\backups\\<timestamp> -ConfirmOverwrite -SafetyBackupDestination .\\backups\\pre-restore
+```
+
+Backups contain a PostgreSQL custom-format dump, an n8n persistent-volume archive and an atomic JSON manifest with application version, Git commit, backup ID and SHA-256 checksums. Restore validates both checksums and the n8n tar archive, checks the database target, runs `pg_restore --list` before stopping services, creates a fresh safety backup automatically, restores PostgreSQL and n8n, verifies required Artifact Hub/BaeMoo tables, and checks Artifact Hub, AI Center and n8n health endpoints. Keep backups encrypted and off-host; `-IncludeEnvironmentFile` explicitly includes private secrets and should be avoided unless required. A successful script run is not a substitute for a scheduled isolated restore drill.
