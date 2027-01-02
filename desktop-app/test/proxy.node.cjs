@@ -12,10 +12,14 @@ test("ordinary desktop API requests retain a bounded 2 MiB body and 30 second ti
   });
 });
 
-test("authenticated media upload accepts the API's 100 MiB limit and a longer timeout", () => {
-  assert.deepEqual(getProxyRequestPolicy("/api/v1/media/upload"), {
+test("authenticated media upload route accepts the API's 100 MiB limit and a longer timeout", () => {
+  assert.deepEqual(getProxyRequestPolicy("/api/media/upload/123e4567-e89b-12d3-a456-426614174000"), {
     maxBodyBytes: 100 * 1024 * 1024,
     timeoutMs: 180000
+  });
+  assert.deepEqual(getProxyRequestPolicy("/api/media/upload/not-a-uuid"), {
+    maxBodyBytes: 2 * 1024 * 1024,
+    timeoutMs: 30000
   });
 });
 
