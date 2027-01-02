@@ -61,7 +61,12 @@ Invoke-Docker @("compose", "exec", "-T", "artifact-db", "pg_dump", "-U", $dbUser
 Invoke-Docker @("cp", "${dbId}:$containerDump", (Join-Path $backupPath "artifact-db.dump"))
 Invoke-Docker @("compose", "exec", "-T", "artifact-db", "rm", "-f", $containerDump)
 
-Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data:ro", "-v", "$($backupPath):/backup", "alpine:3.20", "tar", "-czf", "/backup/n8n-data.tar.gz", "-C", "/data", ".")
+Invoke-Docker @("compose", "stop", "n8n")
+try {
+    Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data:ro", "-v", "$($backupPath):/backup", "alpine:3.20", "tar", "-czf", "/backup/n8n-data.tar.gz", "-C", "/data", ".")
+} finally {
+    Invoke-Docker @("compose", "start", "n8n")
+}
 
 $databaseDumpPath = Join-Path $backupPath "artifact-db.dump"
 $n8nArchivePath = Join-Path $backupPath "n8n-data.tar.gz"
@@ -94,6 +99,7 @@ $manifest = [ordered]@{
     database_dump = "artifact-db.dump"
     n8n_archive = "n8n-data.tar.gz"
     n8n_volume = $n8nMount.Name
+    n8n_stopped_for_snapshot = $true
     database_sha256 = (Get-FileHash $databaseDumpPath -Algorithm SHA256).Hash
     n8n_sha256 = (Get-FileHash $n8nArchivePath -Algorithm SHA256).Hash
     environment_file_included = [bool]$IncludeEnvironmentFile
