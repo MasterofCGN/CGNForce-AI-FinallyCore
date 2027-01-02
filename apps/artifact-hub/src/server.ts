@@ -1407,7 +1407,7 @@ app.post(
       });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "EEXIST") return res.status(409).json({ error: "Upload identifier already exists" });
-      req.log?.error?.({ err: error, uploadId }, "Media upload failed");
+      console.error("Media upload failed", { uploadId, error });
       return res.status(500).json({ error: "Could not store uploaded media" });
     }
   }
