@@ -1,6 +1,7 @@
 import {
   chatJson,
   generateImageFile,
+  editImageFile,
   renderVerticalSlideshow,
   resolveMediaPath,
   type WorkerEnvelope
@@ -114,8 +115,42 @@ async function generateSingleImage(job: WorkerEnvelope): Promise<Record<string, 
   };
 }
 
+async function editSingleImage(job: WorkerEnvelope, petTransform: boolean): Promise<Record<string, unknown>> {
+  const source = typeof job.payload.source_media_path === "string" ? job.payload.source_media_path.trim() : "";
+  if (!source || source.length > 500 || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*\\.png$/i.test(source)) {
+    throw new Error("source_media_path must be a relative PNG path inside WORKER_MEDIA_DIR");
+  }
+  const prompt = typeof job.payload.prompt === "string" ? job.payload.prompt.trim() : "";
+  if (!prompt || prompt.length > 3000) throw new Error("prompt is required and must be at most 3000 characters");
+  let finalPrompt = prompt;
+  if (petTransform) {
+    const petType = typeof job.payload.pet_type === "string" ? job.payload.pet_type : "cat";
+    const style = typeof job.payload.style === "string" ? job.payload.style : "cinematic_portrait";
+    const allowedPets = new Set(["cat", "dog", "rabbit", "bird", "other"]);
+    const allowedStyles = new Set(["cinematic_portrait", "storybook", "watercolor", "anime", "royal_portrait", "fantasy", "studio_photo"]);
+    if (!allowedPets.has(petType)) throw new Error("pet_type must be cat, dog, rabbit, bird, or other");
+    if (!allowedStyles.has(style)) throw new Error("Unsupported pet transformation style");
+    finalPrompt = `Transform this ${petType} photograph into a ${style} style image. Preserve the pet's identity, facial features, markings, pose and recognizable appearance. ${prompt}`;
+  }
+  const root = path.resolve(process.env.WORKER_MEDIA_DIR ?? "/data/media");
+  const input = await resolveMediaPath(source);
+  const outputName = petTransform ? "pet-transform.png" : "image-edit.png";
+  const output = path.join(root, job.job_id, outputName);
+  await editImageFile(finalPrompt, input, output);
+  return {
+    format: "png",
+    source_media_path: source,
+    image_path: output,
+    media_url: `/api/v1/media/${job.job_id}/${outputName}`,
+    transformation: petTransform ? "pet_transform.image" : "ai_image.edit",
+    provider: "configured-openai-compatible-image-edits-api"
+  };
+}
+
 export async function processJob(job: WorkerEnvelope): Promise<Record<string, unknown>> {
   if (job.job_type === "cgnflow.create_film") return createFilm(job);
   if (job.job_type === "ai_image.generate") return generateSingleImage(job);
+  if (job.job_type === "ai_image.edit") return editSingleImage(job, false);
+  if (job.job_type === "pet_transform.image") return editSingleImage(job, true);
   throw new Error(`Unsupported CGNFlow job type: ${job.job_type}`);
 }
