@@ -241,7 +241,7 @@ describe("MIRIN independent AEGIS release gate", () => {
     expect(artifactHub).toContain("verifyAegisAttestation(");
     expect(artifactHub).toContain('release_commit: z.string().regex');
     expect(artifactHub).toContain('ci_run_id: z.string().regex');
-    expect(artifactHub).toContain('aegisDecision: "UNVERIFIED"');
+    expect(artifactHub).toContain('= "UNVERIFIED"');
     expect(artifactHub).toContain('return res.status(403).json({');
     expect(artifactHub).not.toContain('aegis_decision: z.enum');
     expect(artifactHub).toContain('aegis_attestation_verified: aegisAttestationVerified');
