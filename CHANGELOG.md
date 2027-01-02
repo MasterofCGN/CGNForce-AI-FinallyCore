@@ -1,3 +1,13 @@
+# Changelog
+
+## 0.6.3 — 2027-01-02
+
+- Preserve the CGNForce Neon Cat brand and installable Control Deck PWA manifest, install prompt and offline app-shell service worker.
+- Extend AI Workforce priority scheduling with queue aging, backlog-age telemetry and operator visibility.
+- Add explicitly approved primary-to-fallback AI provider routing for retryable provider failures.
+- Improve authenticated MultiPhone host monitoring, media upload and generation/editing workflows.
+- Harden integration CI, environment setup and deployment validation.
+
 # CGNForce AI FinallyCore — Changelog
 
 ## [0.5.0] — 2027-01-01
