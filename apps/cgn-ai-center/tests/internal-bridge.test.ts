@@ -228,7 +228,7 @@ describe("authenticated domain worker health", () => {
         "http://cgnreel-auto-bot:8080/health",
         "http://feline-universe:8080/health"
       ]);
-      expect(response.text).not.toContain("http://");
+      expect(response.body).not.toContain("http://");
     } finally {
       await app.close();
     }
