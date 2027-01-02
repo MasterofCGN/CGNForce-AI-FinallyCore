@@ -72,6 +72,7 @@ jobs:
           for key in ARTIFACT_DB_PASSWORD ARTIFACT_JWT_SECRET ARTIFACT_ADMIN_PASSWORD CGN_INTERNAL_AUTH_SECRET N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY N8N_BASIC_AUTH_PASSWORD CGN_WEBHOOK_SECRET CGN_WORKER_SIGNATURE SUPABASE_SERVICE_ROLE_KEY; do
             set_secret "$key"
           done
+          sed -i "s|^SUPABASE_URL=.*|SUPABASE_URL=https://ci-project.supabase.co|" .env
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
       - name: Build deployable services
