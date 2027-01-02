@@ -84,7 +84,9 @@ Docker Compose binds CGN AI Center, Artifact Hub and n8n to `127.0.0.1` by defau
 
 - Create a PostgreSQL custom-format dump and an n8n persistent-volume archive:
   `powershell -ExecutionPolicy Bypass -File .\scripts\backup-cgn.ps1`
-- The output is written under `backups/<timestamp>`; the manifest includes SHA-256 checksums.
+- The output is written under `backups/<timestamp>`; the manifest includes SHA-256 checksums and the services quiesced for the snapshot.
+- The backup script temporarily stops the running Artifact Hub, AI Center, domain-worker and n8n services while it captures PostgreSQL and the n8n volume, then restarts only the services that were running before the snapshot.
+- This backup currently covers the Artifact Hub PostgreSQL database and n8n data volume only. Worker queue volumes, media files under `CGN_MEDIA_HOST_DIR`, Supabase, and other external provider data are not included; protect and back up those stores separately before treating this as a complete disaster-recovery set.
 - Restore only after taking a fresh backup and verifying the matching private `.env`:
   `powershell -ExecutionPolicy Bypass -File .\scripts\restore-cgn.ps1 -BackupDirectory .\backups\<timestamp> -ConfirmOverwrite`
 - Restore stops application containers and overwrites the Artifact Hub database and n8n volume. The explicit `-ConfirmOverwrite` switch is required.
