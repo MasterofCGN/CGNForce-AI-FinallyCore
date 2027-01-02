@@ -8,11 +8,11 @@
 
 | อุปกรณ์ | ไฟล์ | วิธีติดตั้ง |
 |---|---|---|
-| Windows 10/11 x64 | CGNForce-AI-FinallyCore-Setup-0.6.2-x64.exe | ดาวน์โหลดแล้วเปิด Installer |
+| Windows 10/11 x64 | CGNForce-AI-FinallyCore-Setup-0.6.3-x64.exe | ดาวน์โหลดแล้วเปิด Installer |
 | Android 12+ | CGNForce-AI-FinallyCore-debug.apk | ดาวน์โหลด APK แล้วติดตั้งผ่าน Android Package Installer |
 | Web | Control Deck deployment | เปิด URL ของระบบที่ deploy ไว้ |
 
-> เวอร์ชันชุดปรับปรุงนี้: **0.6.2** — Neon Cat identity, Command Deck UI refresh และไอคอนแอปชุดใหม่ ไฟล์ติดตั้ง Stable จะเผยแพร่เมื่อ Release workflow สร้าง GitHub Release สำเร็จ
+> เวอร์ชันชุดปรับปรุงนี้: **0.6.3** — Neon Cat identity, Command Deck UI refresh และไอคอนแอปชุดใหม่ ไฟล์ติดตั้ง Stable จะเผยแพร่เมื่อ Release workflow สร้าง GitHub Release สำเร็จ
 
 ## ติดตั้งบน Android (รวม Infinix XOS / Android 12)
 
@@ -89,7 +89,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\build-mobile.ps1
 ~~~
 
-- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-0.6.2-x64.exe
+- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-0.6.3-x64.exe
 - Android debug APK: dist/mobile/CGNForce-AI-FinallyCore-debug.apk
 
 ดู [Build and packaging guide](docs/BUILD_PACKAGING_TH.md). GitHub Actions สร้าง Windows installer และ Android Debug APK เป็น workflow artifacts สำหรับทดสอบ (retention 14 วัน); Stable Release ใช้ tag vX.Y.Z และ Publish CGNForce Release workflow โดยต้องตั้ง Android signing secrets ครบก่อน
@@ -152,7 +152,7 @@ Configure the central server once for Android APK, Windows EXE and Web clients. 
 
 ## Version history and in-app updates
 
-Current app version: **0.6.2**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
+Current app version: **0.6.3**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
 ### Operations & integration telemetry
 
 - Workforce heartbeat telemetry: `/api/workforce/status` reports per-worker heartbeat age, effective online/offline status, the 45-second freshness threshold, online worker count and stale worker count. The Control Deck Operations panel surfaces stale-worker alerts; this is observability only and does not restart or terminate workers.
