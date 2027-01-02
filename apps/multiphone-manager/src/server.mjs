@@ -106,6 +106,11 @@ const server = http.createServer(async (req, res) => {
       const devices = parseDevices(await adb(["devices", "-l"]));
       const device = devices.find((item) => item.serial === serial && item.state === "device");
       if (!device) return json(res, 409, { error: "device_not_authorized_or_offline" });
+      try {
+        await execFileAsync(scrcpyPath, ["--version"], { timeout: 5_000, maxBuffer: 64 * 1024, windowsHide: true });
+      } catch {
+        return json(res, 503, { error: "scrcpy_unavailable", message: "Install scrcpy and configure SCRCPY_PATH before starting screen mirroring" });
+      }
       const child = spawn(scrcpyPath, ["--serial", serial, "--no-audio", "--no-control", "--window-title", "CGN MultiPhone · " + serial], { stdio: "ignore", windowsHide: false });
       const entry = { child, startedAt: new Date().toISOString() };
       mirrors.set(serial, entry);
