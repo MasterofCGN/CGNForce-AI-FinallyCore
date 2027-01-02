@@ -1,10 +1,12 @@
 import io
+import sys
 import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 
-from restore_n8n_archive import restore_archive
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from restore_n8n_archive import restore_archive, validate_archive
 
 
 class RestoreN8nArchiveTests(unittest.TestCase):
@@ -58,7 +60,7 @@ class RestoreN8nArchiveTests(unittest.TestCase):
             archive = root / "absolute.tar.gz"
             self.make_archive(archive, [("/tmp/outside.txt", b"bad", "file")])
             with self.assertRaises(ValueError):
-                restore_archive(archive, root / "data")
+                validate_archive(archive)
 
     def test_rejects_symlinks(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -66,7 +68,7 @@ class RestoreN8nArchiveTests(unittest.TestCase):
             archive = root / "symlink.tar.gz"
             self.make_archive(archive, [("escape", b"", "symlink")])
             with self.assertRaises(ValueError):
-                restore_archive(archive, root / "data")
+                validate_archive(archive)
 
 
 if __name__ == "__main__":
