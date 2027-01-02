@@ -608,3 +608,11 @@ select.form-input { appearance: auto; }
 .mirin-approval-payload summary{cursor:pointer;color:var(--cyan);font-size:12px;font-weight:600}
 .mirin-approval-payload pre{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;color:var(--text);font:11px/1.5 "IBM Plex Mono",monospace}
 @media(max-width:640px){.mirin-approval-main{align-items:flex-start;flex-direction:column}.mirin-approval-actions{justify-content:stretch}.mirin-approval-actions button{flex:1}}
+
+
+/* PWA install action */
+.install-app-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px; padding:0 13px; border:1px solid rgba(84,230,244,.38); border-radius:8px; color:var(--cyan); background:linear-gradient(135deg,rgba(31,106,137,.24),rgba(57,53,121,.2)); font-size:11px; font-weight:700; cursor:pointer; transition:transform .18s ease,border-color .18s ease,background .18s ease; }
+.install-app-button:hover { transform:translateY(-1px); border-color:var(--cyan); background:rgba(42,151,177,.2); }
+.install-app-button[hidden] { display:none; }
+.install-app-button:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+@media(max-width:560px) { .install-app-button { min-height:34px; padding:0 9px; font-size:10px; } }
