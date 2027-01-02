@@ -1041,6 +1041,7 @@
           context,
           tags,
           max_agents: Number($("#workforce-max-agents").value),
+          priority: Number($("#workforce-priority").value),
           idempotency_key: "command-deck:" + crypto.randomUUID()
         })
       });
