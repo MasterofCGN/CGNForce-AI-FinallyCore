@@ -122,6 +122,24 @@ export async function initDb(): Promise<void> {
       );
       CREATE INDEX IF NOT EXISTS activity_logs_created_at_idx ON activity_logs(created_at DESC);
 
+      CREATE TABLE IF NOT EXISTS user_notifications (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category TEXT NOT NULL CHECK (category IN ('info','success','warning','error')),
+        title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 160),
+        message TEXT NOT NULL CHECK (length(message) BETWEEN 1 AND 2000),
+        metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+        read_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '90 days')
+      );
+      CREATE INDEX IF NOT EXISTS user_notifications_user_created_idx
+        ON user_notifications(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS user_notifications_unread_idx
+        ON user_notifications(user_id, created_at DESC) WHERE read_at IS NULL;
+      CREATE INDEX IF NOT EXISTS user_notifications_expiry_idx
+        ON user_notifications(expires_at);
+
       CREATE TABLE IF NOT EXISTS ai_agents (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         slug TEXT NOT NULL UNIQUE,
