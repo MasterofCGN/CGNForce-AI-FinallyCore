@@ -4,6 +4,7 @@ const { app, BrowserWindow, shell } = require("electron");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const { getProxyRequestPolicy, readRequestBody } = require("./proxy.cjs");
 
 const MIME = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -38,17 +39,6 @@ function sendJson(response, status, value) {
   response.end(JSON.stringify(value));
 }
 
-async function readRequestBody(request, maxBytes) {
-  const chunks = [];
-  let total = 0;
-  for await (const chunk of request) {
-    total += chunk.length;
-    if (total > maxBytes) throw new Error("Request body exceeds the 2 MiB desktop proxy limit");
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
-
 async function proxyApi(request, response, apiBase) {
   if (request.method === "OPTIONS") {
     response.writeHead(405, { allow: "GET, HEAD, POST, PUT, PATCH, DELETE" });
@@ -63,8 +53,9 @@ async function proxyApi(request, response, apiBase) {
     if (Array.isArray(value)) headers.set(name, value.join(", "));
     else if (value !== undefined) headers.set(name, String(value));
   }
-  const body = ["GET", "HEAD"].includes(request.method) ? undefined : await readRequestBody(request, 2 * 1024 * 1024);
-  const upstream = await fetch(target, { method: request.method, headers, body, signal: AbortSignal.timeout(30000) });
+  const policy = getProxyRequestPolicy(target.pathname);
+  const body = ["GET", "HEAD"].includes(request.method) ? undefined : await readRequestBody(request, policy.maxBodyBytes);
+  const upstream = await fetch(target, { method: request.method, headers, body, signal: AbortSignal.timeout(policy.timeoutMs) });
   const outputHeaders = {};
   for (const [name, value] of upstream.headers) {
     if (["connection", "content-length", "content-encoding", "transfer-encoding"].includes(name)) continue;
