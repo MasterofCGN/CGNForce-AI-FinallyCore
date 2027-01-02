@@ -1,0 +1,74 @@
+name: Standalone Worker Installers
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "workers/cgnmeta-auto-bot/**"
+      - "workers/cgnreel-auto-bot/**"
+      - "workers/feline-universe/**"
+      - "packages/worker-runtime/**"
+      - "packages/shared-types/**"
+      - "scripts/package-worker-installers.ps1"
+      - ".github/workflows/build-worker-installers.yml"
+  push:
+    branches: [main]
+    paths:
+      - "workers/cgnmeta-auto-bot/**"
+      - "workers/cgnreel-auto-bot/**"
+      - "workers/feline-universe/**"
+      - "packages/worker-runtime/**"
+      - "packages/shared-types/**"
+      - "scripts/package-worker-installers.ps1"
+      - ".github/workflows/build-worker-installers.yml"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compile worker workspaces
+        shell: pwsh
+        run: |
+          npm run build --workspace @cgn/shared-types
+          if ($LASTEXITCODE -ne 0) { throw "shared-types build failed" }
+          npm run build --workspace @cgn/worker-runtime
+          if ($LASTEXITCODE -ne 0) { throw "worker-runtime build failed" }
+          npm run build --workspace @cgn/worker-cgnmeta-auto-bot
+          if ($LASTEXITCODE -ne 0) { throw "CGNMeta build failed" }
+          npm run build --workspace @cgn/worker-cgnreel-auto-bot
+          if ($LASTEXITCODE -ne 0) { throw "CGNReel build failed" }
+          npm run build --workspace @cgn/worker-feline-universe
+          if ($LASTEXITCODE -ne 0) { throw "FelineUniverse build failed" }
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Install FFmpeg for media workers
+        run: choco install ffmpeg --yes --no-progress
+      - name: Package installers
+        shell: pwsh
+        run: ./scripts/package-worker-installers.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CGNMeta-Setup-x64
+          path: dist/worker-installers/CGNMeta-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CGNReel-Setup-x64
+          path: dist/worker-installers/CGNReel-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FelineUniverse-Setup-x64
+          path: dist/worker-installers/FelineUniverse-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 30
