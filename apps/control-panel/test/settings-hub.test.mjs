@@ -213,3 +213,12 @@ describe("priority aging and queue starvation telemetry", () => {
     expect(javascript).toContain('[queue.queued_over_15m ?? 0, "Queued >15m"]');
   });
 });
+
+
+describe("priority backlog visibility", () => {
+  it("reports low-priority work in both workforce and MIRIN dashboards", () => {
+    expect(artifactHub).toContain("low_priority_queued");
+    expect(javascript).toContain("runtime.queue?.low_priority_queued");
+    expect(javascript).toContain('[queue.low_priority_queued ?? 0, "Low priority"]');
+  });
+});
