@@ -104,7 +104,7 @@ Invoke-Docker @("compose", "exec", "-T", "artifact-db", "rm", "-f", $containerDu
 
 $n8nUid = (& docker exec $n8nId id -u).Trim()
 $n8nGid = (& docker exec $n8nId id -g).Trim()
-if ($LASTEXITCODE -ne 0 -or $n8nUid -notmatch "^\\d+$" -or $n8nGid -notmatch "^\\d+$") {
+if ($LASTEXITCODE -ne 0 -or $n8nUid -notmatch "^\d+$" -or $n8nGid -notmatch "^\d+$") {
     throw "Could not determine the n8n container runtime UID/GID for restored file ownership."
 }
 $helperMount = (Resolve-Path $archiveHelper).Path
