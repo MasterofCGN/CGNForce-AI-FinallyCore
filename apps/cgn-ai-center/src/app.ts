@@ -219,12 +219,13 @@ export function createApp(options: AppOptions): FastifyInstance {
     if (internalSecret.length < 32 || !artifactHubUrl || !identity) {
       return reply.code(503).send({ error: "Authenticated media delivery is not configured" });
     }
-    const artifactPath = "/api/media/" + encodeURIComponent(jobId) + "/" + encodeURIComponent(filename);
+    const download = new URL(request.url, "http://localhost").searchParams.get("download") === "1";
+    const artifactPath = "/api/media/" + encodeURIComponent(jobId) + "/" + encodeURIComponent(filename) + (download ? "?download=1" : "");
     const target = new URL(artifactPath, artifactHubUrl);
     const timestamp = String(Date.now());
     const nonce = randomUUID();
     const bodyHash = createHash("sha256").update("").digest("hex");
-    const signedPayload = [timestamp, "GET", target.pathname, bodyHash, identity.id, identity.email, identity.role, nonce].join("\\n");
+    const signedPayload = [timestamp, "GET", target.pathname + target.search, bodyHash, identity.id, identity.email, identity.role, nonce].join("\\n");
     const signature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
     try {
       const upstream = await fetch(target, {
