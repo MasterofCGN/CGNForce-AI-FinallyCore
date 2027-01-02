@@ -1194,8 +1194,8 @@
     const file = event.currentTarget.files?.[0];
     const status = $("#job-source-image-status");
     if (!file) return;
-    const isImage = file.type === "image/png" && /\\.png$/i.test(file.name);
-    const isVideo = file.type === "video/mp4" && /\\.mp4$/i.test(file.name);
+    const isImage = file.type === "image/png" && /\.png$/i.test(file.name);
+    const isVideo = file.type === "video/mp4" && /\.mp4$/i.test(file.name);
     if ((!isImage && !isVideo) || file.size < 100 || file.size > 100_000_000) {
       status.textContent = "รองรับไฟล์ PNG หรือ MP4 ขนาด 100 bytes ถึง 100 MB";
       status.className = "form-message error";
@@ -1211,7 +1211,7 @@
       return;
     }
     input.disabled = true;
-    status.textContent = "กำลังอัปโหลดภาพต้นฉบับอย่างปลอดภัย…";
+    status.textContent = "กำลังอัปโหลดสื่อต้นฉบับอย่างปลอดภัย…";
     status.className = "form-message";
     try {
       const stored = await api("/api/v1/media/upload", {
