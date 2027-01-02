@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const javascript = readFileSync(new URL("../public/control-panel.js", import.meta.url), "utf8");
 const stylesheet = readFileSync(new URL("../public/control-panel.css", import.meta.url), "utf8");
+const artifactHub = readFileSync(new URL("../../artifact-hub/src/server.ts", import.meta.url), "utf8");
 
 describe("Control Panel Settings & Connections hub", () => {
   it("registers Settings as the final primary navigation destination", () => {
@@ -130,5 +131,23 @@ describe("operations module launchers", () => {
     expect(html).toContain("<strong>Grooming Bridge</strong>");
     expect(html).toContain('data-open-page="jobs"');
     expect(html).toContain('data-open-page="settings"');
+  });
+});
+
+
+describe("AI Workforce activation readiness contract", () => {
+  it("exposes machine-readable blockers without activating workers as a side effect", () => {
+    expect(artifactHub).toContain('activation_state: activationBlockers.length === 0 ? "ready" : "blocked"');
+    expect(artifactHub).toContain("activation_blockers: activationBlockers");
+    expect(artifactHub).toContain("workforce_ready: activationBlockers.length === 0");
+    for (const blocker of ["provider_not_configured", "provider_data_not_approved", "agent_worker_disabled", "worker_heartbeat_missing", "no_enabled_specialists"]) {
+      expect(artifactHub).toContain('"' + blocker + '"');
+    }
+  });
+
+  it("surfaces activation state and blocker reasons in the Workforce runtime banner", () => {
+    expect(javascript).toContain('runtime.activation_blockers');
+    expect(javascript).toContain('ACTIVATION BLOCKED');
+    expect(javascript).toContain('" · Blockers: " + blockers.join(", ")');
   });
 });
