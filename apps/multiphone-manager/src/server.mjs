@@ -9,7 +9,8 @@ const host = process.env.MULTIPHONE_HOST || "127.0.0.1";
 const port = Number(process.env.MULTIPHONE_PORT || 3030);
 const adbPath = process.env.ADB_PATH || "adb";
 const scrcpyPath = process.env.SCRCPY_PATH || "scrcpy";
-const maxMirrors = Math.min(4, Math.max(1, Number(process.env.MULTIPHONE_MAX_MIRRORS || 2)));
+const configuredMirrorLimit = Number(process.env.MULTIPHONE_MAX_MIRRORS || 2);
+const maxMirrors = Number.isInteger(configuredMirrorLimit) ? Math.min(4, Math.max(1, configuredMirrorLimit)) : 2;
 const mirrors = new Map();
 const token = process.env.MULTIPHONE_ACCESS_TOKEN || "";
 const allowedOrigins = new Set((process.env.MULTIPHONE_ALLOWED_ORIGINS || "http://127.0.0.1:3000,http://localhost:3000,http://127.0.0.1:3030,http://localhost:3030").split(",").map((value) => value.trim()).filter(Boolean));
@@ -128,4 +129,5 @@ const server = http.createServer(async (req, res) => {
 });
 server.listen(port, host, () => process.stdout.write(`MultiPhone Manager listening on http://${host}:${port}\n`));
 server.on("close", () => { for (const { child } of mirrors.values()) child.kill("SIGTERM"); mirrors.clear(); });
+for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close(() => process.exit(0)));
 server.on("error", (error) => { process.stderr.write(`server_error: ${error.message}\n`); process.exitCode = 1; });
