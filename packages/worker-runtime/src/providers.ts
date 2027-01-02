@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export type JsonObject = Record<string, unknown>;
@@ -169,8 +169,13 @@ export async function editImageFile(
   const url = base.endsWith("/images/edits")
     ? new URL(base)
     : endpoint(base, "images/edits");
-  const input = await readFile(inputPath);
+  const mediaRoot = await realpath(path.resolve(process.env.WORKER_MEDIA_DIR ?? "/data/media"));
+  const safeInputPath = await realpath(inputPath);
+  const relativeInput = path.relative(mediaRoot, safeInputPath);
+  if (relativeInput.startsWith("..") || path.isAbsolute(relativeInput)) throw new Error("Source image must remain inside WORKER_MEDIA_DIR");
+  const input = await readFile(safeInputPath);
   if (input.length < 100 || input.length > 25_000_000) throw new Error("Source image has an invalid size");
+  if (input.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error("Source media must be a valid PNG image");
   const form = new FormData();
   form.set("model", model);
   form.set("prompt", prompt);
