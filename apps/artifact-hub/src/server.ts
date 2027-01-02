@@ -611,13 +611,15 @@ app.post("/api/mirin/approvals", auth, roles("owner", "admin", "editor"), async 
       action_digest: assessment.actionDigest,
       risk_tier: assessment.riskTier
     });
-    await createUserNotification(
-      req.user!.id,
-      "warning",
-      "MIRIN approval requested",
-      parsed.data.action_type + " requires independent review in " + parsed.data.environment + ".",
-      { approval_id: approval.id, environment: parsed.data.environment, risk_tier: assessment.riskTier }
-    );
+    if (inserted.rowCount) {
+      await createUserNotification(
+        req.user!.id,
+        "warning",
+        "MIRIN approval requested",
+        parsed.data.action_type + " requires independent review in " + parsed.data.environment + ".",
+        { approval_id: approval.id, environment: parsed.data.environment, risk_tier: assessment.riskTier }
+      );
+    }
     return res.status(inserted.rowCount ? 201 : 200).json({ approval, assessment, execution_authorized: false });
   } catch (error) {
     return res.status(400).json({ error: error instanceof Error ? error.message : "Approval request rejected" });
@@ -1628,6 +1630,12 @@ app.get("/api/media/:jobId/:filename", auth, async (req: AuthReq, res) => {
 const port = Number(process.env.ARTIFACT_PORT ?? 3001);
 initDb().then(() => {
   const stopAgentWorker = startAgentWorker();
+  const notificationCleanupTimer = setInterval(() => {
+    void pool.query("DELETE FROM user_notifications WHERE expires_at <= now()").catch((error: unknown) => {
+      console.error("Expired notification cleanup failed", error);
+    });
+  }, 60 * 60 * 1000);
+  notificationCleanupTimer.unref();
   const server = app.listen(port, "0.0.0.0", () => console.log(`CGN Artifact Hub listening on ${port}`));
   let shuttingDown = false;
   const shutdown = (): void => {
@@ -1635,6 +1643,7 @@ initDb().then(() => {
     shuttingDown = true;
     void (async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      clearInterval(notificationCleanupTimer);
       await stopAgentWorker();
       await pool.end();
     })().catch((error: unknown) => {
