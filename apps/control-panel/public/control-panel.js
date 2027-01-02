@@ -564,6 +564,27 @@
         list.append(term, description);
       }
       container.append(list);
+      if (job.status === "failed" || job.status === "dead_letter") {
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "button button-primary job-retry-button";
+        retry.textContent = "Retry job";
+        retry.addEventListener("click", async () => {
+          retry.disabled = true;
+          retry.textContent = "Queueing…";
+          try {
+            const result = await api(`/api/v1/jobs/${encodeURIComponent(job.id)}/retry`, { method: "POST", body: JSON.stringify({}) });
+            showToast("Job queued for retry · attempt " + result.retry_count, "success");
+            await loadJobs();
+            await loadJobDetails(job.id);
+          } catch (error) {
+            showToast(error instanceof Error ? error.message : "Could not retry job", "error");
+            retry.disabled = false;
+            retry.textContent = "Retry job";
+          }
+        });
+        container.append(retry);
+      }
       appendJobMedia(container, job.result);
       for (const [label, value] of [["Payload", job.payload], ["Result", job.result]]) {
         const heading = document.createElement("h3");
