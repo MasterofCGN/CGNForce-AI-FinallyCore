@@ -9,6 +9,7 @@ const compose = readFileSync(new URL("../../../docker-compose.yml", import.meta.
 const artifactWorker = readFileSync(new URL("../../artifact-hub/src/agent-worker.ts", import.meta.url), "utf8");
 const backupScript = readFileSync(new URL("../../../scripts/backup-cgn.ps1", import.meta.url), "utf8");
 const restoreScript = readFileSync(new URL("../../../scripts/restore-cgn.ps1", import.meta.url), "utf8");
+const aiRuntimeTestScript = readFileSync(new URL("../../../scripts/test-ai-runtime.ps1", import.meta.url), "utf8");
 
 describe("Control Panel Settings & Connections hub", () => {
   it("registers Settings as the final primary navigation destination", () => {
@@ -280,5 +281,15 @@ describe("backup and restore integrity contracts", () => {
     expect(restoreScript).toContain("to_regclass('public.baemoo_conversations')");
     expect(restoreScript).toContain("n8n-data.tar.gz");
     expect(restoreScript).toContain("/healthz");
+  });
+});
+
+describe("AI runtime PowerShell activation safety", () => {
+  it("requires a separate confirmation before changing the worker-enabled setting", () => {
+    expect(aiRuntimeTestScript).toContain("[switch]$ConfirmWorkerActivation");
+    expect(aiRuntimeTestScript).toContain("$EnableWorker -and -not $ConfirmWorkerActivation");
+    expect(aiRuntimeTestScript).toContain("AI_PROVIDER_DATA_APPROVED");
+    expect(aiRuntimeTestScript).toContain("Secret values are never printed");
+    expect(aiRuntimeTestScript).toContain("AI_AGENT_WORKER_ENABLED");
   });
 });
