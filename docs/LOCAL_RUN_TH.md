@@ -15,7 +15,7 @@
 
 ```bash
 git clone https://github.com/MasterofCGN/CGNForce-AI-FinallyCore.git
-cd cgn-ecosystem
+cd CGNForce-AI-FinallyCore
 git checkout main
 cp .env.example .env
 ```
