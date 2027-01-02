@@ -106,7 +106,10 @@
     { slug: "cgnreel-auto-bot", name: "CGNReel Auto Bot", group: "Media workflow", description: "สร้าง short-form reel และวิดีโอแนวตั้ง", steps: ["Create video", "Cut & effects", "Batch reel"], path: "workers/cgnreel-auto-bot" },
     { slug: "cgn-multiphone-manager", name: "CGN Multiphone Manager", group: "Device workflow", description: "จัดการหลายอุปกรณ์และ screen mirroring", steps: ["Device manager", "Screen mirror", "Screen mirror"], path: null },
     { slug: "cgnpettransform", name: "CGN PetTransform", group: "Media workflow", description: "แนวคิด workflow สำหรับตัดต่อและแปลงคลิป", steps: ["Media transform", "Clip transform", "Auto clip cutting"], path: null },
-    { slug: "ai-image-studio", name: "AI Image Studio", group: "Image workflow", description: "แนวคิด workflow สำหรับสร้างและปรับภาพอาหาร", steps: ["Select", "AI generation", "Culinary rendering"], path: null }
+    { slug: "ai-image-studio", name: "AI Image Studio", group: "Image workflow", description: "แนวคิด workflow สำหรับสร้างและปรับภาพอาหาร", steps: ["Select", "AI generation", "Culinary rendering"], path: null },
+    { slug: "publish-telemetry", name: "Publish Telemetry", group: "Publishing operations", description: "ติดตามสถานะ job และผล callback จากคิว AI Center; ยังไม่รายงานยอดเข้าถึงหรือ conversion จากแพลตฟอร์มภายนอก", steps: ["Job status", "Callback audit", "Platform metrics integration"], path: null },
+    { slug: "grooming-bridge", name: "Grooming Bridge", group: "Partner integration", description: "พื้นที่เตรียมเชื่อมต่อระบบร้าน Grooming ผ่าน API ที่ได้รับอนุญาต; ยังไม่ส่งข้อมูลไปยังระบบคู่ค้า", steps: ["Connection profile", "Consent & mapping", "Partner API integration"], path: null },
+    { slug: "feline-universe", name: "Feline Universe", group: "Story workflow", description: "Character bible, episode planning and story continuity workspace", steps: ["Character Bible", "Episode Planning", "Continuity Review"], path: null }
   ];
 
   const state = {
