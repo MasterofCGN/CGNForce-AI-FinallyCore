@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDevices } from "../src/server.mjs";
+import { parseDevices } from "../src/adb.mjs";
 
 describe("MultiPhone ADB inventory", () => {
   it("parses online and unauthorized devices without losing their state", () => {
