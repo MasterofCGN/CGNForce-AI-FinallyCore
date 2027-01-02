@@ -44,10 +44,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm run typecheck
-      - name: Check application JavaScript syntax
+      - name: Check application and local agent JavaScript syntax
         run: |
           node --check apps/control-panel/public/control-panel.js
           node --check apps/baemoo-ai/public/baemoo.js
+          node --check apps/multiphone-manager/src/server.mjs
+      - name: Test MultiPhone Manager
+        run: npm run test --workspace @cgn/multiphone-manager
       - name: Check agent registration scripts and manifests
         run: |
           for script in scripts/register-*.mjs; do node --check "$script"; done
