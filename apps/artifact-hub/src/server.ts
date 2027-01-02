@@ -751,6 +751,70 @@ app.post("/api/agents/:slug/enable", auth, roles("owner", "admin"), async (req, 
   return res.json({ agent: result.rows[0] });
 });
 
+app.post("/api/agents/enable-all-approved", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
+  if (process.env.AI_AGENT_WORKER_ENABLED !== "true") {
+    return res.status(503).json({
+      error: "AI runtime worker is disabled",
+      required: ["Set AI_AGENT_WORKER_ENABLED=true after provider preflight", "Restart Artifact Hub"]
+    });
+  }
+  try {
+    readAgentProviderConfig();
+  } catch (error) {
+    return res.status(503).json({
+      error: error instanceof Error ? error.message : "AI provider is not ready"
+    });
+  }
+  const heartbeat = await pool.query(
+    "SELECT worker_id,status,last_seen_at FROM ai_worker_heartbeats WHERE last_seen_at > now() - interval '45 seconds' AND status IN ('idle','busy') ORDER BY last_seen_at DESC LIMIT 1"
+  );
+  if (!heartbeat.rowCount) {
+    return res.status(503).json({
+      error: "No live AI specialist worker heartbeat",
+      required: ["Start the Artifact Hub worker runtime", "Wait for a fresh heartbeat"]
+    });
+  }
+  const catalogSlugs = AGENT_CATALOG.map((agent) => agent.slug);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const enabled = await client.query(
+      "UPDATE ai_agents SET status='active',is_enabled=true,updated_at=now() WHERE slug=ANY($1::text[]) AND status <> 'archived' RETURNING slug,name,status,is_enabled,version",
+      [catalogSlugs]
+    );
+    const archived = await client.query(
+      "SELECT slug FROM ai_agents WHERE slug=ANY($1::text[]) AND status='archived' ORDER BY slug",
+      [catalogSlugs]
+    );
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'agents.bulk_enabled','agent_registry',NULL,$2)",
+      [req.user!.id, {
+        enabled_count: enabled.rowCount ?? enabled.rows.length,
+        archived_skipped: archived.rows.map((row: { slug: string }) => row.slug),
+        worker_id: heartbeat.rows[0].worker_id,
+        provider_model: process.env.AI_PROVIDER_MODEL ?? "configured"
+      }]
+    );
+    await client.query("COMMIT");
+    return res.json({
+      status: "enabled",
+      enabled_count: enabled.rowCount ?? enabled.rows.length,
+      archived_skipped: archived.rows.map((row: { slug: string }) => row.slug),
+      worker: {
+        worker_id: heartbeat.rows[0].worker_id,
+        status: heartbeat.rows[0].status,
+        last_seen_at: heartbeat.rows[0].last_seen_at
+      }
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Bulk specialist activation failed:", error instanceof Error ? error.message : "unknown error");
+    return res.status(500).json({ error: "Specialist activation transaction failed; no partial activation was committed" });
+  } finally {
+    client.release();
+  }
+});
+
 app.post("/api/agents/:slug/disable", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
   const client = await pool.connect();
   let transactionOpen = false;
