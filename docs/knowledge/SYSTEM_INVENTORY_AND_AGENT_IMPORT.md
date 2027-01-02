@@ -56,3 +56,28 @@ These files are prepared for Artifact Hub registration and use by a compatible a
 - Each worker reports idle/busy/offline/disabled heartbeat and only enabled idle workers are dispatched.
 - Dashboard shows live API, DB, n8n, worker, agent and queue status from APIs, not hardcoded UI labels.
 - Every external provider call has timeout, retry policy, usage/cost logging, secret isolation and auditable outcome.
+
+## Follow-up verification — 2027-01-02
+
+### Source-level updates
+- Artifact Hub Workforce now accepts bounded priority 0–100, persists it on parent and specialist runs, includes it in the idempotency request hash, and claims eligible specialist runs in priority-descending order with PostgreSQL `FOR UPDATE SKIP LOCKED`.
+- Existing Artifact Hub databases receive additive priority columns defaulted to 50 and a priority-aware queue index.
+- Control Panel exposes Low / Normal / High / Critical priority selection and displays high-priority backlog count and highest queued priority.
+- Priority telemetry and source-contract tests were added. These are source changes; they are not a substitute for a successful CI run or a live queue exercise.
+
+### Live Supabase snapshot
+Read-only inspection of project `izegvdqxufqcovvazgks` found:
+- Four registered domain workers (CGNFlow, CGNMeta, CGNReel and Feline Universe) are disabled, have no webhook URL and have no heartbeat timestamp.
+- The Supabase project registry contains 9 projects; generic jobs contains 1 row; artifacts, schedules, audit logs and worker-job executions contain 0 rows.
+- RLS is enabled on the inspected public tables. The `pg_policies` query returned no public policies. This means direct anon/authenticated table access is denied by default; server-side service-role access is the intended integration boundary unless reviewed policies are deliberately introduced. Do not disable RLS to make the UI appear connected.
+
+### Outstanding release blockers (not marked PASS)
+1. Configure and verify a real AI provider, approve the applicable data-processing path, and run a low-risk inference test.
+2. Deploy and heartbeat the domain workers with real webhook endpoints before enabling them.
+3. Import/configure/publish the cloud n8n workflows and prove signed dispatch plus callback against the actual cloud instance.
+4. Confirm whether the intended Supabase schema is the generic project/job registry or the separate Artifact Hub PostgreSQL database; apply only reviewed migrations to the correct database.
+5. Validate RLS access patterns and least-privilege service-role use with authenticated integration tests.
+6. Complete tool broker, isolated sandbox, tenant/project scoping, evidence provenance, independent AEGIS PRIME release gate, backup/restore drill and rollback evidence from the MIRIN v2 activation baseline.
+7. Execute full CI, container smoke tests, PowerShell/API tests (deferred until final integration), Android/Windows packaging and signed release verification on the final integrated commit.
+
+Live state is a point-in-time snapshot and must be rechecked before activation. No external workers or n8n workflows are enabled by this documentation update.
