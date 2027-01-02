@@ -57,6 +57,7 @@
           <button class="nav-item" data-page="artifacts">
             <span class="nav-icon">▣</span><span>Artifact Vault</span><kbd>05</kbd>
           </button>
+          <button class="nav-item" data-page="tools"><span class="nav-icon">⌘</span><span>Tool Broker</span><kbd>11</kbd></button>
           <button class="nav-item" data-page="workforce">
             <span class="nav-icon">✧</span><span>AI Workforce</span><kbd>06</kbd>
           </button>
@@ -467,6 +468,21 @@
                 <button class="secondary-button workforce-cancel" id="workforce-cancel-run" type="button" disabled>ยกเลิก Workflow</button>
               </section>
             </div>
+          </section>
+
+          <section class="page-section" id="page-tools">
+            <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> CONTROLLED TOOL EXECUTION</div><h1>Tool <span class="gradient-text">Broker</span></h1><p class="hero-subtitle">เรียกใช้เครื่องมือที่อนุญาตไว้ล่วงหน้า ผ่าน Service ภายในที่จำกัดสิทธิ์และทรัพยากร</p></div><span class="workforce-run-state">ALLOWLIST ONLY</span></div>
+            <section class="panel tool-broker-panel">
+              <div class="panel-heading"><div><span class="section-kicker">APPROVED UTILITY TOOLS</span><h2>เลือกเครื่องมือ</h2></div><span class="workforce-run-state" id="tool-broker-status">READY</span></div>
+              <form id="tool-broker-form" class="tool-broker-form">
+                <label class="tool-broker-field" for="tool-broker-action">Tool<select id="tool-broker-action" class="form-input"><option value="text.analyze">Text Analyze — วิเคราะห์ข้อความ</option><option value="json.validate">JSON Validate — ตรวจโครงสร้าง JSON</option><option value="sha256.digest">SHA-256 Digest — คำนวณ Hash</option><option value="url.parse">URL Parse — แยกข้อมูล URL โดยไม่เชื่อมต่อปลายทาง</option></select></label>
+                <label class="tool-broker-field" for="tool-broker-input">Input<textarea id="tool-broker-input" class="form-input" rows="7" maxlength="50000" required placeholder="ป้อนข้อความ, JSON หรือ URL ตามชนิดเครื่องมือ"></textarea></label>
+                <div class="tool-broker-actions"><span class="form-hint">จำกัด 50,000 ตัวอักษร · 30 คำขอ/ผู้ใช้/นาที</span><button class="primary-button" id="tool-broker-submit" type="submit">Run approved tool →</button></div>
+                <p id="tool-broker-message" class="form-message" role="status" aria-live="polite">คำขอทุกครั้งต้องผ่าน Access Token และ Role Authorization</p>
+              </form>
+            </section>
+            <section class="panel tool-broker-result"><div class="panel-heading"><div><span class="section-kicker">EXECUTION RESULT</span><h2>ผลลัพธ์</h2></div><span class="workforce-run-state" id="tool-broker-result-state">NO RUN</span></div><pre id="tool-broker-output" class="tool-broker-output" aria-live="polite">ยังไม่มีผลการทำงาน</pre></section>
+            <p class="studio-disclaimer"><span>ⓘ</span> Tool Broker ไม่มี Shell, arbitrary code execution, file access หรือ outbound network fetch — ไม่ใช่ sandbox สำหรับรันโค้ดอิสระ</p>
           </section>
 
           <section class="page-section" id="page-projects">
