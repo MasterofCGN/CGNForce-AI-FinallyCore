@@ -105,8 +105,10 @@ describe("AI agent runtime boundary", () => {
   });
 
   it("fails over only after retryable primary provider failures", async () => {
+    let callCount = 0;
     const fetcher = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => {
-      if (fetcher.mock.calls.length === 1) return new Response("unavailable", { status: 503 });
+      callCount += 1;
+      if (callCount === 1) return new Response("unavailable", { status: 503 });
       return new Response(JSON.stringify({
         model: "model-backup",
         choices: [{ message: { content: "Fallback provider response." } }],
