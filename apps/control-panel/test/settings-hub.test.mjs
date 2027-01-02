@@ -177,3 +177,14 @@ describe("AI Workforce priority scheduler", () => {
     expect(javascript).toContain('priority: Number($("#workforce-priority").value)');
   });
 });
+
+
+describe("AI Workforce priority queue telemetry", () => {
+  it("reports queued priority bands and highest pending priority", () => {
+    expect(artifactHub).toContain("high_priority_queued");
+    expect(artifactHub).toContain("low_priority_queued");
+    expect(artifactHub).toContain("highest_queued_priority");
+    expect(javascript).toContain("runtime.queue?.high_priority_queued");
+    expect(javascript).toContain("runtime.queue?.highest_queued_priority");
+  });
+});
