@@ -49,6 +49,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "FelineUniverse build failed" }
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
+      - name: Install FFmpeg for media workers
+        run: choco install ffmpeg --yes --no-progress
       - name: Package installers
         shell: pwsh
         run: ./scripts/package-worker-installers.ps1
