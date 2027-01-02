@@ -411,6 +411,43 @@ app.post("/api/mirin/command", auth, roles("owner", "admin", "editor"), async (r
   });
 });
 
+const toolBrokerRequestSchema = z.discriminatedUnion("tool", [
+  z.object({ tool: z.literal("text.analyze"), input: z.object({ text: z.string().max(50000) }).strict() }),
+  z.object({ tool: z.literal("json.validate"), input: z.object({ text: z.string().max(50000) }).strict() }),
+  z.object({ tool: z.literal("sha256.digest"), input: z.object({ text: z.string().max(50000) }).strict() }),
+  z.object({ tool: z.literal("url.parse"), input: z.object({ url: z.string().url().max(2048) }).strict() })
+]);
+
+app.post("/api/tools/execute", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const parsed = toolBrokerRequestSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const brokerUrl = (process.env.CGN_TOOL_BROKER_URL ?? "").replace(/\/$/, "");
+  const brokerSecret = process.env.CGN_TOOL_BROKER_SECRET ?? "";
+  if (!brokerUrl || brokerSecret.length < 32) {
+    return res.status(503).json({ error: "tool_broker_not_configured" });
+  }
+  let response: globalThis.Response;
+  try {
+    response = await fetch(brokerUrl + "/v1/tools/execute", {
+      method: "POST",
+      headers: { authorization: "Bearer " + brokerSecret, "content-type": "application/json" },
+      body: JSON.stringify(parsed.data),
+      signal: AbortSignal.timeout(6000)
+    });
+  } catch (error) {
+    const reason = error instanceof Error && error.name === "TimeoutError" ? "tool_broker_timeout" : "tool_broker_unreachable";
+    await log(req.user!.id, "tool_broker.failed", "tool", undefined, { tool: parsed.data.tool, reason });
+    return res.status(503).json({ error: reason });
+  }
+  const result = await response.json().catch(() => ({ error: "invalid_broker_response" })) as Record<string, unknown>;
+  if (!response.ok) {
+    await log(req.user!.id, "tool_broker.rejected", "tool", undefined, { tool: parsed.data.tool, status: response.status, error: result.error });
+    return res.status(response.status === 429 ? 429 : 502).json({ error: "tool_execution_rejected", reason: result.error ?? "broker_error" });
+  }
+  await log(req.user!.id, "tool_broker.executed", "tool", undefined, { tool: parsed.data.tool, request_id: result.request_id, status: result.status });
+  return res.json(result);
+});
+
 const mirinReleaseGateSchema = z.object({
   build_passed: z.boolean(),
   tests_passed: z.boolean(),
