@@ -6,6 +6,7 @@ export interface AgentProviderConfig {
   timeoutMs: number;
   maxOutputTokens: number;
   modelOverrides?: Record<string, string>;
+  fallback?: { baseUrl: string; apiKey: string; model: string };
 }
 
 export interface AgentInvocationResult {
@@ -89,13 +90,49 @@ export function readAgentProviderConfig(
     }
   }
 
+  const fallbackBaseUrl = env.AI_PROVIDER_FALLBACK_BASE_URL?.trim() ?? "";
+  const fallbackApiKey = env.AI_PROVIDER_FALLBACK_API_KEY?.trim() ?? "";
+  const fallbackModel = env.AI_PROVIDER_FALLBACK_MODEL?.trim() ?? "";
+  const fallbackValues = [fallbackBaseUrl, fallbackApiKey, fallbackModel];
+  const fallbackConfigured = fallbackValues.some(Boolean);
+  let fallback: AgentProviderConfig["fallback"];
+  if (fallbackConfigured) {
+    if (fallbackValues.some((value) => !value)) {
+      throw new Error("AI_PROVIDER_FALLBACK_BASE_URL, AI_PROVIDER_FALLBACK_API_KEY and AI_PROVIDER_FALLBACK_MODEL must be configured together");
+    }
+    if (env.AI_PROVIDER_FALLBACK_DATA_APPROVED !== "true") {
+      throw new Error("AI_PROVIDER_FALLBACK_DATA_APPROVED must be true before sending task data to the fallback provider");
+    }
+    let fallbackParsed: URL;
+    try {
+      fallbackParsed = new URL(fallbackBaseUrl);
+    } catch {
+      throw new Error("AI_PROVIDER_FALLBACK_BASE_URL must be an absolute URL");
+    }
+    const fallbackLocalHost = ["localhost", "127.0.0.1", "::1"].includes(fallbackParsed.hostname);
+    if (fallbackParsed.username || fallbackParsed.password || fallbackParsed.search || fallbackParsed.hash) {
+      throw new Error("AI_PROVIDER_FALLBACK_BASE_URL must not contain credentials, query parameters or fragments");
+    }
+    if (fallbackParsed.protocol !== "https:" && (production || !fallbackLocalHost)) {
+      throw new Error("AI_PROVIDER_FALLBACK_BASE_URL must use HTTPS; HTTP is allowed only for a local non-production provider");
+    }
+    if (fallbackApiKey.length < 20) throw new Error("AI_PROVIDER_FALLBACK_API_KEY is too short");
+    if (fallbackModel.length > 160) throw new Error("AI_PROVIDER_FALLBACK_MODEL is too long");
+    fallback = {
+      baseUrl: fallbackParsed.toString().replace(/\\/+$/, ""),
+      apiKey: fallbackApiKey,
+      model: fallbackModel
+    };
+  }
+
   return {
-    baseUrl: parsed.toString().replace(/\/+$/, ""),
+    baseUrl: parsed.toString().replace(/\\/+$/, ""),
     apiKey,
     model,
     timeoutMs,
     maxOutputTokens,
-    modelOverrides
+    modelOverrides,
+    fallback
   };
 }
 
@@ -204,7 +241,7 @@ async function readBoundedResponseText(response: Response, maximumBytes: number)
   }
 }
 
-export async function invokeAgent(
+async function invokeAgentWithProvider(
   profile: { slug?: string; systemInstruction: string },
   task: string,
   context: Record<string, unknown>,
@@ -286,4 +323,29 @@ export async function invokeAgent(
     promptTokens,
     completionTokens
   };
+}
+
+
+export async function invokeAgent(
+  profile: { slug?: string; systemInstruction: string },
+  task: string,
+  context: Record<string, unknown>,
+  config: AgentProviderConfig,
+  fetcher: typeof fetch = fetch
+): Promise<AgentInvocationResult> {
+  try {
+    return await invokeAgentWithProvider(profile, task, context, config, fetcher);
+  } catch (error) {
+    if (!(error instanceof AgentProviderError) || !error.retryable || !config.fallback) {
+      throw error;
+    }
+    const fallbackConfig: AgentProviderConfig = {
+      baseUrl: config.fallback.baseUrl,
+      apiKey: config.fallback.apiKey,
+      model: config.fallback.model,
+      timeoutMs: config.timeoutMs,
+      maxOutputTokens: config.maxOutputTokens
+    };
+    return invokeAgentWithProvider(profile, task, context, fallbackConfig, fetcher);
+  }
 }
