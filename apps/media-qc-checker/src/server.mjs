@@ -12,6 +12,8 @@ const token = process.env.MEDIA_QC_ACCESS_TOKEN || "";
 const mediaRoot = path.resolve(process.env.MEDIA_QC_ROOT || "./data/media");
 const ffprobePath = process.env.MEDIA_QC_FFPROBE_PATH || "ffprobe";
 const allowedOrigins = new Set((process.env.MEDIA_QC_ALLOWED_ORIGINS || "http://127.0.0.1:3000,http://localhost:3000").split(",").map((item) => item.trim()).filter(Boolean));
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("MEDIA_QC_PORT must be an integer between 1 and 65535");
+if (allowedOrigins.size === 0) throw new Error("MEDIA_QC_ALLOWED_ORIGINS must contain at least one origin");
 const requestCounts = new Map();
 function json(res, status, body) {
   const payload = JSON.stringify(body);
@@ -25,7 +27,14 @@ function isAuthorized(req) {
 function allowRequest(ip) {
   const now = Date.now();
   const entry = requestCounts.get(ip);
-  if (!entry || now - entry.startedAt >= 60_000) { requestCounts.set(ip, { startedAt: now, count: 1 }); return true; }
+  if (!entry || now - entry.startedAt >= 60_000) {
+    if (requestCounts.size >= 10_000) {
+      for (const [key, value] of requestCounts) if (now - value.startedAt >= 60_000) requestCounts.delete(key);
+      if (requestCounts.size >= 10_000) requestCounts.delete(requestCounts.keys().next().value);
+    }
+    requestCounts.set(ip, { startedAt: now, count: 1 });
+    return true;
+  }
   entry.count += 1;
   return entry.count <= 30;
 }
