@@ -1,109 +1,134 @@
-# CGNForce-AI-FinallyCore — งานค้างจากคำสั่งเดิมและ Release Readiness Audit
+# CGNForce-AI-FinallyCore — Engineering Completion & Release Readiness Audit
 
-วันที่ตรวจ: 2027-01-02  
-ฐานตรวจ: `main` commit `c14ca73cbb4d2f286d7de677cbeab1e732249c31` และ PR ที่เปิดอยู่ในวันที่ตรวจ
+วันที่อัปเดต: 2027-01-02  
+Integration PR: #57 — `feat/ai-workforce-safe-bulk-activation-20270102`  
+PR head ณ เวลาตรวจ: `7610ebad9724090ffcbbb67f655c9d178c6c3339`  
+Base: `main` — PR mergeable แล้ว แต่ยังไม่ merge
 
-เอกสารนี้แยก **มี source code**, **ผ่าน CI**, **เชื่อมต่อบริการจริง**, และ **พร้อมใช้งานจริง** ออกจากกัน ไม่ถือว่ามีไฟล์หรือมี UI เท่ากับระบบทำงานครบแล้ว
+เอกสารนี้แยก **มี source code**, **ผ่าน automated CI**, **เชื่อมต่อบริการจริง**, และ **พร้อม production** ออกจากกันอย่างชัดเจน การมี UI หรือมี worker source ไม่ถือว่า provider ภายนอกทำงานจริง
 
-## 1. สิ่งที่มีหลักฐานว่าทำแล้ว
+## 1. สิ่งที่มี source code และหลักฐานตรวจแล้ว
 
-| งานเดิม | หลักฐาน | สถานะ |
+| ระบบ | สถานะล่าสุด | ข้อจำกัดที่ยังต้องระวัง |
 |---|---|---|
-| MIRIN Full System Blueprint v2.0 | PR #31 merged | รวมเอกสารสถาปัตยกรรมและ governance |
-| MIRIN runtime / approvals | PR #32 และ #33 merged | มี runtime API, digest-bound approval queue และ review UI |
-| GitHub Shipping Expert AI | PR #42 merged | skill และ registry ถูกเพิ่มใน repository |
-| Creative Studios UI และ CGNForce branding | PR #36 merged | มี Creative Studios, cat-orbit mark, wordmark และ desktop icon |
-| BaeMoo AI / Artifact Hub / AI Center | main source + CI | API, authentication, persistence และ fail-closed inference ผ่าน CI |
-| Supabase worker idempotency/security | migrations 0002–0006 | hosted migrations ถูก apply และ RPC claim/complete ถูกตรวจแล้ว |
-| Android screenshot/recording flag | Android build workflow/script | มีการใส่ `FLAG_SECURE` ใน native Android MainActivity |
-| Windows / Android packaging pipeline | build scripts + GitHub Actions | สร้าง Windows installer และ debug APK ได้ใน Actions; ยังไม่เท่ากับ stable signed release |
-| Hourly audit/reminder | `.github/workflows/cgn-hourly-engineering-audit.yml`, `cgn-hourly-reminder.yml` | ส่งรายงาน/เตือนตามกำหนด ไม่ได้แก้โค้ดหรือ deploy เอง |
-| MultiPhone foundation | PR #50, CI validate/build ผ่าน | local ADB inventory/read-only device info; ยังไม่ใช่ remote device-control suite |
-| System Resource Monitor | PR #51, CI ผ่าน | local authenticated host metrics agent; ยังไม่ส่ง metrics เข้า Dashboard |
-| Media QC Checker | PR #52, CI ผ่าน | local FFprobe metadata QC; ไม่ใช่ visual AI quality review |
-| PWA install experience | PR #53 | เพิ่ม manifest, install prompt, service worker, brand icon และ version 0.6.3; CI ยังอยู่ระหว่างตรวจ ณ เวลาจัดทำ |
+| MIRIN governance v2 | มี policy assessment, digest-bound approval queue, requester self-approval denial, secret-field rejection และ production destructive-action block | ยังไม่มี production executor ที่ได้รับอนุมัติให้รันคำสั่ง destructive |
+| AEGIS PRIME release gate | เพิ่ม release digest ที่ผูก build/test/security flags, evidence digests, Git commit SHA และ CI run ID; ตรวจ HMAC-SHA256 attestation, reviewer identity และอายุ 15 นาที | ยังไม่ตั้งค่า `AEGIS_PRIME_SHARED_SECRET` หรือเชื่อม evaluator แยก จึงต้องคงสถานะ UNVERIFIED จนกว่าจะมี attestation จริง |
+| AI Workforce | มี 19 specialist profiles, sequential handoff, activation blockers, priority 0–100, priority aging ทุก 5 นาที, SKIP LOCKED และ queue age/backlog telemetry | live domain workers ยัง disabled; ห้าม bulk enable ก่อน provider credentials, endpoint, heartbeat และ data approval ผ่าน |
+| AI Provider failover | รองรับ primary → fallback เมื่อ network/timeout/408/409/425/429/5xx; บันทึก model/usage ของ provider ที่ตอบกลับ | fallback ปิดโดยค่าเริ่มต้น ต้องตั้ง URL/key/model ครบและอนุมัติ data-use แยก |
+| AI Image Studio | มี image generation/edit worker, authenticated media upload, media gateway, PNG validation และ artifact preview/download contract | ยังต้องทดสอบกับ provider credentials และไฟล์จริงบน deployed environment |
+| CGN PetTransform | มี image-edit worker สำหรับ cat/dog/rabbit/bird/other และ style validation | เป็น image transformation เท่านั้น; Pet video ไม่เปิดเพราะยังไม่มี backend ที่รองรับ |
+| CGNReel | มี vertical reel render path, MP4 output metadata และ media URL contract | ยังต้องรัน E2E ด้วย MP4 จริงบนเครื่องที่มี ffmpeg และตรวจคุณภาพ output |
+| MultiPhone Manager | local ADB inventory, authenticated API, device details, read-only scrcpy mirror start/stop, concurrency limit และ host system metrics | ยังไม่รองรับ tap/swipe/install control; ยังต้องทดสอบกับ Android devices จริง |
+| System Resource Monitor | local authenticated read-only metrics API: CPU sampling, RAM, disk, network-interface count และ process metrics; มี host-tool connection panel ใน Control Deck | ยังไม่มี continuous cloud ingestion, network throughput หรือ alert thresholds แบบครบวงจร |
+| Media QC Checker | local FFprobe metadata QC, policy checks และ API/test suite | ยังไม่ใช่ visual AI QC, perceptual quality หรือ audio-content review |
+| Control Deck UI v2 | Neon Cat branding, module catalog, workforce, MIRIN approvals, queue/ops telemetry, MultiPhone, System Monitor, cloud health และ host-tool connections | local host agents ต้องรันบนเครื่อง host และตั้ง endpoint/token; APK ไม่ได้ฝัง ADB/ffmpeg host service |
+| PWA | manifest, install prompt, offline app-shell service worker และ cache เฉพาะ static shell; ไม่ cache API/token | ต้อง deploy ผ่าน HTTPS และทดสอบ install/offline บนอุปกรณ์จริง |
+| BaeMoo AI | authenticated conversations, persistent message schema และ inference fail-closed เมื่อ worker disabled | ยังต้องเชื่อม provider/runtime จริงก่อนเปิด inference |
+| Supabase security migration | PR #57 แก้รายชื่อตารางใน migration 0006 ที่ผิดจาก schema contract | ยังต้องตรวจ migration history บน hosted Supabase ก่อน apply/reconcile; ห้ามรัน migration ซ้ำโดยไม่ตรวจ |
+| Docker/CI | build, typecheck, syntax, unit tests, Compose validation, Docker image build, container smoke tests และ BaeMoo persistence/fail-closed checks | latest AEGIS changes: Node.js CI ผ่าน; full Docker CI รอบล่าสุดยังต้องรอผลสุดท้าย |
 
-## 2. งานที่ยังไม่เสร็จหรือยังไม่มีหลักฐาน E2E
+## 2. Packaging artifacts ที่สร้างแล้ว (0.6.3)
 
-### P0 — ปิดก่อนประกาศ Production Ready
+ทั้งสอง artifact สร้างจาก integration commit เดียวกัน `e60e762f0669f3ea3aa16a17b0fcd27dc65fa487`:
 
-1. **Provider / domain execution**
-   - CGNMeta worker ยังต้องมี official affiliate/feed callback และ account permission ที่ใช้งานได้จริง
-   - CGNReel และ CGNFlow ยังต้องมี media generation/render/publish adapters และ credentials
-   - Feline Universe ยังต้องมี consistent character/media provider adapter
-   - CI container health ไม่ได้ยืนยันว่าบัญชีภายนอกหรือ provider ทำงานได้
-   - สถานะ live database ที่ตรวจล่าสุด: domain AI workers ทั้ง 4 รายการยัง disabled; ห้ามเปิดก่อนทดสอบ endpoint, credentials, callback signature และ data approval
+| Package | ผล | ขนาด | ประเภท |
+|---|---|---:|---|
+| Android | Build และ upload ผ่าน | 4.23 MB | Debug APK |
+| Windows x64 | Build และ upload ผ่าน | 92.6 MB | Installer artifact |
 
-2. **n8n Cloud E2E**
-   - มี workflow JSON templates แต่ยังไม่มีหลักฐานว่าถูก import, activate/publish และทำ signed dispatch → callback บน Cloud URL สำเร็จ
-   - ผู้ใช้เคยสั่งพักงาน n8n เพื่อไปทำส่วนอื่น จึงยังคงเป็น backlog ที่พักไว้ ไม่ใช่งานที่อ้างว่าจบแล้ว
-   - ไม่เก็บหรือขอ API key ในแชท
+- [Android APK workflow](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/actions/runs/53234590799)
+- [Windows installer workflow](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/actions/runs/53234590707)
+- Artifacts มีอายุ 14 วันนับจากเวลาสร้าง
+- ยังไม่ใช่ signed production release: Android keystore และ Windows code-signing certificate ยังไม่ได้ตรวจยืนยัน
+- APK/EXE เป็น operator UI shell; Artifact Hub, AI Center, PostgreSQL, domain workers และ local host agents ต้องทำงานใน server/host environment ที่เหมาะสม ไม่ได้ถูกรวมเป็น service ทั้งหมดไว้ใน APK
 
-3. **Security / account governance**
-   - Supabase Leaked Password Protection ยัง disabled; ต้องเปิดจาก Auth Dashboard โดย owner
-   - GitHub main branch protection/rules ยังไม่ยืนยันและเคยรายงานว่า `protected: false`
-   - ต้องตรวจ secret และ permission สำหรับ production provider โดยไม่เปิดเผยค่า secret
-   - Android release signing secrets ยังไม่ verified: `CGN_ANDROID_KEYSTORE_BASE64`, `CGN_ANDROID_KEYSTORE_PASSWORD`, `CGN_ANDROID_KEY_ALIAS`, `CGN_ANDROID_KEY_PASSWORD`
+## 3. งานที่ยังต้องทำก่อน Production Ready
 
-4. **Release**
-   - ยังไม่มี stable GitHub Release ที่ยืนยันแล้ว
-   - APK ที่มีในอดีตเป็น debug artifact; ห้ามใช้แทน signed production release
-   - ต้อง build final .exe/.apk หลังรวม PR ที่ผ่าน gate ทั้งหมด และทดสอบติดตั้งบนอุปกรณ์จริง
+### P0 — External providers, identity และ security
 
-### P1 — ฟังก์ชันที่มี UI/ฐานงาน แต่ยังไม่ครบ
+1. **Domain workers / provider E2E**
+   - CGNMeta ต้องมี official affiliate/feed callback และ account permission จริง
+   - CGNFlow ต้องมี generation/edit provider credentials และ callback จริง
+   - CGNReel ต้องทดสอบ ffmpeg render จาก MP4 จริงและ validate output
+   - Feline Universe ต้องทดสอบ character/media provider adapter
+   - live snapshot ล่าสุด: domain workers 4 รายการยัง disabled และไม่มี heartbeat/webhook URL ที่ยืนยันแล้ว
+   - CI container health ไม่ได้ยืนยันว่า external provider account ใช้งานได้
 
-| Module / คำสั่งเดิม | สภาพปัจจุบัน | งานที่ยังต้องทำ |
-|---|---|---|
-| AI Image Studio | มี module catalog/UI | backend execution, provider integration, storage, job status และ output validation |
-| CGN PetTransform | มี module catalog/UI | image transformation backend, pet identity/consistency, provider + artifact workflow |
-| MultiPhone Manager | PR #50 | scrcpy/screen wall, authorized tap/swipe/install workflows, multi-device session management และ physical-device E2E |
-| System Resource Monitor | PR #51 | secure dashboard ingestion, CPU utilization sampling, network throughput, alert thresholds และ watchdog |
-| Media QC Checker | PR #52 | perceptual/visual QC, audio/content checks, platform-specific rules และ dashboard integration |
-| Publish Telemetry | module catalog | verified platform callbacks, analytics ingestion, retry/deduplication, metrics dashboard |
-| Grooming Bridge | module catalog | ตรวจสอบ workflow/backend และต่อระบบ booking/customer data จริง |
-| AI Workforce specialist roles | role/skill definitions + registry | import ลง Artifact Hub owner/admin runtime, provider mapping, real tool permissions และ per-agent E2E |
-| Backup / Restore | scripts มีอยู่ | restore drill, recovery-time evidence, PostgreSQL/n8n consistency และ off-site backup verification |
-| Monitoring / Alerting | API/job/worker telemetry บางส่วน | watchdog, stale worker alert, queue retry/DLQ operator controls และ notification delivery |
-| Cost / quota | ยังไม่มี authoritative pricing contract ครบ | provider usage ingestion, quota alerts และ cost accounting ที่อ้างอิงราคา provider จริง |
-| Vector / knowledge runtime | เป็น roadmap | ingestion, retrieval, tenant/role isolation, retention และ human review |
+2. **n8n Cloud**
+   - มี read-only health probe ไปยัง `https://cgnworkflow.app.n8n.cloud`
+   - ยังไม่มีหลักฐาน workflow import → activate/publish → signed dispatch → callback E2E สำเร็จ
+   - งาน n8n ถูกพักไว้ตามคำสั่งก่อนหน้า; ต้องได้รับอนุญาตก่อนเปิดใช้งาน workflow จริง
+   - ห้ามส่ง API keys หรือ webhook secrets ในแชท
 
-## 3. Icon, UI และการติดตั้ง
+3. **Supabase Auth / account security**
+   - Leaked Password Protection ยัง disabled จาก snapshot ก่อนหน้า; owner ต้องเปิดใน Auth Dashboard
+   - ต้องตรวจ migration history ก่อน reconcile migration 0006 ที่แก้ใน PR
+   - GitHub main branch protection/rules ยังไม่มีหลักฐานว่าตั้ง required checks ครบ
+   - ต้องตรวจ provider scopes, secret rotation และ service-role boundary โดยไม่เปิดเผย secret
 
-- UI และ brand artwork ที่เคยออกแบบอยู่ใน main จาก PR #36 แล้ว ไม่ได้หายไป
-- Desktop installer ใช้ `desktop-app/assets/cgnforce-icon-256.png`; Android pipeline สร้าง launcher density assets จาก artwork เดียวกัน
-- สิ่งที่ยังขาดคือ browser/PWA install path และ icon/manifest ที่ browser ใช้ได้ครบ — เพิ่มใน PR #53
-- PR #53 ตั้ง app version เป็น **0.6.3** และเพิ่ม install button, web manifest, service worker และ raster icon ใน Control Deck
-- PWA ต้องถูก deploy บน HTTPS ก่อน Chrome Android จึงจะแสดง native install prompt ได้ การ merge PR อย่างเดียวไม่ได้ติดตั้งแอปลงเครื่องผู้ใช้โดยอัตโนมัติ
-- Windows/Android native package ยังต้อง build ใหม่จาก source หลัง merge และ Android stable release ต้องมี signing secrets ที่ตรวจแล้ว
+4. **AEGIS PRIME**
+   - ต้อง deploy/configure independent evaluator และตั้ง `AEGIS_PRIME_SHARED_SECRET` ใน server secret store เท่านั้น
+   - evaluator ต้อง sign release digest ที่ผูก commit, CI run และ evidence digest; ห้ามใช้ client-supplied PASS
+   - จนกว่าจะมี signed attestation จริง ผล release gate ต้องเป็น UNVERIFIED
 
-## 4. การป้องกันการคัดลอก / แคปหน้าจอ
+### P1 — Functional integration และ operational recovery
 
-- Android `FLAG_SECURE` ลดการจับภาพหน้าจอ/recording ผ่านกลไกมาตรฐานของ Android ในหน้าต่างแอป
-- ไม่สามารถรับประกันการป้องกันการถ่ายภาพด้วยกล้องภายนอก, rooted device, modified OS หรือการดึงไฟล์จากเครื่องได้
-- ยังไม่มีหลักฐานระบบ licensing/activation แบบ server-side, device binding, revocation และ abuse detection ที่ครบวงจร
-- จึงยังห้ามโฆษณาว่า “ป้องกันการ clone/copy ได้ 100%” หรือ “กัน capture ได้ทุกวิธี”
+| Module | งานค้าง |
+|---|---|
+| AI Image Studio / PetTransform | provider E2E, storage retention, real-image validation, identity consistency และ quality review |
+| CGNReel | ffmpeg real-file E2E, duration/codec validation, subtitle/audio checks และ platform publish adapter |
+| MultiPhone | physical-device test, multiple session soak test, reconnect recovery และ authorized control workflows |
+| System Resource Monitor | dashboard ingestion, watchdog, CPU/RAM/disk threshold rules, network throughput และ notification delivery |
+| Media QC | visual/perceptual checks, audio/content rules, platform-specific thresholds และ dashboard ingestion |
+| Publish Telemetry | verified platform callbacks, analytics ingestion, dedupe/retry และ metrics dashboard |
+| Grooming Bridge | ตรวจ backend/workflow, booking integration และ customer data permissions |
+| AI Workforce | import/activate specialist profiles ใน live Artifact Hub, provider mapping, tool permissions และ per-agent E2E |
+| Tool Broker / Isolated Sandbox | ยังไม่มี secure production execution broker/sandbox ที่ยืนยัน isolation, allowlist, quotas และ audit end-to-end |
+| Notification Center | ยังไม่มี persistent user inbox/read state และ delivery adapter ที่ครบวงจร |
+| Backup / Restore | scripts มีอยู่ แต่ยังไม่มี restore drill, RPO/RTO evidence, PostgreSQL+n8n consistency และ off-site verification |
+| Cost / quota | provider usage ingestion, authoritative pricing map, quota enforcement และ cost alerts |
+| Vector / knowledge runtime | ingestion, retrieval, tenant/role isolation, retention, provenance และ human review |
+| License / device protection | server-side licensing, device binding, revocation และ abuse detection ยังไม่ครบ |
 
-## 5. Automation ที่เคยสั่งให้ทำทุกชั่วโมง
+## 4. ข้อจำกัดด้าน icon, install และ capture protection
 
-- Hourly GitHub workflows มีอยู่และใช้ส่ง audit/reminder
-- workflow เหล่านี้ตรวจ build/typecheck/test/compose และแจ้งผลเท่านั้น ไม่ได้ autonomous coding, merge, deploy หรือแก้ production
-- ต้องแยก “ตรวจอัตโนมัติทุกชั่วโมง” ออกจาก “พัฒนาและ deploy อัตโนมัติทุกชั่วโมง” ซึ่งยังไม่เปิดใช้งาน
+- Control Deck, Windows และ Android ใช้ CGNForce Neon Cat identity และ launcher artwork ชุดเดียวกัน
+- Android ใช้ `FLAG_SECURE` เพื่อลด screenshot/recording ผ่าน Android standard APIs
+- ไม่สามารถป้องกัน external camera, rooted device, modified OS หรือ file extraction ได้ 100%
+- ห้ามอ้างว่า clone/copy prevention สมบูรณ์หรือป้องกัน capture ได้ทุกวิธี
+- PWA install prompt ต้อง deploy บน HTTPS และตรวจ browser compatibility บนอุปกรณ์จริง
 
-## 6. Release gate ที่ต้องมีหลักฐาน
+## 5. Automation และการทดสอบท้ายสุด
 
-- [ ] PR #48/#49/#50/#51/#52/#53 reviewed และ merge ตาม dependency order หลัง CI ผ่าน
-- [ ] Hosted Supabase auth protection และ security settings ผ่าน owner review
-- [ ] n8n signed dispatch/callback E2E ผ่าน (เมื่อผู้ใช้อนุมัติให้กลับมาทำ)
-- [ ] Provider E2E ของ CGNMeta, CGNFlow, CGNReel, Feline Universe ผ่านด้วย test accounts
-- [ ] AI Image Studio และ PetTransform backend ผ่าน E2E
+- Hourly GitHub workflows ทำ engineering audit/reminder และ CI; ไม่ได้ autonomous coding, merge หรือ deploy production เอง
+- PowerShell/API integration tests ตามคำสั่งผู้ใช้ถูกเลื่อนไปทำเป็นขั้นตอนสุดท้าย หลัง internal systems, provider wiring และ packaging integration เสร็จ
+- Windows backup/restore PowerShell syntax ถูกตรวจใน packaging workflow แล้ว แต่ยังไม่ได้ทำ restore drill หรือ run AI runtime API test script
+- ไม่ถือว่า workflow health check เท่ากับ physical-device test หรือ external provider E2E
+
+## 6. Final Release Gate
+
+- [x] PR #57 รวม main history และกลับมา mergeable โดยไม่ force-push
+- [x] Node.js CI build/typecheck/test ผ่านสำหรับ AEGIS changes ล่าสุด
+- [x] Windows x64 installer artifact สร้างสำเร็จ
+- [x] Android debug APK artifact สร้างสำเร็จ
+- [x] MIRIN release gate ไม่รับ client-supplied AEGIS PASS และตรวจ HMAC attestation
+- [ ] Full Docker CI รอบล่าสุดหลัง AEGIS changes ต้องจบ success
+- [ ] PR #57 reviewed และ merge โดยผู้มีสิทธิ์
+- [ ] Hosted Supabase auth protection และ migration history ผ่าน owner review
+- [ ] n8n signed dispatch/callback E2E ผ่าน เมื่อได้รับอนุญาตให้กลับมาทำ
+- [ ] Provider E2E ของ CGNMeta, CGNFlow, CGNReel และ Feline Universe ผ่านด้วย test accounts
+- [ ] AI Image Studio / PetTransform ผ่าน real-provider E2E
 - [ ] MultiPhone ผ่าน physical Android device test
-- [ ] Monitor/Media QC เชื่อม dashboard และผ่าน host smoke test
+- [ ] Monitor และ Media QC ผ่าน host integration/soak tests
 - [ ] Backup restore drill สำเร็จและมี evidence
-- [ ] Android signed release secrets ตรวจแล้วและ signed APK ติดตั้งได้
-- [ ] Windows installer และ Android package build จาก commit เดียวกัน
+- [ ] AEGIS PRIME independent evaluator attestation ผ่าน
+- [ ] Android signed release และ Windows code signing verified
+- [ ] PowerShell/API integration tests รันเป็นขั้นตอนสุดท้าย
 - [ ] Stable GitHub Release พร้อม checksums, changelog และ rollback notes
 - [ ] Main branch protection / required checks ถูกตั้งค่า
 
 ## 7. สรุป
 
-ระบบหลักและ UI หลายส่วนมี source code และ CI evidence แล้ว แต่ยังมีช่องว่างระหว่าง source, connected provider, production activation และ physical-device validation หลายจุด รายงานนี้เป็นรายการงานค้างที่ใช้ติดตาม ไม่ใช่คำประกาศว่าโปรแกรมทั้งหมดพร้อม Production แล้ว
+ระบบหลักมี source code และมี automated build/test evidence หลายส่วนแล้ว รวมถึง APK/EXE debug/test artifacts เวอร์ชัน 0.6.3 แต่ยังไม่ควรประกาศ Production Ready จนกว่า external providers, n8n E2E, hosted Supabase security, AEGIS independent attestation, physical-device tests, backup restore drill และ signed release จะผ่านจริง
+
+สถานะปัจจุบัน: **Integrated buildable candidate — not yet production-certified.**
