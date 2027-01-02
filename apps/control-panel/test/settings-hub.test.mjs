@@ -279,6 +279,9 @@ describe("backup and restore integrity contracts", () => {
     expect(backupScript).toContain('Invoke-Docker (@("compose", "start") + $quiescedServices)');
     expect(backupScript).toContain('n8n_stopped_for_snapshot = ($quiescedServices -contains "n8n")');
     expect(backupScript).toContain('finally {');
+    expect(backupScript).toContain('snapshot_consistency = "application-writers-stopped-during-postgresql-and-n8n-snapshots"');
+    expect(backupScript).toContain("quiesced_services = @($quiescedServices)");
+    expect(backupScript).toContain("Docker worker queue volumes and external Supabase data are not included.");
   });
 
   it("preflights restores, creates a safety backup and verifies restored services", () => {
