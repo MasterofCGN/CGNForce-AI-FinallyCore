@@ -152,6 +152,7 @@ export async function initDb(): Promise<void> {
         planned_agents INTEGER NOT NULL CHECK (planned_agents BETWEEN 1 AND 5),
         status TEXT NOT NULL DEFAULT 'queued'
           CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')),
+        priority INTEGER NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100),
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         started_at TIMESTAMPTZ,
         completed_at TIMESTAMPTZ,
@@ -176,6 +177,7 @@ export async function initDb(): Promise<void> {
         context JSONB NOT NULL DEFAULT '{}'::jsonb,
         status TEXT NOT NULL DEFAULT 'queued'
           CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'dead_letter', 'cancelled')),
+        priority INTEGER NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100),
         attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
         max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 5),
         next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -191,8 +193,10 @@ export async function initDb(): Promise<void> {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         UNIQUE (requested_by, idempotency_key)
       );
+      ALTER TABLE ai_workforce_runs ADD COLUMN IF NOT EXISTS priority INTEGER NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100);
+      ALTER TABLE ai_agent_runs ADD COLUMN IF NOT EXISTS priority INTEGER NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_queue_idx
-        ON ai_agent_runs(status, next_attempt_at, created_at);
+        ON ai_agent_runs(status, next_attempt_at, priority DESC, created_at);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_agent_created_idx
         ON ai_agent_runs(agent_slug, created_at DESC);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_owner_created_idx
