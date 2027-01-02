@@ -50,6 +50,10 @@ jobs:
           node --check apps/baemoo-ai/public/baemoo.js
           node --check apps/multiphone-manager/src/server.mjs
           node --check apps/tool-broker/src/server.mjs
+          node --check desktop-app/main.cjs
+          node --check desktop-app/proxy.cjs
+      - name: Test Electron desktop proxy
+        run: npm test --prefix desktop-app
       - name: Test MultiPhone Manager
         run: npm run test --workspace @cgn/multiphone-manager
       - name: Test isolated Tool Broker
