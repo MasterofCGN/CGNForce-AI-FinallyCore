@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import stat
 import sys
@@ -48,7 +49,7 @@ def validate_archive(archive_path: Path) -> list[tarfile.TarInfo]:
     return members
 
 
-def restore_archive(archive_path: Path, target: Path) -> int:
+def restore_archive(archive_path: Path, target: Path, owner: tuple[int, int]) -> int:
     members = validate_archive(archive_path)
     target.mkdir(parents=True, exist_ok=True)
     resolved_target = target.resolve(strict=True)
@@ -77,6 +78,10 @@ def restore_archive(archive_path: Path, target: Path) -> int:
                 shutil.copyfileobj(source, output)
             destination.chmod(stat.S_IMODE(member.mode) & 0o777)
             extracted += 1
+    for directory, child_dirs, child_files in os.walk(resolved_target, topdown=False):
+        for child_name in child_files + child_dirs:
+            os.chown(Path(directory) / child_name, owner[0], owner[1], follow_symlinks=False)
+    os.chown(resolved_target, owner[0], owner[1], follow_symlinks=False)
     return extracted
 
 
@@ -85,10 +90,16 @@ def main(argv: list[str]) -> int:
         members = validate_archive(Path(argv[2]))
         print(f"Validated {len(members)} n8n archive entry(s).")
         return 0
-    if len(argv) != 3:
-        raise SystemExit("usage: restore-n8n-archive.py [--validate-only] ARCHIVE [TARGET_DIRECTORY]")
-    count = restore_archive(Path(argv[1]), Path(argv[2]))
-    print(f"Restored {count} regular n8n data file(s).")
+    if len(argv) != 6 or argv[1] != "--owner":
+        raise SystemExit("usage: restore-n8n-archive.py [--validate-only ARCHIVE | --owner UID GID ARCHIVE TARGET_DIRECTORY]")
+    try:
+        owner = (int(argv[2]), int(argv[3]))
+        if min(owner) < 0:
+            raise ValueError("owner IDs must be non-negative")
+    except ValueError as error:
+        raise SystemExit(f"invalid n8n container owner: {error}") from error
+    count = restore_archive(Path(argv[4]), Path(argv[5]), owner)
+    print(f"Restored {count} regular n8n data file(s) with owner {owner[0]}:{owner[1]}.")
     return 0
 
 
