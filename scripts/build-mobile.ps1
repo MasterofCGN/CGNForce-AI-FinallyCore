@@ -33,6 +33,12 @@ try {
   if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force }
   New-Item -ItemType Directory -Path $Stage -Force | Out-Null
   Copy-Item (Join-Path $Root "apps\baemoo-ai\public\*") $Stage -Recurse -Force
+  $CapacitorConfig = Get-Content (Join-Path $Root "capacitor.config.json") -Raw | ConvertFrom-Json
+  if ($CapacitorConfig.appId -ne "com.masterofcgn.cgnforce") { throw "Unexpected Android application ID." }
+  if ($CapacitorConfig.server.hostname -ne "localhost" -or $CapacitorConfig.server.androidScheme -ne "https") { throw "Android Capacitor origin must use HTTPS on localhost." }
+  if ($CapacitorConfig.android.allowMixedContent) { throw "Android mixed-content access must remain disabled." }
+  $WebRoot = Join-Path $Root $CapacitorConfig.webDir
+  if (-not (Test-Path (Join-Path $WebRoot "index.html")) -or -not (Test-Path (Join-Path $WebRoot "baemoo-ai\index.html"))) { throw "Android Control Deck or BaeMoo web assets are missing." }
   if (-not (Test-Path $Android)) {
     npx cap add android
     if ($LASTEXITCODE -ne 0) { throw "Capacitor could not generate Android project." }
