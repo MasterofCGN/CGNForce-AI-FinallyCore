@@ -233,6 +233,9 @@ export function createApp(options: AppOptions): FastifyInstance {
   app.post("/api/v1/agents/route", { preHandler: requireBearerAuth }, async (request, reply) =>
     proxyArtifactHub(request, reply, "/api/agents/route")
   );
+  app.post("/api/v1/agents/enable-all-approved", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/enable-all-approved")
+  );
   app.post<{ Params: { slug: string } }>("/api/v1/agents/:slug/enable", { preHandler: requireBearerAuth }, async (request, reply) =>
     proxyArtifactHub(request, reply, "/api/agents/" + encodeURIComponent(request.params.slug) + "/enable")
   );
