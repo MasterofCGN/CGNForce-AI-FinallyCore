@@ -1,0 +1,82 @@
+import http from "node:http";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { URL } from "node:url";
+
+const execFileAsync = promisify(execFile);
+const host = process.env.MULTIPHONE_HOST || "127.0.0.1";
+const port = Number(process.env.MULTIPHONE_PORT || 3030);
+const adbPath = process.env.ADB_PATH || "adb";
+const token = process.env.MULTIPHONE_ACCESS_TOKEN || "";
+const allowedOrigins = new Set(["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:3030", "http://localhost:3030"]);
+const rate = new Map();
+const maxRequests = 120;
+const windowMs = 60_000;
+
+function json(res, status, body) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(payload), "cache-control": "no-store", "x-content-type-options": "nosniff" });
+  res.end(payload);
+}
+function authorized(req) {
+  if (!token) return false;
+  const value = req.headers.authorization || "";
+  return value.startsWith("Bearer ") && value.slice(7) === token;
+}
+function rateAllowed(ip) {
+  const now = Date.now();
+  const entry = rate.get(ip);
+  if (!entry || now - entry.start >= windowMs) { rate.set(ip, { start: now, count: 1 }); return true; }
+  entry.count += 1;
+  return entry.count <= maxRequests;
+}
+async function adb(args, timeout = 10_000) {
+  const { stdout } = await execFileAsync(adbPath, args, { timeout, maxBuffer: 1024 * 1024, windowsHide: true });
+  return stdout.trim();
+}
+function parseDevices(output) {
+  return output.split(/\r?\n/).slice(1).filter(Boolean).map((line) => {
+    const [serial, state, ...details] = line.trim().split(/\s+/);
+    const attributes = Object.fromEntries(details.map((item) => { const index = item.indexOf(":"); return index > 0 ? [item.slice(0, index), item.slice(index + 1)] : [item, ""]; }));
+    return { serial, state, product: attributes.product || null, model: attributes.model?.replaceAll("_", " ") || null, device: attributes.device || null, transportId: attributes.transport_id || null };
+  });
+}
+async function inspectDevice(serial) {
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(serial)) throw new Error("Invalid device serial");
+  const [model, manufacturer, android, sdk, batteryRaw] = await Promise.all([
+    adb(["-s", serial, "shell", "getprop", "ro.product.model"]),
+    adb(["-s", serial, "shell", "getprop", "ro.product.manufacturer"]),
+    adb(["-s", serial, "shell", "getprop", "ro.build.version.release"]),
+    adb(["-s", serial, "shell", "getprop", "ro.build.version.sdk"]),
+    adb(["-s", serial, "shell", "dumpsys", "battery"])
+  ]);
+  const level = batteryRaw.match(/level:\s*(\d+)/i);
+  const status = batteryRaw.match(/status:\s*(\d+)/i);
+  return { serial, model, manufacturer, androidVersion: android, sdk: Number(sdk) || null, batteryPercent: level ? Number(level[1]) : null, batteryStatusCode: status ? Number(status[1]) : null };
+}
+const server = http.createServer(async (req, res) => {
+  const origin = req.headers.origin;
+  if (origin && !allowedOrigins.has(origin)) return json(res, 403, { error: "origin_not_allowed" });
+  if (origin) { res.setHeader("access-control-allow-origin", origin); res.setHeader("vary", "Origin"); }
+  res.setHeader("access-control-allow-headers", "authorization, content-type");
+  res.setHeader("access-control-allow-methods", "GET, OPTIONS");
+  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
+  if (!rateAllowed(req.socket.remoteAddress || "unknown")) return json(res, 429, { error: "rate_limited" });
+  const url = new URL(req.url || "/", `http://${host}:${port}`);
+  if (req.method === "GET" && url.pathname === "/health") return json(res, 200, { status: "ok", service: "multiphone-manager", adbConfigured: Boolean(adbPath), authenticated: Boolean(token) });
+  if (!authorized(req)) return json(res, 401, { error: "unauthorized" });
+  try {
+    if (req.method === "GET" && url.pathname === "/api/devices") {
+      const output = await adb(["devices", "-l"]);
+      return json(res, 200, { devices: parseDevices(output), observedAt: new Date().toISOString() });
+    }
+    const match = url.pathname.match(/^\/api\/devices\/([^/]+)$/);
+    if (req.method === "GET" && match) return json(res, 200, await inspectDevice(decodeURIComponent(match[1])));
+    return json(res, 404, { error: "not_found" });
+  } catch (error) {
+    const message = error?.code === "ENOENT" ? "Android Debug Bridge (adb) was not found" : error?.killed ? "ADB command timed out" : "ADB command failed";
+    return json(res, 503, { error: "device_service_unavailable", message });
+  }
+});
+server.listen(port, host, () => process.stdout.write(`MultiPhone Manager listening on http://${host}:${port}\n`));
+server.on("error", (error) => { process.stderr.write(`server_error: ${error.message}\n`); process.exitCode = 1; });
