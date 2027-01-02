@@ -26,7 +26,9 @@ async function readRequestBody(request, maxBytes) {
     total += buffer.length;
     if (total > maxBytes) {
       const limitMiB = Math.ceil(maxBytes / (1024 * 1024));
-      throw new Error(`Request body exceeds the ${limitMiB} MiB desktop proxy limit`);
+      const error = new RangeError(`Request body exceeds the ${limitMiB} MiB desktop proxy limit`);
+      error.statusCode = 413;
+      throw error;
     }
     chunks.push(buffer);
   }
