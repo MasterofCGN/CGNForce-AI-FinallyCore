@@ -266,7 +266,7 @@ export function createApp(options: AppOptions): FastifyInstance {
 
   app.get<{ Params: { jobId: string; filename: string } }>("/api/v1/media/:jobId/:filename", { preHandler: requireBearerAuth }, async (request, reply) => {
     const { jobId, filename } = request.params;
-    if (!/^[0-9a-f-]{36}$/i.test(jobId) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,120}\\.(?:png|mp4)$/i.test(filename)) {
+    if (!/^[0-9a-f-]{36}$/i.test(jobId) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,120}\.(?:png|mp4)$/i.test(filename)) {
       return reply.code(400).send({ error: "Invalid media identifier" });
     }
     const internalSecret = options.internalAuthSecret ?? "";
