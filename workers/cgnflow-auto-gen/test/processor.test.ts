@@ -49,3 +49,29 @@ describe("CGNFlow processor validation", () => {
       })).rejects.toThrow("Unsupported CGNFlow job type");
     });
   });
+
+describe("AI image edit and PetTransform validation", () => {
+  it("requires a source media path for image edits", async () => {
+    await expect(processJob({
+      job_id: "00000000-0000-4000-8000-000000000007",
+      job_type: "ai_image.edit",
+      payload: { prompt: "Restore the photograph" }
+    })).rejects.toThrow("source_media_path must be a relative PNG path");
+  });
+
+  it("requires a source media path for pet transformations", async () => {
+    await expect(processJob({
+      job_id: "00000000-0000-4000-8000-000000000008",
+      job_type: "pet_transform.image",
+      payload: { pet_type: "cat", style: "cinematic_portrait", prompt: "A portrait" }
+    })).rejects.toThrow("source_media_path must be a relative PNG path");
+  });
+
+  it("rejects unsupported pet styles before calling the image provider", async () => {
+    await expect(processJob({
+      job_id: "00000000-0000-4000-8000-000000000009",
+      job_type: "pet_transform.image",
+      payload: { source_media_path: "incoming/pet.png", pet_type: "cat", style: "unknown", prompt: "A portrait" }
+    })).rejects.toThrow("Unsupported pet transformation style");
+  });
+});
