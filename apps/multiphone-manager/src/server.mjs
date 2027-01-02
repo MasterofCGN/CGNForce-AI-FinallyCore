@@ -9,7 +9,10 @@ const host = process.env.MULTIPHONE_HOST || "127.0.0.1";
 const port = Number(process.env.MULTIPHONE_PORT || 3030);
 const adbPath = process.env.ADB_PATH || "adb";
 const token = process.env.MULTIPHONE_ACCESS_TOKEN || "";
-const allowedOrigins = new Set(["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:3030", "http://localhost:3030"]);
+const allowedOrigins = new Set((process.env.MULTIPHONE_ALLOWED_ORIGINS || "http://127.0.0.1:3000,http://localhost:3000,http://127.0.0.1:3030,http://localhost:3030").split(",").map((value) => value.trim()).filter(Boolean));
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("MULTIPHONE_PORT must be an integer between 1 and 65535");
+if (token.length < 32) throw new Error("MULTIPHONE_ACCESS_TOKEN must contain at least 32 characters");
+if (allowedOrigins.size === 0) throw new Error("MULTIPHONE_ALLOWED_ORIGINS must contain at least one origin");
 const rate = new Map();
 const maxRequests = 120;
 const windowMs = 60_000;
@@ -27,7 +30,14 @@ function authorized(req) {
 function rateAllowed(ip) {
   const now = Date.now();
   const entry = rate.get(ip);
-  if (!entry || now - entry.start >= windowMs) { rate.set(ip, { start: now, count: 1 }); return true; }
+  if (!entry || now - entry.start >= windowMs) {
+    if (rate.size >= 10_000) {
+      for (const [key, value] of rate) if (now - value.start >= windowMs) rate.delete(key);
+      if (rate.size >= 10_000) rate.delete(rate.keys().next().value);
+    }
+    rate.set(ip, { start: now, count: 1 });
+    return true;
+  }
   entry.count += 1;
   return entry.count <= maxRequests;
 }
