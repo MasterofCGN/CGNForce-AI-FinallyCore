@@ -117,7 +117,7 @@ async function generateSingleImage(job: WorkerEnvelope): Promise<Record<string, 
 
 async function editSingleImage(job: WorkerEnvelope, petTransform: boolean): Promise<Record<string, unknown>> {
   const source = typeof job.payload.source_media_path === "string" ? job.payload.source_media_path.trim() : "";
-  if (!source || source.length > 500 || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*\\.png$/i.test(source)) {
+  if (!source || source.length > 500 || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*\.png$/i.test(source)) {
     throw new Error("source_media_path must be a relative PNG path inside WORKER_MEDIA_DIR");
   }
   const prompt = typeof job.payload.prompt === "string" ? job.payload.prompt.trim() : "";
