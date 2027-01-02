@@ -209,7 +209,7 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
       "SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS active FROM ai_agents"
     ),
     pool.query(
-      "SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter,count(*) FILTER (WHERE status='failed')::integer AS failed FROM ai_agent_runs"
+      "SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter,count(*) FILTER (WHERE status='failed')::integer AS failed,count(*) FILTER (WHERE status='queued' AND priority >= 75)::integer AS high_priority_queued,count(*) FILTER (WHERE status='queued' AND priority <= 25)::integer AS low_priority_queued,max(priority) FILTER (WHERE status='queued')::integer AS highest_queued_priority FROM ai_agent_runs"
     ),
     pool.query(
       "SELECT worker_id,status,current_run_id,started_at,last_seen_at,updated_at FROM ai_worker_heartbeats WHERE last_seen_at > now() - interval '24 hours' ORDER BY last_seen_at DESC LIMIT 10"
