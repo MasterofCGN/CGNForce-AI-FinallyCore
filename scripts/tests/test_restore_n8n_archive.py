@@ -1,4 +1,5 @@
 import io
+import os
 import sys
 import tarfile
 import tempfile
@@ -35,7 +36,7 @@ class RestoreN8nArchiveTests(unittest.TestCase):
             target.mkdir()
             (target / "stale.txt").write_text("stale", encoding="utf-8")
             self.make_archive(archive, [("config", b"n8n-config", "file"), ("binaryData", b"payload", "file")])
-            self.assertEqual(restore_archive(archive, target), 2)
+            self.assertEqual(restore_archive(archive, target, (os.getuid(), os.getgid())), 2)
             self.assertFalse((target / "stale.txt").exists())
             self.assertEqual((target / "config").read_bytes(), b"n8n-config")
             self.assertEqual((target / "binaryData").read_bytes(), b"payload")
@@ -50,7 +51,7 @@ class RestoreN8nArchiveTests(unittest.TestCase):
             existing.write_text("keep", encoding="utf-8")
             self.make_archive(archive, [("../outside.txt", b"bad", "file")])
             with self.assertRaises(ValueError):
-                restore_archive(archive, target)
+                restore_archive(archive, target, (os.getuid(), os.getgid()))
             self.assertEqual(existing.read_text(encoding="utf-8"), "keep")
             self.assertFalse((root / "outside.txt").exists())
 
