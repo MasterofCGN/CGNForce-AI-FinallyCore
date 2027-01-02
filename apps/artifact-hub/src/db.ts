@@ -197,6 +197,8 @@ export async function initDb(): Promise<void> {
       ALTER TABLE ai_agent_runs ADD COLUMN IF NOT EXISTS priority INTEGER NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_queue_idx
         ON ai_agent_runs(status, next_attempt_at, priority DESC, created_at);
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_priority_queue_idx
+        ON ai_agent_runs(status, priority DESC, next_attempt_at, created_at, step_index);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_agent_created_idx
         ON ai_agent_runs(agent_slug, created_at DESC);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_owner_created_idx
