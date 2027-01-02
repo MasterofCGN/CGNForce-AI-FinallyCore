@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 export type MirinRiskTier = "L1" | "L2" | "L3" | "L4";
 export type MirinDecision = "ALLOW_PLANNING" | "REQUIRE_APPROVAL" | "BLOCK";
@@ -103,6 +103,65 @@ export function assessMirinAction(action: MirinAction): MirinPolicyAssessment {
   };
 }
 
+export interface AegisPrimeAttestation {
+  releaseDigest: string;
+  decision: "PASS" | "CONDITIONAL" | "FAIL";
+  reviewerId: string;
+  issuedAt: string;
+  signature: string;
+}
+
+export interface MirinReleaseEvidence {
+  buildPassed: boolean;
+  testsPassed: boolean;
+  securityReviewed: boolean;
+  evidenceDigests: string[];
+  releaseCommit: string;
+  ciRunId: string;
+}
+
+export function createMirinReleaseDigest(input: MirinReleaseEvidence): string {
+  const canonical = JSON.stringify({
+    policy_version: "mirin-governance-v2",
+    build_passed: input.buildPassed,
+    tests_passed: input.testsPassed,
+    security_reviewed: input.securityReviewed,
+    evidence_digests: input.evidenceDigests.map((digest) => digest.toLowerCase()).sort(),
+    release_commit: input.releaseCommit.toLowerCase(),
+    ci_run_id: input.ciRunId
+  });
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+export function verifyAegisAttestation(
+  attestation: AegisPrimeAttestation,
+  releaseDigest: string,
+  sharedSecret: string,
+  nowMs = Date.now()
+): { verified: true; decision: AegisPrimeAttestation["decision"]; reviewerId: string } |
+   { verified: false; reason: string } {
+  if (sharedSecret.length < 32) return { verified: false, reason: "aegis_shared_secret_missing" };
+  if (!/^[a-f0-9]{64}$/i.test(attestation.releaseDigest) || attestation.releaseDigest !== releaseDigest) {
+    return { verified: false, reason: "release_digest_mismatch" };
+  }
+  if (!attestation.reviewerId.trim() || attestation.reviewerId.length > 120) {
+    return { verified: false, reason: "reviewer_identity_invalid" };
+  }
+  const issuedAt = Date.parse(attestation.issuedAt);
+  if (!Number.isFinite(issuedAt) || issuedAt > nowMs + 60_000 || issuedAt < nowMs - 15 * 60_000) {
+    return { verified: false, reason: "attestation_expired_or_not_yet_valid" };
+  }
+  if (!/^[a-f0-9]{64}$/i.test(attestation.signature)) {
+    return { verified: false, reason: "attestation_signature_invalid" };
+  }
+  const signedPayload = [attestation.releaseDigest, attestation.decision, attestation.reviewerId, attestation.issuedAt].join("\n");
+  const expected = createHmac("sha256", sharedSecret).update(signedPayload).digest();
+  const provided = Buffer.from(attestation.signature, "hex");
+  if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+    return { verified: false, reason: "attestation_signature_invalid" };
+  }
+  return { verified: true, decision: attestation.decision, reviewerId: attestation.reviewerId };
+}
 export function assessMirinReleaseGate(input: {
   buildPassed: boolean;
   testsPassed: boolean;
