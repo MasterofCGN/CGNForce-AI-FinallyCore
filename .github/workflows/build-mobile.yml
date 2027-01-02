@@ -45,6 +45,27 @@ jobs:
           cp -R apps/baemoo-ai/public/. apps/control-panel/public/baemoo-ai/
       - name: Install image tooling for branded Android launcher icons
         run: python -m pip install --user --disable-pip-version-check --no-input Pillow
+      - name: Validate Android Capacitor app identity and secure origin
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("capacitor.config.json").read_text(encoding="utf-8"))
+          if config.get("appId") != "com.masterofcgn.cgnforce":
+              raise SystemExit("Unexpected Android application ID")
+          if config.get("server", {}).get("hostname") != "localhost":
+              raise SystemExit("Android Capacitor hostname must remain localhost")
+          if config.get("server", {}).get("androidScheme") != "https":
+              raise SystemExit("Android Capacitor origin must use HTTPS")
+          if config.get("android", {}).get("allowMixedContent", False):
+              raise SystemExit("Android mixed-content access must remain disabled")
+          web_root = Path(config["webDir"])
+          if not (web_root / "index.html").is_file():
+              raise SystemExit(f"Capacitor webDir is missing index.html: {web_root}")
+          if not (web_root / "baemoo-ai" / "index.html").is_file():
+              raise SystemExit("BaeMoo companion app was not staged into the Android package")
+          print("Android package identity, secure origin and web assets verified")
+          PY
       - name: Generate and synchronize Android project
         run: |
           npx cap add android
