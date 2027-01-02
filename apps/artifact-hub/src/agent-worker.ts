@@ -64,9 +64,18 @@ async function claimNextRun(): Promise<QueuedAgentRun | null> {
         "UPDATE ai_agent_runs SET status='cancelled',completed_at=now(),lease_until=NULL,error_message='A preceding specialist step exhausted its retry budget',updated_at=now() WHERE workforce_run_id=$1 AND status='queued'",
         [workforceRunId]
       );
-      const parent = await persistRunNotification(client, run.requested_by, "error", "AI Workforce run failed", "A specialist step failed and the remaining queued steps were cancelled.", {
-            workforce_run_id: run.workforce_run_id, agent_slug: run.agent_slug, step_index: run.step_index, final_status: status
-          });
+      const parent = await client.query(
+        "UPDATE ai_workforce_runs SET status='failed',completed_at=now(),updated_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING requested_by",
+        [workforceRunId]
+      );
+      const failedRun = expired.rows.find((row: { workforce_run_id: string | null; requested_by: string; agent_slug: string; step_index: number }) => row.workforce_run_id === workforceRunId);
+      if (parent.rowCount && failedRun) {
+        await persistRunNotification(client, failedRun.requested_by, "error", "AI Workforce run failed", "A worker lease expired after the retry limit; remaining steps were cancelled.", {
+          workforce_run_id: workforceRunId,
+          agent_slug: failedRun.agent_slug,
+          step_index: failedRun.step_index,
+          final_status: "dead_letter"
+        });
       }
     }
 
@@ -80,7 +89,7 @@ async function claimNextRun(): Promise<QueuedAgentRun | null> {
       " AND (run.depends_on_run_id IS NULL OR EXISTS (SELECT 1 FROM ai_agent_runs AS predecessor WHERE predecessor.id=run.depends_on_run_id AND predecessor.status='succeeded')) " +
       " ORDER BY LEAST(100,run.priority + floor(EXTRACT(EPOCH FROM (now()-run.created_at))/300)::integer) DESC,run.created_at,run.step_index LIMIT 1 FOR UPDATE OF run SKIP LOCKED " +
       ") " +
-      "UPDATE ai_agent_runs AS run SET status='running',attempts=run.attempts+1,lease_until=now() + interval '4 minutes',started_at=COALESCE(run.started_at,now()),updated_at=now() " +
+      "UPDATE ai_agent_runs AS run SET status='running',attempts=run.attempts+1,lease_until=now() + interval '4 minutes',started_at=COALESCE(started_at,now()),updated_at=now() " +
       "FROM candidate WHERE run.id=candidate.id " +
       "RETURNING run.id,run.agent_slug,run.requested_by,run.task,run.context,run.attempts,run.max_attempts,run.workforce_run_id,run.step_index,run.priority,run.depends_on_run_id"
     );
@@ -199,10 +208,12 @@ async function failRun(run: QueuedAgentRun, error: unknown): Promise<void> {
           [run.workforce_run_id]
         );
         if (parent.rowCount) {
-          await client.query(
-            "INSERT INTO user_notifications(user_id,category,title,message,metadata) VALUES($1,'error',$2,$3,$4::jsonb)",
-            [run.requested_by, "AI Workforce run failed", "A specialist step failed and the remaining queued steps were cancelled.", JSON.stringify({ workforce_run_id: run.workforce_run_id, agent_slug: run.agent_slug, step_index: run.step_index, final_status: status })]
-          );
+          await persistRunNotification(client, run.requested_by, "error", "AI Workforce run failed", "A specialist step failed and the remaining queued steps were cancelled.", {
+            workforce_run_id: run.workforce_run_id,
+            agent_slug: run.agent_slug,
+            step_index: run.step_index,
+            final_status: status
+          });
         }
       }
     }
