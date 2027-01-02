@@ -568,7 +568,10 @@
         const retry = document.createElement("button");
         retry.type = "button";
         retry.className = "button button-primary job-retry-button";
-        retry.textContent = "Retry job";
+        const retryLimitReached = Number(job.retry_count || 0) >= 10;
+        retry.disabled = retryLimitReached;
+        retry.textContent = retryLimitReached ? "Retry limit reached" : "Retry job";
+        if (retryLimitReached) retry.title = "10 manual retries have been used; inspect the job before further action";
         retry.addEventListener("click", async () => {
           retry.disabled = true;
           retry.textContent = "Queueing…";
