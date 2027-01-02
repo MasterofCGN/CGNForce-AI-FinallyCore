@@ -70,6 +70,22 @@ class RestoreN8nArchiveTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_archive(archive)
 
+    def test_rejects_duplicate_archive_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "duplicate.tar.gz"
+            self.make_archive(archive, [("config", b"first", "file"), ("config", b"second", "file")])
+            with self.assertRaises(ValueError):
+                validate_archive(archive)
+
+    def test_rejects_file_used_as_parent_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "conflict.tar.gz"
+            self.make_archive(archive, [("config", b"file", "file"), ("config/settings", b"nested", "file")])
+            with self.assertRaises(ValueError):
+                validate_archive(archive)
+
 
 if __name__ == "__main__":
     unittest.main()
