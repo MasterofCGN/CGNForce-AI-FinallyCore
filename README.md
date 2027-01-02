@@ -194,3 +194,6 @@ pwsh -NoProfile -File .\\scripts\\restore-cgn.ps1 -BackupDirectory .\\backups\\<
 ```
 
 Backups contain a PostgreSQL custom-format dump, an n8n persistent-volume archive and an atomic JSON manifest with application version, Git commit, backup ID and SHA-256 checksums. Restore validates both checksums and the n8n tar archive, checks the database target, runs `pg_restore --list` before stopping services, creates a fresh safety backup automatically, restores PostgreSQL and n8n, verifies required Artifact Hub/BaeMoo tables, and checks Artifact Hub, AI Center and n8n health endpoints. Keep backups encrypted and off-host; `-IncludeEnvironmentFile` explicitly includes private secrets and should be avoided unless required. A successful script run is not a substitute for a scheduled isolated restore drill.
+
+
+The AI runtime PowerShell probe is intentionally not run during ordinary CI. It requires a real HTTPS provider, explicit provider-data approval and a valid key. Persistent worker activation additionally requires `-EnableWorker -ConfirmWorkerActivation`; do not use those switches until the owner approves provider data handling and the provider probe succeeds.
