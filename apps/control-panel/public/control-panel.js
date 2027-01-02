@@ -1164,19 +1164,57 @@
     showToast([detail.manufacturer, detail.model, "Android " + detail.androidVersion, "SDK " + detail.sdk, "Battery " + detail.batteryPercent + "%"].filter(Boolean).join(" · "));
   }
 
+  function formatBytes(value) {
+    if (!Number.isFinite(value) || value < 0) return "Unavailable";
+    const units = ["B", "KB", "MB", "GB", "TB"]; let amount = value; let index = 0;
+    while (amount >= 1024 && index < units.length - 1) { amount /= 1024; index += 1; }
+    return amount.toFixed(index === 0 ? 0 : 1) + " " + units[index];
+  }
+  function monitorMetric(title, value, percent, detail) {
+    const card = document.createElement("article"); card.className = "system-metric-card";
+    const label = document.createElement("span"); label.className = "system-metric-label"; label.textContent = title;
+    const amount = document.createElement("strong"); amount.className = "system-metric-value"; amount.textContent = value;
+    const note = document.createElement("small"); note.textContent = detail;
+    card.append(label, amount);
+    if (Number.isFinite(percent)) { const track = document.createElement("div"); track.className = "system-metric-track"; const bar = document.createElement("span"); bar.style.width = Math.max(0, Math.min(100, percent)) + "%"; track.append(bar); card.append(track); }
+    card.append(note); return card;
+  }
+  async function refreshSystemMonitor() {
+    const status = $("#system-monitor-status"); const metrics = $("#system-metrics");
+    if (!sessionStorage.getItem(MULTIPHONE_TOKEN_KEY) || !multiPhoneEndpoint()) { status.textContent = "DISCONNECTED"; $("#system-monitor-message").textContent = "ต้องเชื่อมต่อ MultiPhone Local Agent ก่อน"; metrics.replaceChildren(); const empty = document.createElement("div"); empty.className = "empty-state"; empty.textContent = "ไม่มีข้อมูล Host — เชื่อมต่อ Agent เพื่อเริ่มตรวจสอบ"; metrics.append(empty); return; }
+    status.textContent = "CHECKING";
+    try {
+      const data = await multiPhoneRequest("/api/system");
+      metrics.replaceChildren();
+      metrics.append(
+        monitorMetric("CPU LOAD", data.host.loadAverage ? data.host.loadAverage.map(v => v.toFixed(2)).join(" / ") : "N/A", null, data.host.cpuCount + " logical cores · " + data.host.cpuModel),
+        monitorMetric("MEMORY", formatBytes(data.memory.usedBytes) + " / " + formatBytes(data.memory.totalBytes), data.memory.usedPercent, data.memory.usedPercent + "% used · " + formatBytes(data.memory.freeBytes) + " free"),
+        monitorMetric("DISK", data.disk ? formatBytes(data.disk.usedBytes) + " / " + formatBytes(data.disk.totalBytes) : "N/A", data.disk?.usedPercent, data.disk ? data.disk.usedPercent + "% used · " + formatBytes(data.disk.freeBytes) + " free" : "Filesystem statistics unavailable"),
+        monitorMetric("HOST UPTIME", Math.floor(data.host.uptimeSeconds / 3600) + "h " + Math.floor(data.host.uptimeSeconds % 3600 / 60) + "m", null, data.host.platform + " · " + data.host.architecture),
+        monitorMetric("ACTIVE MIRRORS", data.services.activeMirrors + " / " + data.services.maxMirrors, data.services.activeMirrors / data.services.maxMirrors * 100, "scrcpy sessions on this host"),
+        monitorMetric("AGENT PROCESS", Math.floor(data.host.processUptimeSeconds / 60) + " min", null, "Node.js process uptime")
+      );
+      const details = $("#system-host-details"); details.replaceChildren();
+      const fields = [["Hostname", data.host.hostname], ["Platform", data.host.platform + " " + data.host.release], ["Architecture", data.host.architecture], ["CPU", data.host.cpuModel], ["Logical cores", data.host.cpuCount], ["Observed at", new Date(data.observedAt).toLocaleString()]];
+      for (const [labelText, value] of fields) { const row = document.createElement("div"); const dt = document.createElement("dt"); dt.textContent = labelText; const dd = document.createElement("dd"); dd.textContent = String(value ?? "Unavailable"); row.append(dt, dd); details.append(row); }
+      status.textContent = "ONLINE"; $("#system-monitor-message").textContent = "ข้อมูลจาก " + data.host.hostname + " · อัปเดต " + new Date(data.observedAt).toLocaleTimeString();
+    } catch (error) { status.textContent = "ERROR"; $("#system-monitor-message").textContent = error.message || "ไม่สามารถอ่านข้อมูล Host"; throw error; }
+  }
+
   function navigate(page) {
     state.currentPage = page;
     $$(".page-section").forEach((section) => section.classList.toggle("active", section.id === `page-${page}`));
     $$(".main-nav .nav-item, .module-nav .nav-item, .help-link").forEach((button) => {
       button.classList.toggle("active", button.dataset.page === page);
     });
-    const labels = { programs: "ศูนย์รวมโปรแกรม", overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", devices: "MultiPhone Manager", settings: "Settings & Connections" };
+    const labels = { programs: "ศูนย์รวมโปรแกรม", overview: "ภาพรวมระบบ", creative: "Creative Studios", workflow: "Workflow & Skill Tree", projects: "โปรเจกต์", jobs: "งานประมวลผล", artifacts: "Artifact Vault", workforce: "AI Workforce", guide: "คู่มืออัปโหลดไฟล์", devices: "MultiPhone Manager", monitor: "System Monitor", settings: "Settings & Connections" };
     $("#breadcrumb-current").textContent = labels[page] || page;
     if (page === "projects" && token()) loadProjects().catch((error) => showToast(error.message, "error"));
     if (page === "jobs" && token()) loadJobs().catch((error) => showToast(error.message, "error"));
     if (page === "workforce") { void loadWorkforce(); void loadMirinStatus(); }
     if (page === "settings") void loadSettings();
     if (page === "devices") { $("#multiphone-endpoint").value = localStorage.getItem(MULTIPHONE_ENDPOINT_KEY) || "http://127.0.0.1:3030"; if (sessionStorage.getItem(MULTIPHONE_TOKEN_KEY)) void refreshMultiPhoneDevices().catch(() => {}); }
+    if (page === "monitor") void refreshSystemMonitor().catch((error) => showToast(error.message, "error"));
   }
 
   async function loadSettings() {
@@ -1559,6 +1597,7 @@
           updateConnectionProgress();
         });
       }
+      if (event.target.closest("#system-monitor-refresh")) void refreshSystemMonitor().catch((error) => showToast(error.message, "error"));
       if (event.target.closest("#multiphone-connect")) void connectMultiPhone().catch((error) => showToast(error.message, "error"));
       if (event.target.closest("#multiphone-refresh")) void refreshMultiPhoneDevices().catch((error) => showToast(error.message, "error"));
       if (event.target.closest("#multiphone-disconnect")) { sessionStorage.removeItem(MULTIPHONE_TOKEN_KEY); state.multiPhoneDevices = []; $("#multiphone-status").textContent = "DISCONNECTED"; $("#multiphone-summary").textContent = "ตัดการเชื่อมต่อแล้ว"; $("#multiphone-devices").replaceChildren(); }
@@ -1702,5 +1741,6 @@
     }
   });
   window.setInterval(refreshLiveMonitor, 5000);
+  window.setInterval(() => { if (state.currentPage === "monitor" && !document.hidden) void refreshSystemMonitor().catch(() => {}); }, 15000);
   void initializeDashboard();
 })();
