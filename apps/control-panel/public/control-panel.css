@@ -608,3 +608,26 @@ select.form-input { appearance: auto; }
 .mirin-approval-payload summary{cursor:pointer;color:var(--cyan);font-size:12px;font-weight:600}
 .mirin-approval-payload pre{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;color:var(--text);font:11px/1.5 "IBM Plex Mono",monospace}
 @media(max-width:640px){.mirin-approval-main{align-items:flex-start;flex-direction:column}.mirin-approval-actions{justify-content:stretch}.mirin-approval-actions button{flex:1}}
+
+
+/* Unified mobile-first program center */
+.program-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0 30px}
+.program-grid.compact{grid-template-columns:repeat(3,minmax(0,1fr))}
+.program-card{display:flex;min-width:0;min-height:158px;flex-direction:column;align-items:flex-start;gap:9px;padding:18px;border:1px solid var(--border,rgba(130,160,220,.18));border-radius:16px;background:linear-gradient(145deg,rgba(25,38,68,.82),rgba(10,17,34,.9));color:inherit;text-align:left;text-decoration:none;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.program-card:hover,.program-card:focus-visible{transform:translateY(-3px);border-color:var(--cyan,#58e4f5);outline:none}
+.program-icon{display:grid;width:38px;height:38px;place-items:center;border-radius:12px;background:rgba(89,221,245,.12);color:var(--cyan,#58e4f5);font-size:22px}
+.program-card strong{font-size:14px;letter-spacing:.01em}
+.program-card small{color:var(--muted,#9aa8c4);font-size:12px;line-height:1.45}
+.program-action{margin-top:auto;color:var(--cyan,#58e4f5);font-size:11px;font-weight:700;letter-spacing:.04em}
+.program-tools-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0 30px}
+.program-tool{min-width:0;padding:18px}
+.program-tool .panel-heading{align-items:flex-start;gap:12px}
+.program-tool p{color:var(--muted,#9aa8c4);font-size:13px;line-height:1.6}
+.program-tool .form-input{width:100%;margin:6px 0 12px}
+.program-tool .primary-button{min-height:42px;margin:6px 0 12px}
+.program-output{min-height:76px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid rgba(130,160,220,.18);border-radius:10px;background:#070d1c;color:#b9d9ed;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+.status-pill.active{color:#7de6ba;border-color:rgba(80,220,160,.35);background:rgba(30,160,110,.12)}
+.status-pill.error{color:#ff9da8;border-color:rgba(255,90,110,.35);background:rgba(190,40,70,.12)}
+@media(max-width:1100px){.program-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.program-grid,.program-grid.compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.program-card{min-height:142px;padding:14px}.program-tools-grid{grid-template-columns:1fr}.program-tool{padding:14px}.program-tool .panel-heading{flex-wrap:wrap}}
+@media(max-width:380px){.program-grid,.program-grid.compact{grid-template-columns:1fr}.program-card{min-height:120px}}
