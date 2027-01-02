@@ -17,7 +17,8 @@
     "dev:artifact": "npm run dev --workspace @cgn/artifact-hub",
     "start:artifact": "npm run start --workspace @cgn/artifact-hub",
     "start:multiphone": "npm run start --workspace @cgn/multiphone-manager",
-    "start:monitor": "npm run start --workspace @cgn/system-resource-monitor"
+    "start:monitor": "npm run start --workspace @cgn/system-resource-monitor",
+    "start:media-qc": "npm run start --workspace @cgn/media-qc-checker"
   },
   "engines": {
     "node": ">=20"
