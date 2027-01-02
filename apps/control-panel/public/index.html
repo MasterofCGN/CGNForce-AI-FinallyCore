@@ -680,6 +680,9 @@
           <label class="form-label" for="job-type">ประเภทงาน</label><input class="form-input" id="job-type" required placeholder="เช่น render_vertical_video" />
           <label class="form-label" for="job-entity">Entity ID / รหัสงาน</label><input class="form-input" id="job-entity" required placeholder="เช่น episode-01" />
           <div class="form-two"><div><label class="form-label" for="job-platform">แพลตฟอร์ม</label><select class="form-input" id="job-platform"><option value="internal">Internal</option><option>tiktok</option><option>reels</option><option>shorts</option><option>facebook</option><option>line</option></select></div><div><label class="form-label" for="job-slot">Slot</label><input class="form-input" id="job-slot" required placeholder="เช่น 2026-12-23" /></div></div>
+          <label class="form-label" for="job-source-image">ภาพต้นฉบับสำหรับ Image Edit / PetTransform (PNG)</label>
+          <input class="form-input" id="job-source-image" type="file" accept="image/png,.png" />
+          <p class="form-hint" id="job-source-image-status" role="status">เลือกไฟล์ PNG เพื่ออัปโหลดไปยัง Media Storage ก่อนส่งงานแก้ไขภาพ</p>
           <label class="form-label" for="job-payload">Payload (JSON)</label><p class="form-hint">แก้ไข Payload ให้ตรงกับงานจริงก่อนส่ง โดยห้ามใช้ข้อมูลตัวอย่างเป็นข้อมูลเผยแพร่จริง</p><textarea class="form-input code-input" id="job-payload" rows="8" spellcheck="false">{}</textarea>
           <div class="modal-actions"><span class="security-note">ตอบกลับทันทีด้วย HTTP 202</span><button class="primary-button" type="submit">ส่งเข้า Queue →</button></div>
           <div class="form-message" id="job-form-message" role="status"></div>
