@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export type JsonObject = Record<string, unknown>;
@@ -154,6 +154,43 @@ export async function generateImageFile(prompt: string, outputPath: string, requ
     if (error.code !== "EEXIST") throw error;
     await writeFile(outputPath, bytes);
   });
+  return outputPath;
+}
+
+export async function editImageFile(
+  prompt: string,
+  inputPath: string,
+  outputPath: string,
+  requestedSize = process.env.CGN_IMAGE_SIZE ?? "1024x1536"
+): Promise<string> {
+  const base = requiredEnv("CGN_IMAGE_BASE_URL");
+  const key = requiredEnv("CGN_IMAGE_API_KEY");
+  const model = requiredEnv("CGN_IMAGE_MODEL");
+  const url = base.endsWith("/images/edits")
+    ? new URL(base)
+    : endpoint(base, "images/edits");
+  const input = await readFile(inputPath);
+  if (input.length < 100 || input.length > 25_000_000) throw new Error("Source image has an invalid size");
+  const form = new FormData();
+  form.set("model", model);
+  form.set("prompt", prompt);
+  form.set("size", requestedSize);
+  form.set("n", "1");
+  form.set("response_format", "b64_json");
+  form.set("image", new Blob([new Uint8Array(input)], { type: "image/png" }), path.basename(inputPath));
+  const response = await requestJson(url, {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}` },
+    body: form
+  }, Number(process.env.CGN_WORKER_PROVIDER_TIMEOUT_MS ?? 120_000));
+  const data = response.data;
+  if (!Array.isArray(data) || data.length === 0) throw new Error("Image edit provider returned no image");
+  const item = data[0] as JsonObject;
+  if (typeof item.b64_json !== "string") throw new Error("Image edit provider must return b64_json");
+  const bytes = Buffer.from(item.b64_json, "base64");
+  if (bytes.length < 100 || bytes.length > 25_000_000) throw new Error("Edited image has an invalid size");
+  await mkdir(path.dirname(outputPath), { recursive: true });
+  await writeFile(outputPath, bytes);
   return outputPath;
 }
 
