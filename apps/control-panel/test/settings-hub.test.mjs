@@ -101,3 +101,24 @@ describe("unified mobile Program Center", () => {
     expect(javascript).toContain('redirect: "error"');
   });
 });
+
+
+describe("AI Image Studio and PetTransform workspaces", () => {
+  it("registers both studios in the Creative Studio catalog and Program Center", () => {
+    for (const studio of ["ai-image-studio", "cgnpettransform"]) {
+      expect(javascript).toContain('id:"' + studio + '"');
+      expect(html).toContain('data-open-studio="' + studio + '"');
+    }
+    expect(javascript).toContain('"ai_image.generate"');
+    expect(javascript).toContain('"ai_image.edit"');
+    expect(javascript).toContain('"pet_transform.image"');
+    expect(javascript).toContain('"pet_transform.video"');
+  });
+
+  it("registers publishing telemetry and grooming integration with honest capability boundaries", () => {
+    expect(javascript).toContain('slug: "publish-telemetry"');
+    expect(javascript).toContain('slug: "grooming-bridge"');
+    expect(javascript).toContain("ยังไม่รายงานยอดเข้าถึงหรือ conversion");
+    expect(javascript).toContain("ยังไม่ส่งข้อมูลไปยังระบบคู่ค้า");
+  });
+});
