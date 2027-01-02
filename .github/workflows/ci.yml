@@ -50,6 +50,19 @@ jobs:
           node --check apps/baemoo-ai/public/baemoo.js
           node --check apps/multiphone-manager/src/server.mjs
           node --check apps/tool-broker/src/server.mjs
+      - name: Validate PowerShell operations and packaging scripts
+        shell: pwsh
+        run: |
+          $files = @("scripts/backup-cgn.ps1", "scripts/restore-cgn.ps1", "scripts/build-mobile.ps1", "scripts/build-desktop.ps1", "scripts/test-ai-runtime.ps1")
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file).Path, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell syntax validation failed for $file"
+            }
+          }
       - name: Test MultiPhone Manager
         run: npm run test --workspace @cgn/multiphone-manager
       - name: Test isolated Tool Broker
