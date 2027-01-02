@@ -25,7 +25,7 @@ Base: `main` — PR mergeable แล้ว แต่ยังไม่ merge
 | PWA | manifest, install prompt, offline app-shell service worker และ cache เฉพาะ static shell; ไม่ cache API/token | ต้อง deploy ผ่าน HTTPS และทดสอบ install/offline บนอุปกรณ์จริง |
 | BaeMoo AI | authenticated conversations, persistent message schema และ inference fail-closed เมื่อ worker disabled | ยังต้องเชื่อม provider/runtime จริงก่อนเปิด inference |
 | Supabase security migration | PR #57 แก้รายชื่อตารางใน migration 0006 ที่ผิดจาก schema contract | ยังต้องตรวจ migration history บน hosted Supabase ก่อน apply/reconcile; ห้ามรัน migration ซ้ำโดยไม่ตรวจ |
-| Docker/CI | build, typecheck, syntax, unit tests, Compose validation, Docker image build, container smoke tests และ BaeMoo persistence/fail-closed checks | latest AEGIS changes: Node.js CI ผ่าน; full Docker CI รอบล่าสุดยังต้องรอผลสุดท้าย |
+| Docker/CI | build, typecheck, syntax, unit tests, Compose validation, Docker image build, container smoke tests และ BaeMoo persistence/fail-closed checks | latest integration head `2678822c`: Node.js CI และ full Docker CI ยัง in progress; ต้องรอ conclusion ก่อนถือว่าผ่าน |
 
 ## 2. Packaging artifacts ที่สร้างแล้ว (0.6.3)
 
@@ -109,11 +109,12 @@ Base: `main` — PR mergeable แล้ว แต่ยังไม่ merge
 ## 6. Final Release Gate
 
 - [x] PR #57 รวม main history และกลับมา mergeable โดยไม่ force-push
-- [x] Node.js CI build/typecheck/test ผ่านสำหรับ AEGIS changes ล่าสุด
+- [ ] Node.js CI build/typecheck/test ผ่านสำหรับ latest integration head `2678822c` (in progress ณ 09:55 ICT)
+- [x] Node.js CI build/typecheck/test ผ่านสำหรับ earlier integration head `0b07bfb`
 - [x] Windows x64 installer artifact สร้างสำเร็จ
 - [x] Android debug APK artifact สร้างสำเร็จ
 - [x] MIRIN release gate ไม่รับ client-supplied AEGIS PASS และตรวจ HMAC attestation
-- [ ] Full Docker CI รอบล่าสุดหลัง AEGIS และ Tool Broker changes ต้องจบ success
+- [ ] Full Docker CI รอบล่าสุดหลัง AEGIS, Tool Broker และ Notification Center changes ต้องจบ success
 - [ ] Tool Broker allowlist integration tests และ Docker hardening ผ่าน CI\n- [ ] PR #57 reviewed และ merge โดยผู้มีสิทธิ์
 - [ ] Hosted Supabase auth protection และ migration history ผ่าน owner review
 - [ ] n8n signed dispatch/callback E2E ผ่าน เมื่อได้รับอนุญาตให้กลับมาทำ
