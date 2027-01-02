@@ -1,6 +1,8 @@
 name: Build Windows Desktop
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   pull_request:
