@@ -30,6 +30,7 @@ npm run start --workspace @cgn/multiphone-manager
 
 ## API
 - `GET /health` — health check ไม่แสดง token พร้อมสถานะ ADB/scrcpy และจำนวน mirror
+- `GET /api/system` — CPU load average (Unix), RAM, disk ของ filesystem ที่ Agent ทำงานอยู่, uptime และจำนวน mirror (ต้อง Bearer Token)
 - `GET /api/devices` — รายการอุปกรณ์และสถานะ ADB
 - `GET /api/devices/:serial` — ข้อมูลรุ่น, Android, SDK และแบตเตอรี่
 - `GET /api/devices/:serial/mirror` — ตรวจสถานะ mirror
