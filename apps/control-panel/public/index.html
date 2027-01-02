@@ -58,6 +58,7 @@
             <span class="nav-icon">▣</span><span>Artifact Vault</span><kbd>05</kbd>
           </button>
           <button class="nav-item" data-page="tools"><span class="nav-icon">⌘</span><span>Tool Broker</span><kbd>11</kbd></button>
+          <button class="nav-item" data-page="notifications"><span class="nav-icon">♧</span><span>Notifications</span><kbd id="notification-count">0</kbd></button>
           <button class="nav-item" data-page="workforce">
             <span class="nav-icon">✧</span><span>AI Workforce</span><kbd>06</kbd>
           </button>
@@ -468,6 +469,12 @@
                 <button class="secondary-button workforce-cancel" id="workforce-cancel-run" type="button" disabled>ยกเลิก Workflow</button>
               </section>
             </div>
+          </section>
+
+          <section class="page-section" id="page-notifications">
+            <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> PERSISTENT USER INBOX</div><h1>Notification <span class="gradient-text">Center</span></h1><p class="hero-subtitle">การแจ้งเตือนส่วนตัวจาก AI Workforce, MIRIN approvals และเหตุการณ์ระบบ</p></div><div class="notification-page-actions"><span class="workforce-run-state" id="notifications-unread">0 UNREAD</span><button class="secondary-button" id="notifications-refresh" type="button">⟳ Refresh</button><button class="primary-button" id="notifications-read-all" type="button">Mark all read</button></div></div>
+            <section class="panel notification-inbox-panel"><div class="panel-heading"><div><span class="section-kicker">YOUR ACCOUNT · PRIVATE INBOX</span><h2>Recent notifications</h2></div><span class="workforce-run-state" id="notifications-status">WAITING</span></div><div id="notification-list" class="notification-list" aria-live="polite"><div class="empty-state">เชื่อมต่อบัญชีเพื่อโหลดการแจ้งเตือน</div></div></section>
+            <p class="studio-disclaimer"><span>ⓘ</span> การแจ้งเตือนผูกกับบัญชีผู้ใช้แต่ละราย เก็บ 90 วัน และไม่เปิดเผยข้อมูลของผู้ใช้อื่น</p>
           </section>
 
           <section class="page-section" id="page-tools">
