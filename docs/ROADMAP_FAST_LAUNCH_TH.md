@@ -13,12 +13,12 @@
 | MIRIN v2 | มี API ประเมินคำสั่งและ release gate | ตรวจผลประเมินและหลักฐาน release ในสภาพแวดล้อมที่ได้รับอนุญาต |
 | Windows / Android | มี workflow สร้าง EXE และ APK | ดาวน์โหลด artifact จาก build สำเร็จและตรวจบนอุปกรณ์เป้าหมาย |
 
-Node.js CI ผ่านแล้ว ส่วน CI และ Hourly Engineering Audit ของ commit ที่อ้างอิงกำลังทำงาน ดูผลล่าสุดใน GitHub Actions
+Node.js CI, container smoke tests และ BaeMoo persistence/fail-closed inference ผ่านแล้วใน GitHub Actions run `53220141399` สำหรับ PR #49 ส่วน Hourly Engineering Audit ผ่านแล้วเช่นกัน
 
 ## ลำดับงานเปิดตัว
 
 1. [PR #28](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/pull/28) รวมการรองรับ Edge base path แล้ว ตรวจ health และการอ่าน projects/jobs ด้วย user token บนระบบที่ deploy
-2. มี migration สำหรับ search_path และ worker RPC ใน repository แล้ว ใช้กระบวนการ release ที่ได้รับอนุมัติเพื่อปรับฐานข้อมูลจริงและตรวจ Database Linter ตาม [Issue #46](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/issues/46)
+2. migrations 0002–0006 ถูก apply และตรวจยืนยันบน Supabase project `CGNWorkFlow` แล้ว รวม worker idempotency RPC, pinned search_path, foreign-key indexes และการ revoke client grants บน internal tables; worker claim/complete/replay test ผ่านแล้ว ติดตาม warning เรื่อง Leaked Password Protection และหลักฐานล่าสุดใน [Issue #46](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/issues/46)
 3. ยืนยัน n8n Cloud workflow และ URL ตาม [คู่มือ Free Edge](FREE_EDGE_TH.md) ทดลองงาน metadata ด้วย idempotency key ใหม่ในสภาพแวดล้อมที่ได้รับอนุญาต ตรวจสถานะ queued ถึง succeeded
 4. ตั้งค่า Google Drive OAuth ใน n8n ด้วยสิทธิ์เท่าที่จำเป็น และตรวจการเข้าถึงโฟลเดอร์ที่อนุญาตก่อนเปิด workflow
 5. ตั้ง provider สำหรับ AI Workforce ตาม [คู่มือ](AI_WORKFORCE_TH.md) หลังผู้รับผิดชอบอนุมัติการส่งข้อมูล เปิดบทบาทที่จำเป็นและตรวจผล MIRIN กับ specialist
@@ -38,4 +38,4 @@ Free Edge รองรับ `cgn.system.health` และ `cgn.metadata.normali
 
 ## เกณฑ์เปิดใช้งานที่ยังต้องยืนยัน
 
-ติดตามหลักฐานจากระบบจริงใน [Issue #46](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/issues/46) ครอบคลุม migration, n8n, Android signing, การป้องกัน main และสิทธิ์ provider รวมถึง Supabase Preview ที่ต้องเชื่อมกับ branch ก่อนใช้ผลตรวจเป็นหลักฐาน เก็บเฉพาะผลตรวจที่ไม่มี secrets
+ติดตามหลักฐานจากระบบจริงใน [Issue #46](https://github.com/MasterofCGN/CGNForce-AI-FinallyCore/issues/46) โดย migration 0002–0006 ผ่านแล้ว; งานคงเหลือคือ n8n E2E, Android signing secrets, main branch protection, provider credentials/data approval, Supabase leaked-password protection และ Supabase Preview integration เก็บเฉพาะผลตรวจที่ไม่มี secrets
