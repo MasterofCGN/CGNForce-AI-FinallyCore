@@ -155,6 +155,10 @@ const server = createServer(async (request, response) => {
   if (!String(request.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
     return json(response, 415, { error: "application_json_required", request_id: requestId });
   }
+  const declaredLength = Number(request.headers["content-length"] ?? 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+    return json(response, 413, { error: "request_body_too_large", request_id: requestId });
+  }
   try {
     const body = await readBody(request);
     if (!body || typeof body !== "object" || Array.isArray(body) ||
