@@ -8,11 +8,11 @@
 
 | อุปกรณ์ | ไฟล์ | วิธีติดตั้ง |
 |---|---|---|
-| Windows 10/11 x64 | CGNForce-AI-FinallyCore-Setup-0.6.2-x64.exe | ดาวน์โหลดแล้วเปิด Installer |
+| Windows 10/11 x64 | CGNForce-AI-FinallyCore-Setup-0.6.3-x64.exe | ดาวน์โหลดแล้วเปิด Installer |
 | Android 12+ | CGNForce-AI-FinallyCore-debug.apk | ดาวน์โหลด APK แล้วติดตั้งผ่าน Android Package Installer |
 | Web | Control Deck deployment | เปิด URL ของระบบที่ deploy ไว้ |
 
-> เวอร์ชันชุดปรับปรุงนี้: **0.6.2** — Neon Cat identity, Command Deck UI refresh และไอคอนแอปชุดใหม่ ไฟล์ติดตั้ง Stable จะเผยแพร่เมื่อ Release workflow สร้าง GitHub Release สำเร็จ
+> เวอร์ชันชุดปรับปรุงนี้: **0.6.3** — Neon Cat identity, Command Deck UI refresh และไอคอนแอปชุดใหม่ ไฟล์ติดตั้ง Stable จะเผยแพร่เมื่อ Release workflow สร้าง GitHub Release สำเร็จ
 
 ## ติดตั้งบน Android (รวม Infinix XOS / Android 12)
 
@@ -89,7 +89,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\build-mobile.ps1
 ~~~
 
-- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-0.6.2-x64.exe
+- Windows installer: dist/desktop/CGNForce-AI-FinallyCore-Setup-0.6.3-x64.exe
 - Android debug APK: dist/mobile/CGNForce-AI-FinallyCore-debug.apk
 
 ดู [Build and packaging guide](docs/BUILD_PACKAGING_TH.md). GitHub Actions สร้าง Windows installer และ Android Debug APK เป็น workflow artifacts สำหรับทดสอบ (retention 14 วัน); Stable Release ใช้ tag vX.Y.Z และ Publish CGNForce Release workflow โดยต้องตั้ง Android signing secrets ครบก่อน
@@ -152,4 +152,58 @@ Configure the central server once for Android APK, Windows EXE and Web clients. 
 
 ## Version history and in-app updates
 
-Current app version: **0.6.2**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
+Current app version: **0.6.3**. Open **Settings & Connections → Version & Update Center** to check GitHub Releases, view release notes, and download the Windows EXE or Android APK for the current device. See [Thai update and signing guide](docs/VERSION_UPDATE_CENTER_TH.md) and [Changelog](CHANGELOG.md).
+### Operations & integration telemetry
+
+- Workforce heartbeat telemetry: `/api/workforce/status` reports per-worker heartbeat age, effective online/offline status, the 45-second freshness threshold, online worker count and stale worker count. The Control Deck Operations panel surfaces stale-worker alerts; this is observability only and does not restart or terminate workers.
+- `GET /api/v1/integrations/n8n/health` is an authenticated, read-only probe. It derives the n8n `/healthz` endpoint from `N8N_WEBHOOK_URL`; it reports configuration and reachability only and never triggers a workflow.
+- System Monitor displays the n8n probe alongside Supabase and domain-worker health.
+- Job Control summarizes the latest 50 returned jobs by queued, running, succeeded, failed, and dead-letter status. Stale-running alerts use `updated_at` (or `created_at` if absent) and a 15-minute threshold. These UI counts describe the current result window, not an unbounded database aggregate.
+
+- Operator retry: `POST /api/v1/jobs/:id/retry` requires write authorization and accepts only `failed` or `dead_letter` jobs. A conditional status update prevents duplicate concurrent retries, retries are capped at 10, n8n dispatch uses the original idempotency key and signed payload, dispatch failure restores `failed`, and successful requests are audit logged.
+- Queue and worker recovery actions remain intentionally separate from monitoring; no automatic replay is triggered by viewing alerts.
+
+## AI workforce activation gates
+
+The authenticated Artifact Hub endpoint `GET /api/workforce/status` now returns `activation_state`, `activation_blockers`, and `workforce_ready` in addition to the existing provider, worker heartbeat, queue, and specialist telemetry. The activation blockers are explicit machine-readable reasons: `provider_not_configured`, `provider_data_not_approved`, `agent_worker_disabled`, `worker_heartbeat_missing`, and `no_enabled_specialists`.
+
+A worker or specialist must not be enabled merely to make the dashboard green. The worker requires a successful live provider probe, approved provider data handling for the data classification, and a healthy heartbeat after restart. Specialist profiles are enabled individually by an authorized owner/admin after review; verify a low-risk run, result, and audit event before expanding. Domain workers also require their own configured health URL and a ready response. This status endpoint is read-only and does not activate services or change database records.
+
+## Workforce priority scheduler
+
+Workforce submissions accept an integer `priority` from 0 to 100 (default 50). The value is persisted on both the parent workforce run and each sequential specialist step. The worker claims eligible runs using effective priority with aging: one priority point per five minutes waiting, capped at 100, then `created_at ASC, step_index ASC` with PostgreSQL `FOR UPDATE SKIP LOCKED`, preserving safe concurrent claiming and specialist dependency ordering. Existing records are migrated with priority 50. Priority is a scheduling preference, not an authorization override: provider, data approval, worker health, specialist enablement, per-user limits, idempotency and governance gates remain in force. Priority 100 does not bypass approval or allow destructive actions. Workforce status also reports high/low priority backlog counts, highest queued priority, backlog older than 15 minutes and oldest queue age for operator visibility.
+
+
+## AI Provider failover
+
+The Artifact Hub specialist runtime supports one explicitly configured fallback provider. Configure `AI_PROVIDER_FALLBACK_BASE_URL`, `AI_PROVIDER_FALLBACK_API_KEY` and `AI_PROVIDER_FALLBACK_MODEL` together, then set `AI_PROVIDER_FALLBACK_DATA_APPROVED=true` only after separately reviewing and approving the same task/context data for that provider. Fallback is attempted only for retryable primary failures (network/timeouts, HTTP 408/409/425/429 and 5xx); validation, authentication/configuration and malformed-response errors do not trigger failover. The fallback is not a silent provider substitution: its returned model and usage are recorded with the run. Both providers must be HTTPS in production, credentials remain server-side, and no fallback is configured by default.
+
+
+## AEGIS PRIME independent release attestation
+
+The MIRIN release-gate endpoint does not trust a client-supplied AEGIS decision. It binds build/test/security declarations, evidence digests, the Git commit SHA and CI run ID into one SHA-256 release digest. AEGIS PRIME must sign that exact digest with the server-only `AEGIS_PRIME_SHARED_SECRET` using HMAC-SHA256 over `releaseDigest\ndecision\nreviewerId\nissuedAt`. Attestations expire after 15 minutes, with at most 60 seconds of future clock skew. Missing attestations leave the release `UNVERIFIED`; invalid signatures are rejected. The shared secret belongs only to the independent AEGIS evaluator and Artifact Hub server, never the Control Deck, APK or EXE.
+
+
+## PostgreSQL + n8n backup and restore
+
+Run from the repository root on a Windows host with PowerShell 7, Docker Desktop and the matching `.env`:
+
+```powershell
+pwsh -NoProfile -File .\\scripts\\backup-cgn.ps1 -Destination .\\backups
+pwsh -NoProfile -File .\\scripts\\restore-cgn.ps1 -BackupDirectory .\\backups\\<timestamp> -ConfirmOverwrite -SafetyBackupDestination .\\backups\\pre-restore
+```
+
+Backups contain a PostgreSQL custom-format dump, an n8n persistent-volume archive and an atomic JSON manifest with application version, Git commit, backup ID and SHA-256 checksums. Restore validates both checksums and the n8n tar archive, checks the database target, runs `pg_restore --list` before stopping services, creates a fresh safety backup automatically, restores PostgreSQL and n8n, verifies required Artifact Hub/BaeMoo tables, and checks Artifact Hub, AI Center and n8n health endpoints. Keep backups encrypted and off-host; `-IncludeEnvironmentFile` explicitly includes private secrets and should be avoided unless required. A successful script run is not a substitute for a scheduled isolated restore drill.
+
+
+The AI runtime PowerShell probe is intentionally not run during ordinary CI. It requires a real HTTPS provider, explicit provider-data approval and a valid key. Persistent worker activation additionally requires `-EnableWorker -ConfirmWorkerActivation`; do not use those switches until the owner approves provider data handling and the provider probe succeeds.
+
+
+### Tool Broker (allowlisted utility runtime)
+
+The internal `@cgn/tool-broker` service exposes only four deterministic operations (`text.analyze`, `json.validate`, `sha256.digest`, `url.parse`) through the authenticated Artifact Hub endpoint `POST /api/tools/execute`. It runs privately in a hardened, resource-limited container. It does not execute shell commands or arbitrary model-generated code. Configure a random `CGN_TOOL_BROKER_SECRET` of at least 32 characters in the server-side `.env`; the broker has no published host port. See `apps/tool-broker/README.md`.
+
+
+### Notification Center
+
+Artifact Hub persists user-scoped notifications in PostgreSQL. `GET /api/notifications`, `POST /api/notifications/:id/read` and `POST /api/notifications/read-all` require an authenticated account and never expose another user's inbox. AI Workforce queue and MIRIN approval events create notifications. The Control Deck renders the unread count and read controls. Notifications expire after 90 days; external email/push/SMS delivery adapters are not enabled by this module.

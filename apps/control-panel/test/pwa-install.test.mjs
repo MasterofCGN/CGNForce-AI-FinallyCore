@@ -15,9 +15,9 @@ describe("CGNForce installable Command Deck", () => {
     expect(manifest.name).toBe("CGNForce AI FinallyCore");
     expect(manifest.lang).toBe("th");
     expect(manifest.display).toBe("standalone");
-    expect(manifest.icons[0].src).toBe("./cgnforce-icon-256.png");
-    expect(manifest.icons[0].sizes).toBe("256x256");
-    expect(manifest.icons[1].src).toBe("./cgnforce-mark.svg");
+    expect(manifest.icons[0].src).toBe("./cgnforce-mark.svg");
+    expect(manifest.icons[0].sizes).toBe("any");
+    expect(manifest.icons[0].purpose).toContain("maskable");
   });
 
   it("wires native install prompt and registers service worker on secure origins", () => {
@@ -26,11 +26,12 @@ describe("CGNForce installable Command Deck", () => {
     expect(javascript).toContain('navigator.serviceWorker.register("./sw.js"');
     expect(javascript).toContain('window.matchMedia("(display-mode: standalone)")');
     expect(stylesheet).toContain(".install-app-button");
-    expect(moduleCatalog).toContain("const moduleIconPaths");
+    expect(moduleCatalog).toContain("const modules = [");
     for (const slug of ["cgn-ai-center", "artifact-hub", "cgnflow-auto-gen", "cgnmeta-auto-bot", "cgnreel-auto-bot", "cgn-multiphone-manager", "cgnpettransform", "ai-image-studio", "feline-universe", "media-qc-checker", "publish-telemetry", "grooming-bridge"]) {
-      expect(moduleCatalog).toContain('"'+slug+'":');
+      expect(moduleCatalog).toContain('slug: "'+slug+'"');
     }
-    expect(moduleCatalog).toContain("workflow-module-icon");
+    expect(moduleCatalog).toContain("const workflowModules = [");
+    expect(moduleCatalog).toContain("workflow-module-grid");
   });
 
   it("caches only the static app shell and provides an offline navigation fallback", () => {

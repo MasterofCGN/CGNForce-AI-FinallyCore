@@ -61,22 +61,59 @@ Invoke-Docker @("compose", "exec", "-T", "artifact-db", "pg_dump", "-U", $dbUser
 Invoke-Docker @("cp", "${dbId}:$containerDump", (Join-Path $backupPath "artifact-db.dump"))
 Invoke-Docker @("compose", "exec", "-T", "artifact-db", "rm", "-f", $containerDump)
 
-Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data:ro", "-v", "$($backupPath):/backup", "alpine:3.20", "tar", "-czf", "/backup/n8n-data.tar.gz", "-C", "/data", ".")
+Invoke-Docker @("compose", "stop", "n8n")
+try {
+    Invoke-Docker @("run", "--rm", "-v", "$($n8nMount.Name):/data:ro", "-v", "$($backupPath):/backup", "alpine:3.20", "tar", "-czf", "/backup/n8n-data.tar.gz", "-C", "/data", ".")
+} finally {
+    Invoke-Docker @("compose", "start", "n8n")
+}
+
+$databaseDumpPath = Join-Path $backupPath "artifact-db.dump"
+$n8nArchivePath = Join-Path $backupPath "n8n-data.tar.gz"
+foreach ($filePath in @($databaseDumpPath, $n8nArchivePath)) {
+    if (-not (Test-Path $filePath -PathType Leaf) -or (Get-Item $filePath).Length -le 0) {
+        throw "Backup output is missing or empty: $filePath"
+    }
+}
+
+$appVersion = "unknown"
+if (Test-Path "package.json" -PathType Leaf) {
+    $appVersion = (Get-Content "package.json" -Raw | ConvertFrom-Json).version
+}
+$gitCommit = $null
+try {
+    $candidateCommit = (& git rev-parse HEAD 2>$null)
+    if ($LASTEXITCODE -eq 0) { $gitCommit = ($candidateCommit -join "").Trim() }
+} catch {
+    $gitCommit = $null
+}
 
 $manifest = [ordered]@{
     product = "CGNForce AI FinallyCore"
+    backup_id = [guid]::NewGuid().ToString("D")
+    app_version = $appVersion
+    git_commit = $gitCommit
     created_at_utc = (Get-Date).ToUniversalTime().ToString("o")
     database = $dbName
     database_user = $dbUser
     database_dump = "artifact-db.dump"
     n8n_archive = "n8n-data.tar.gz"
     n8n_volume = $n8nMount.Name
-    database_sha256 = (Get-FileHash (Join-Path $backupPath "artifact-db.dump") -Algorithm SHA256).Hash
-    n8n_sha256 = (Get-FileHash (Join-Path $backupPath "n8n-data.tar.gz") -Algorithm SHA256).Hash
+    n8n_stopped_for_snapshot = $true
+    database_sha256 = (Get-FileHash $databaseDumpPath -Algorithm SHA256).Hash
+    n8n_sha256 = (Get-FileHash $n8nArchivePath -Algorithm SHA256).Hash
     environment_file_included = [bool]$IncludeEnvironmentFile
     note = "Keep this backup private. Provider secrets and .env are excluded unless explicitly requested."
 }
-$manifest | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $backupPath "manifest.json") -Encoding UTF8
+$manifestPath = Join-Path $backupPath "manifest.json"
+$manifestTempPath = Join-Path $backupPath "manifest.json.tmp"
+$manifestJson = $manifest | ConvertTo-Json -Depth 5
+Set-Content -LiteralPath $manifestTempPath -Value $manifestJson -Encoding UTF8
+Move-Item -LiteralPath $manifestTempPath -Destination $manifestPath -Force
+$verifiedManifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+if ($verifiedManifest.backup_id -ne $manifest.backup_id) { throw "Backup manifest could not be verified after writing." }
+if ((Get-FileHash $databaseDumpPath -Algorithm SHA256).Hash -ne $verifiedManifest.database_sha256) { throw "PostgreSQL backup checksum verification failed." }
+if ((Get-FileHash $n8nArchivePath -Algorithm SHA256).Hash -ne $verifiedManifest.n8n_sha256) { throw "n8n backup checksum verification failed." }
 
 if ($IncludeEnvironmentFile) {
     Copy-Item ".env" (Join-Path $backupPath ".env.private") -Force

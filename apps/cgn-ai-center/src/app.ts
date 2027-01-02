@@ -73,6 +73,11 @@ export function createApp(options: AppOptions): FastifyInstance {
     }
   );
 
+  app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: 100_000_000 }, (request, body, done) => {
+    request.rawBody = Buffer.isBuffer(body) ? body : Buffer.from(body);
+    done(null, request.rawBody);
+  });
+
   if (options.cloudWorkers) {
     registerCloudDispatch(app, options.supabase, options.n8nWebhookSecret, options.cloudWorkers);
   }
@@ -208,6 +213,111 @@ export function createApp(options: AppOptions): FastifyInstance {
     }
   };
 
+  app.post<{ Body: Buffer }>("/api/v1/media/upload", {
+    preHandler: requireBearerAuth,
+    bodyLimit: 100_000_000
+  }, async (request, reply) => {
+    const identity = request.cgnUser;
+    const bytes = request.body;
+    if (!identity || !Buffer.isBuffer(bytes)) return reply.code(400).send({ error: "A binary PNG or MP4 body is required" });
+    if (bytes.length < 100 || bytes.length > 100_000_000) return reply.code(413).send({ error: "Media upload must be between 100 bytes and 100 MB" });
+    const isPng = bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+    const isMp4 = bytes.length >= 12 && bytes.subarray(4, 8).toString("ascii") === "ftyp";
+    if (!isPng && !isMp4) return reply.code(415).send({ error: "Only valid PNG images or MP4 videos are accepted" });
+    const internalSecret = options.internalAuthSecret ?? "";
+    const artifactHubUrl = options.artifactHubUrl ?? "";
+    if (internalSecret.length < 32 || !artifactHubUrl) return reply.code(503).send({ error: "Authenticated media storage is not configured" });
+    const uploadId = randomUUID();
+    const artifactPath = "/api/media/upload/" + encodeURIComponent(uploadId);
+    const target = new URL(artifactPath, artifactHubUrl);
+    const timestamp = String(Date.now());
+    const nonce = randomUUID();
+    const bodyHash = createHash("sha256").update(bytes).digest("hex");
+    const signedPayload = [timestamp, "POST", target.pathname, bodyHash, identity.id, identity.email, identity.role, nonce].join("\n");
+    const signature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
+    try {
+      const upstream = await fetch(target, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+        headers: {
+          "content-type": "application/octet-stream",
+          "content-length": String(bytes.length),
+          "x-cgn-internal-subject": identity.id,
+          "x-cgn-internal-email": identity.email,
+          "x-cgn-internal-role": identity.role,
+          "x-cgn-internal-timestamp": timestamp,
+          "x-cgn-internal-body-sha256": bodyHash,
+          "x-cgn-internal-signature": signature,
+          "x-cgn-internal-nonce": nonce
+        },
+        body: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+      });
+      const responseText = await upstream.text();
+      if (!upstream.ok) return reply.code(upstream.status).send({ error: responseText.slice(0, 500) || "Media upload failed" });
+      let result: unknown;
+      try { result = JSON.parse(responseText) as unknown; } catch { return reply.code(502).send({ error: "Media storage returned invalid JSON" }); }
+      return reply.code(201).send(result);
+    } catch (error) {
+      request.log.error({ err: error }, "Authenticated media upload proxy failed");
+      return reply.code(502).send({ error: "Media storage unavailable or timed out" });
+    }
+  });
+
+  app.get<{ Params: { jobId: string; filename: string } }>("/api/v1/media/:jobId/:filename", { preHandler: requireBearerAuth }, async (request, reply) => {
+    const { jobId, filename } = request.params;
+    if (!/^[0-9a-f-]{36}$/i.test(jobId) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,120}\.(?:png|mp4)$/i.test(filename)) {
+      return reply.code(400).send({ error: "Invalid media identifier" });
+    }
+    const internalSecret = options.internalAuthSecret ?? "";
+    const artifactHubUrl = options.artifactHubUrl ?? "";
+    const identity = request.cgnUser;
+    if (internalSecret.length < 32 || !artifactHubUrl || !identity) {
+      return reply.code(503).send({ error: "Authenticated media delivery is not configured" });
+    }
+    const download = new URL(request.url, "http://localhost").searchParams.get("download") === "1";
+    const artifactPath = "/api/media/" + encodeURIComponent(jobId) + "/" + encodeURIComponent(filename) + (download ? "?download=1" : "");
+    const target = new URL(artifactPath, artifactHubUrl);
+    const timestamp = String(Date.now());
+    const nonce = randomUUID();
+    const bodyHash = createHash("sha256").update("").digest("hex");
+    const signedPayload = [timestamp, "GET", target.pathname + target.search, bodyHash, identity.id, identity.email, identity.role, nonce].join("\n");
+    const signature = createHmac("sha256", internalSecret).update(signedPayload).digest("hex");
+    try {
+      const upstream = await fetch(target, {
+        method: "GET",
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+        headers: {
+          "x-cgn-internal-subject": identity.id,
+          "x-cgn-internal-email": identity.email,
+          "x-cgn-internal-role": identity.role,
+          "x-cgn-internal-timestamp": timestamp,
+          "x-cgn-internal-body-sha256": bodyHash,
+          "x-cgn-internal-signature": signature,
+          "x-cgn-internal-nonce": nonce
+        }
+      });
+      if (!upstream.ok) {
+        const detail = await upstream.text();
+        return reply.code(upstream.status).send({ error: detail.slice(0, 500) || "Media unavailable" });
+      }
+      const declaredLength = Number(upstream.headers.get("content-length") ?? 0);
+      if (declaredLength > 250_000_000) return reply.code(413).send({ error: "Media exceeds the 250 MB delivery limit" });
+      const bytes = Buffer.from(await upstream.arrayBuffer());
+      if (bytes.length < 1 || bytes.length > 250_000_000) return reply.code(413).send({ error: "Media has an invalid size" });
+      reply.header("content-type", upstream.headers.get("content-type") ?? "application/octet-stream");
+      reply.header("content-length", String(bytes.length));
+      reply.header("cache-control", "private, no-store");
+      reply.header("x-content-type-options", "nosniff");
+      reply.header("content-disposition", upstream.headers.get("content-disposition") ?? "inline");
+      return reply.send(bytes);
+    } catch (error) {
+      request.log.error({ err: error, jobId }, "Authenticated media proxy failed");
+      return reply.code(502).send({ error: "Media service unavailable or timed out" });
+    }
+  });
+
   app.get("/api/v1/workforce/me", { preHandler: requireBearerAuth }, async (request, reply) => {
     const identity = request.cgnUser;
     if (!identity) return reply.code(403).send({ error: "A verified Supabase identity is required" });
@@ -232,6 +342,9 @@ export function createApp(options: AppOptions): FastifyInstance {
   );
   app.post("/api/v1/agents/route", { preHandler: requireBearerAuth }, async (request, reply) =>
     proxyArtifactHub(request, reply, "/api/agents/route")
+  );
+  app.post("/api/v1/agents/enable-all-approved", { preHandler: requireBearerAuth }, async (request, reply) =>
+    proxyArtifactHub(request, reply, "/api/agents/enable-all-approved")
   );
   app.post<{ Params: { slug: string } }>("/api/v1/agents/:slug/enable", { preHandler: requireBearerAuth }, async (request, reply) =>
     proxyArtifactHub(request, reply, "/api/agents/" + encodeURIComponent(request.params.slug) + "/enable")
@@ -270,6 +383,65 @@ export function createApp(options: AppOptions): FastifyInstance {
 
   app.get("/health/live", async () => ({ status: "ok", service: "cgn-ai-center" }));
 
+  app.get("/api/v1/workers/health", { preHandler: requireBearerAuth }, async (_request, reply) => {
+    const configured = options.cloudWorkers?.urls ?? {};
+    const entries = [
+      ["CGNMeta", configured.meta],
+      ["CGNFlow", configured.flow],
+      ["CGNReel", configured.reel],
+      ["Feline Universe", configured.feline]
+    ] as const;
+    const results = await Promise.all(entries.map(async ([name, configuredUrl]) => {
+      if (!configuredUrl) return { name, configured: false, healthy: false, status: "not_configured" };
+      let healthUrl: URL;
+      try {
+        const target = new URL(configuredUrl);
+        if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) {
+          throw new Error("Unsupported worker URL");
+        }
+        target.pathname = target.pathname.replace(/\/jobs\/?$/, "/health");
+        healthUrl = target;
+      } catch {
+        return { name, configured: true, healthy: false, status: "invalid_configuration" };
+      }
+      try {
+        const response = await fetch(healthUrl, {
+          method: "GET",
+          redirect: "error",
+          signal: AbortSignal.timeout(2500)
+        });
+        return { name, configured: true, healthy: response.ok, status: response.ok ? "healthy" : "unhealthy", http_status: response.status };
+      } catch {
+        return { name, configured: true, healthy: false, status: "unreachable" };
+      }
+    }));
+    const configuredCount = results.filter((worker) => worker.configured).length;
+    const healthyCount = results.filter((worker) => worker.healthy).length;
+    return reply.send({
+      status: configuredCount === results.length && healthyCount === results.length ? "healthy" : "degraded",
+      configured_count: configuredCount,
+      healthy_count: healthyCount,
+      workers: results
+    });
+  });
+
+  app.get("/api/v1/integrations/n8n/health", { preHandler: requireBearerAuth }, async (_request, reply) => {
+    if (!options.n8nWebhookUrl) return reply.send({ configured: false, healthy: false, status: "not_configured" });
+    let healthUrl: URL;
+    try {
+      const webhook = new URL(options.n8nWebhookUrl);
+      if (!["http:", "https:"].includes(webhook.protocol) || webhook.username || webhook.password) throw new Error("Invalid n8n URL");
+      healthUrl = new URL("/healthz", webhook.origin);
+    } catch {
+      return reply.send({ configured: true, healthy: false, status: "invalid_configuration" });
+    }
+    try {
+      const response = await fetch(healthUrl, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3000) });
+      return reply.send({ configured: true, healthy: response.ok, status: response.ok ? "healthy" : "unhealthy", http_status: response.status });
+    } catch {
+      return reply.send({ configured: true, healthy: false, status: "unreachable" });
+    }
+  });
   app.get("/health", async (_request, reply) => {
     const { error } = await options.supabase.from("projects").select("id").limit(1);
     if (error) {
@@ -428,6 +600,91 @@ export function createApp(options: AppOptions): FastifyInstance {
       idempotency_key: job.idempotency_key
     });
   });
+
+  app.post<{ Params: { id: string } }>(
+    "/api/v1/jobs/:id/retry",
+    { preHandler: requireWriteAuth },
+    async (request, reply) => {
+      const jobId = request.params.id;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
+        return reply.code(400).send({ error: "Invalid job ID" });
+      }
+      const { data: current, error: lookupError } = await options.supabase
+        .from("jobs")
+        .select("id,project_id,job_type,idempotency_key,status,payload,callback_url,retry_count,projects(slug)")
+        .eq("id", jobId)
+        .maybeSingle();
+      if (lookupError) {
+        request.log.error({ err: lookupError, jobId }, "Could not load job for retry");
+        return reply.code(500).send({ error: "Could not load job for retry" });
+      }
+      if (!current) return reply.code(404).send({ error: "Job not found" });
+      if (current.status !== "failed" && current.status !== "dead_letter") {
+        return reply.code(409).send({ error: "Only failed or dead-letter jobs can be retried" });
+      }
+      const projectRelation = current.projects as unknown as { slug?: string } | Array<{ slug?: string }> | null;
+      const projectSlug = (Array.isArray(projectRelation) ? projectRelation[0] : projectRelation)?.slug;
+      if (!projectSlug) return reply.code(409).send({ error: "Job project is unavailable; retry is blocked" });
+      const previousRetryCount = Number(current.retry_count || 0);
+      if (!Number.isInteger(previousRetryCount) || previousRetryCount < 0) {
+        return reply.code(409).send({ error: "Job retry metadata is invalid; manual database review is required" });
+      }
+      if (previousRetryCount >= 10) {
+        return reply.code(409).send({ error: "Manual retry limit reached (10); inspect the job before further action" });
+      }
+      const nextRetryCount = previousRetryCount + 1;
+      const { data: queued, error: updateError } = await options.supabase
+        .from("jobs")
+        .update({ status: "queued", retry_count: nextRetryCount, error_message: null, result: null })
+        .eq("id", jobId)
+        .in("status", ["failed", "dead_letter"])
+        .select("id,status,retry_count")
+        .maybeSingle();
+      if (updateError) {
+        request.log.error({ err: updateError, jobId }, "Could not queue job retry");
+        return reply.code(500).send({ error: "Could not queue job retry" });
+      }
+      if (!queued) return reply.code(409).send({ error: "Job status changed; refresh before retrying" });
+      const webhookPayload = JSON.stringify({
+        job_id: current.id,
+        project_id: current.project_id,
+        project_slug: projectSlug,
+        job_type: current.job_type,
+        idempotency_key: current.idempotency_key,
+        payload: current.payload,
+        callback_url: current.callback_url,
+        retry_count: nextRetryCount
+      });
+      try {
+        const response = await fetch(options.n8nWebhookUrl, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-cgn-signature": signPayload(webhookPayload, options.n8nWebhookSecret) },
+          body: webhookPayload,
+          signal: AbortSignal.timeout(15000),
+          redirect: "error"
+        });
+        if (!response.ok) throw new Error("n8n returned HTTP " + response.status);
+      } catch (error) {
+        const message = error instanceof Error ? error.message.slice(0, 500) : "n8n dispatch failed";
+        const { error: rollbackError } = await options.supabase.from("jobs")
+          .update({ status: "failed", error_message: "Retry dispatch failed: " + message })
+          .eq("id", jobId).eq("status", "queued");
+        if (rollbackError) request.log.error({ err: rollbackError, jobId }, "Could not restore failed job after retry dispatch failure");
+        request.log.error({ err: error, jobId }, "Could not dispatch retried job");
+        return reply.code(502).send({ error: "Retry dispatch failed; job remains failed and can be retried again" });
+      }
+      const { error: auditError } = await options.supabase.from("audit_logs").insert({
+        project_id: current.project_id,
+        actor: request.cgnUser?.id || "operator",
+        action: "job.retry_requested",
+        entity_type: "job",
+        entity_id: jobId,
+        details: { retry_count: nextRetryCount, previous_status: current.status }
+      });
+      if (auditError) request.log.error({ err: auditError, jobId }, "Could not write retry audit log");
+      return reply.code(202).send({ job_id: jobId, status: "queued", retry_count: nextRetryCount });
+    }
+  );
 
   app.get<{ Params: { id: string } }>(
     "/api/v1/jobs/:id",

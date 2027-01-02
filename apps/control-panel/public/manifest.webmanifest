@@ -2,18 +2,28 @@
   "id": "./",
   "name": "CGNForce AI FinallyCore",
   "short_name": "CGNForce",
-  "description": "CGNForce AI FinallyCore — Creative Command Deck",
+  "description": "CGNForce AI FinallyCore — AI Command Deck",
   "lang": "th",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
-  "background_color": "#050817",
-  "theme_color": "#050817",
-  "categories": ["productivity", "utilities"],
+  "background_color": "#050611",
+  "theme_color": "#050611",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
   "icons": [
-    {"src":"./cgnforce-icon-256.png","sizes":"256x256","type":"image/png","purpose":"any"},
-    {"src":"./cgnforce-mark.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}
+    {
+      "src": "./cgnforce-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }

@@ -122,6 +122,24 @@ export async function initDb(): Promise<void> {
       );
       CREATE INDEX IF NOT EXISTS activity_logs_created_at_idx ON activity_logs(created_at DESC);
 
+      CREATE TABLE IF NOT EXISTS user_notifications (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category TEXT NOT NULL CHECK (category IN ('info','success','warning','error')),
+        title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 160),
+        message TEXT NOT NULL CHECK (length(message) BETWEEN 1 AND 2000),
+        metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+        read_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '90 days')
+      );
+      CREATE INDEX IF NOT EXISTS user_notifications_user_created_idx
+        ON user_notifications(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS user_notifications_unread_idx
+        ON user_notifications(user_id, created_at DESC) WHERE read_at IS NULL;
+      CREATE INDEX IF NOT EXISTS user_notifications_expiry_idx
+        ON user_notifications(expires_at);
+
       CREATE TABLE IF NOT EXISTS ai_agents (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         slug TEXT NOT NULL UNIQUE,
@@ -152,6 +170,7 @@ export async function initDb(): Promise<void> {
         planned_agents INTEGER NOT NULL CHECK (planned_agents BETWEEN 1 AND 5),
         status TEXT NOT NULL DEFAULT 'queued'
           CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')),
+        priority INTEGER NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100),
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         started_at TIMESTAMPTZ,
         completed_at TIMESTAMPTZ,
@@ -176,6 +195,7 @@ export async function initDb(): Promise<void> {
         context JSONB NOT NULL DEFAULT '{}'::jsonb,
         status TEXT NOT NULL DEFAULT 'queued'
           CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'dead_letter', 'cancelled')),
+        priority INTEGER NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100),
         attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
         max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 5),
         next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -191,8 +211,12 @@ export async function initDb(): Promise<void> {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         UNIQUE (requested_by, idempotency_key)
       );
+      ALTER TABLE ai_workforce_runs ADD COLUMN IF NOT EXISTS priority INTEGER NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100);
+      ALTER TABLE ai_agent_runs ADD COLUMN IF NOT EXISTS priority INTEGER NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_queue_idx
-        ON ai_agent_runs(status, next_attempt_at, created_at);
+        ON ai_agent_runs(status, next_attempt_at, priority DESC, created_at);
+      CREATE INDEX IF NOT EXISTS ai_agent_runs_priority_queue_idx
+        ON ai_agent_runs(status, priority DESC, next_attempt_at, created_at, step_index);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_agent_created_idx
         ON ai_agent_runs(agent_slug, created_at DESC);
       CREATE INDEX IF NOT EXISTS ai_agent_runs_owner_created_idx

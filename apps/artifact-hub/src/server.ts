@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -11,7 +13,7 @@ import { buildArtifactListQuery } from "./artifact-query.js";
 import { AGENT_CATALOG, buildSequentialAgentPlan, routeAgentTask } from "./agent-workforce.js";
 import { invokeAgent, readAgentDailyRunLimit, readAgentProviderConfig, validateAgentContext, validateAgentTask } from "./agent-runtime.js";
 import { startAgentWorker } from "./agent-worker.js";
-import { assessMirinAction, assessMirinReleaseGate } from "./mirin-governance.js";
+import { assessMirinAction, assessMirinReleaseGate, createMirinReleaseDigest, verifyAegisAttestation } from "./mirin-governance.js";
 
 const required = ["DATABASE_URL", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"] as const;
 for (const key of required) {
@@ -164,6 +166,23 @@ async function log(user: string | undefined, action: string, type?: string, id?:
   );
 }
 
+async function createUserNotification(
+  userId: string,
+  category: "info" | "success" | "warning" | "error",
+  title: string,
+  message: string,
+  metadata: Record<string, unknown> = {}
+): Promise<void> {
+  try {
+    await pool.query(
+      "INSERT INTO user_notifications(user_id,category,title,message,metadata) VALUES($1,$2,$3,$4,$5::jsonb)",
+      [userId, category, title.slice(0, 160), message.slice(0, 2000), JSON.stringify(metadata)]
+    );
+  } catch (error) {
+    console.error("User notification could not be persisted", { category, error });
+  }
+}
+
 const schema = z.object({
   name: z.string().min(1).max(160),
   slug: z.string().min(1).max(180).regex(/^[a-z0-9-]+$/),
@@ -201,13 +220,50 @@ app.post("/api/auth/login", async (req, res) => {
 
 app.get("/api/me", auth, (req: AuthReq, res) => res.json({ user: req.user }));
 
+app.get("/api/notifications", auth, async (req: AuthReq, res) => {
+  const requestedLimit = Number(req.query.limit ?? 30);
+  const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(100, Math.floor(requestedLimit))) : 30;
+  const [items, unread] = await Promise.all([
+    pool.query(
+      "SELECT id,category,title,message,metadata,read_at,created_at FROM user_notifications WHERE user_id=$1 AND expires_at > now() ORDER BY created_at DESC LIMIT $2",
+      [req.user!.id, limit]
+    ),
+    pool.query(
+      "SELECT count(*)::integer AS unread_count FROM user_notifications WHERE user_id=$1 AND read_at IS NULL AND expires_at > now()",
+      [req.user!.id]
+    )
+  ]);
+  return res.json({ items: items.rows, unread_count: unread.rows[0].unread_count });
+});
+
+app.post("/api/notifications/read-all", auth, async (req: AuthReq, res) => {
+  const result = await pool.query(
+    "UPDATE user_notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL AND expires_at > now()",
+    [req.user!.id]
+  );
+  await log(req.user!.id, "notifications.read_all", "notification", undefined, { updated: result.rowCount ?? 0 });
+  return res.json({ updated: result.rowCount ?? 0 });
+});
+
+app.post("/api/notifications/:id/read", auth, async (req: AuthReq, res) => {
+  const id = String(req.params.id);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Invalid notification identifier" });
+  const result = await pool.query(
+    "UPDATE user_notifications SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND user_id=$2 AND expires_at > now() RETURNING id,read_at",
+    [id, req.user!.id]
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "Notification not found" });
+  return res.json({ notification: result.rows[0] });
+});
+
+
 app.get("/api/workforce/status", auth, async (_req, res) => {
   const [counts, queue, workerRows, usage] = await Promise.all([
     pool.query(
       "SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS active FROM ai_agents"
     ),
     pool.query(
-      "SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter,count(*) FILTER (WHERE status='failed')::integer AS failed FROM ai_agent_runs"
+      "SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter,count(*) FILTER (WHERE status='failed')::integer AS failed,count(*) FILTER (WHERE status='queued' AND priority >= 75)::integer AS high_priority_queued,count(*) FILTER (WHERE status='queued' AND priority <= 25)::integer AS low_priority_queued,max(priority) FILTER (WHERE status='queued')::integer AS highest_queued_priority,count(*) FILTER (WHERE status='queued' AND created_at <= now() - interval '15 minutes')::integer AS queued_over_15m,COALESCE(max(EXTRACT(EPOCH FROM (now()-created_at))) FILTER (WHERE status='queued'),0)::integer AS oldest_queued_age_seconds FROM ai_agent_runs"
     ),
     pool.query(
       "SELECT worker_id,status,current_run_id,started_at,last_seen_at,updated_at FROM ai_worker_heartbeats WHERE last_seen_at > now() - interval '24 hours' ORDER BY last_seen_at DESC LIMIT 10"
@@ -217,14 +273,19 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     )
   ]);
   let providerConfigured = false;
+  let providerFallbackConfigured = false;
   try {
-    readAgentProviderConfig(process.env, false);
+    const providerConfig = readAgentProviderConfig(process.env, false);
     providerConfigured = true;
+    providerFallbackConfigured = Boolean(providerConfig.fallback);
   } catch {
     providerConfigured = false;
+    providerFallbackConfigured = false;
   }
   const workerEnabled = process.env.AI_AGENT_WORKER_ENABLED === "true";
   const dataApproved = process.env.AI_PROVIDER_DATA_APPROVED === "true";
+  const heartbeatThresholdSeconds = 45;
+  const now = Date.now();
   const workers = workerRows.rows.map((worker: {
     worker_id: string;
     status: "idle" | "busy" | "stopping";
@@ -232,13 +293,24 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     started_at: string;
     last_seen_at: string;
     updated_at: string;
-  }) => ({
-    ...worker,
-    effective_status: Date.now() - new Date(worker.last_seen_at).getTime() <= 45000 ? worker.status : "offline"
-  }));
-  const workerOnline = workers.some((worker: { effective_status: string }) =>
-    worker.effective_status === "idle" || worker.effective_status === "busy"
-  );
+  }) => {
+    const lastSeen = new Date(worker.last_seen_at).getTime();
+    const heartbeatAgeSeconds = Number.isFinite(lastSeen)
+      ? Math.max(0, Math.floor((now - lastSeen) / 1000))
+      : null;
+    const effectiveStatus = heartbeatAgeSeconds !== null && heartbeatAgeSeconds <= heartbeatThresholdSeconds
+      ? worker.status
+      : "offline";
+    return {
+      ...worker,
+      heartbeat_age_seconds: heartbeatAgeSeconds,
+      effective_status: effectiveStatus,
+      heartbeat_healthy: effectiveStatus === "idle" || effectiveStatus === "busy"
+    };
+  });
+  const onlineWorkers = workers.filter((worker: { heartbeat_healthy: boolean }) => worker.heartbeat_healthy);
+  const staleWorkers = workers.filter((worker: { effective_status: string }) => worker.effective_status === "offline");
+  const workerOnline = onlineWorkers.length > 0;
   const domainWorkerDefinitions = [
     { slug: "cgnmeta-auto-bot", env: "CGN_META_WORKER_HEALTH_URL" },
     { slug: "cgnflow-auto-gen", env: "CGN_FLOW_WORKER_HEALTH_URL" },
@@ -263,12 +335,29 @@ app.get("/api/workforce/status", auth, async (_req, res) => {
     }
   }));
   const domainWorkersOnline = domainWorkers.filter((worker) => worker.status === "online").length;
+  const activationBlockers: string[] = [];
+  if (!providerConfigured) activationBlockers.push("provider_not_configured");
+  if (!dataApproved) activationBlockers.push("provider_data_not_approved");
+  if (!workerEnabled) activationBlockers.push("agent_worker_disabled");
+  if (!workerOnline) activationBlockers.push("worker_heartbeat_missing");
+  if (counts.rows[0].active === 0) activationBlockers.push("no_enabled_specialists");
   return res.json({
     registry_ready: true,
+    activation_state: activationBlockers.length === 0 ? "ready" : "blocked",
+    activation_blockers: activationBlockers,
+    workforce_ready: activationBlockers.length === 0,
     worker_enabled: workerEnabled,
     worker_online: workerOnline,
     workers,
+    heartbeat: {
+      threshold_seconds: heartbeatThresholdSeconds,
+      online_workers: onlineWorkers.length,
+      stale_workers: staleWorkers.length,
+      latest_seen_at: workers[0]?.last_seen_at ?? null,
+      health: workerOnline ? "healthy" : "offline"
+    },
     provider_configured: providerConfigured,
+    provider_fallback_configured: providerFallbackConfigured,
     provider_data_approved: dataApproved,
     inference_ready: workerEnabled && workerOnline && providerConfigured && dataApproved,
     total_agents: counts.rows[0].total,
@@ -296,7 +385,7 @@ const mirinCommandSchema = z.object({
 app.get("/api/mirin/status", auth, async (_req, res) => {
   const [agents, queue, latest] = await Promise.all([
     pool.query("SELECT count(*)::integer AS total,count(*) FILTER (WHERE status='active' AND is_enabled=true)::integer AS enabled FROM ai_agents"),
-    pool.query("SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter FROM ai_agent_runs"),
+    pool.query("SELECT count(*) FILTER (WHERE status='queued')::integer AS queued,count(*) FILTER (WHERE status='running')::integer AS running,count(*) FILTER (WHERE status='dead_letter')::integer AS dead_letter,count(*) FILTER (WHERE status='queued' AND priority >= 75)::integer AS high_priority_queued,count(*) FILTER (WHERE status='queued' AND priority <= 25)::integer AS low_priority_queued,max(priority) FILTER (WHERE status='queued')::integer AS highest_queued_priority,count(*) FILTER (WHERE status='queued' AND created_at <= now() - interval '15 minutes')::integer AS queued_over_15m,COALESCE(max(EXTRACT(EPOCH FROM (now()-created_at))) FILTER (WHERE status='queued'),0)::integer AS oldest_queued_age_seconds FROM ai_agent_runs"),
     pool.query("SELECT id,status,created_at,completed_at FROM ai_workforce_runs ORDER BY created_at DESC LIMIT 5")
   ]);
   const keys = ["mirin-chief-of-staff","chief-analyst-engineer","fullbuild-promax-agent","qa-sdet","security-iam","devops-release","ai-evaluation-redteam"];
@@ -376,30 +465,111 @@ app.post("/api/mirin/command", auth, roles("owner", "admin", "editor"), async (r
   });
 });
 
+const toolBrokerRequestSchema = z.discriminatedUnion("tool", [
+  z.object({ tool: z.literal("text.analyze"), input: z.object({ text: z.string().max(50000) }).strict() }),
+  z.object({ tool: z.literal("json.validate"), input: z.object({ text: z.string().max(50000) }).strict() }),
+  z.object({ tool: z.literal("sha256.digest"), input: z.object({ text: z.string().max(50000) }).strict() }),
+  z.object({ tool: z.literal("url.parse"), input: z.object({ url: z.string().url().max(2048) }).strict() })
+]);
+
+app.post("/api/tools/execute", auth, roles("owner", "admin", "editor"), async (req: AuthReq, res) => {
+  const parsed = toolBrokerRequestSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const brokerUrl = (process.env.CGN_TOOL_BROKER_URL ?? "").replace(/\/$/, "");
+  const brokerSecret = process.env.CGN_TOOL_BROKER_SECRET ?? "";
+  if (!brokerUrl || brokerSecret.length < 32) {
+    return res.status(503).json({ error: "tool_broker_not_configured" });
+  }
+  let response: globalThis.Response;
+  try {
+    response = await fetch(brokerUrl + "/v1/tools/execute", {
+      method: "POST",
+      headers: { authorization: "Bearer " + brokerSecret, "content-type": "application/json", "x-cgn-caller-id": req.user!.id },
+      body: JSON.stringify(parsed.data),
+      signal: AbortSignal.timeout(6000)
+    });
+  } catch (error) {
+    const reason = error instanceof Error && error.name === "TimeoutError" ? "tool_broker_timeout" : "tool_broker_unreachable";
+    await log(req.user!.id, "tool_broker.failed", "tool", undefined, { tool: parsed.data.tool, reason });
+    return res.status(503).json({ error: reason });
+  }
+  const result = await response.json().catch(() => ({ error: "invalid_broker_response" })) as Record<string, unknown>;
+  if (!response.ok) {
+    await log(req.user!.id, "tool_broker.rejected", "tool", undefined, { tool: parsed.data.tool, status: response.status, error: result.error });
+    return res.status(response.status === 429 ? 429 : 502).json({ error: "tool_execution_rejected", reason: result.error ?? "broker_error" });
+  }
+  await log(req.user!.id, "tool_broker.executed", "tool", undefined, { tool: parsed.data.tool, request_id: result.request_id, status: result.status });
+  return res.json(result);
+});
+
 const mirinReleaseGateSchema = z.object({
   build_passed: z.boolean(),
   tests_passed: z.boolean(),
   security_reviewed: z.boolean(),
   evidence_digests: z.array(z.string().regex(/^[a-f0-9]{64}$/i)).max(100),
-  aegis_decision: z.enum(["PASS", "CONDITIONAL", "FAIL", "UNVERIFIED"])
+  release_commit: z.string().regex(/^[a-f0-9]{40}$/i),
+  ci_run_id: z.string().regex(/^[0-9]{1,20}$/),
+  aegis_attestation: z.object({
+    release_digest: z.string().regex(/^[a-f0-9]{64}$/i),
+    decision: z.enum(["PASS", "CONDITIONAL", "FAIL"]),
+    reviewer_id: z.string().trim().min(3).max(120),
+    issued_at: z.string().datetime(),
+    signature: z.string().regex(/^[a-f0-9]{64}$/i)
+  }).optional()
 });
 
 app.post("/api/mirin/release-gate", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
   const parsed = mirinReleaseGateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  const gate = assessMirinReleaseGate({
+  const releaseEvidence = {
     buildPassed: parsed.data.build_passed,
     testsPassed: parsed.data.tests_passed,
     securityReviewed: parsed.data.security_reviewed,
     evidenceDigests: parsed.data.evidence_digests,
-    aegisDecision: parsed.data.aegis_decision
-  });
+    releaseCommit: parsed.data.release_commit,
+    ciRunId: parsed.data.ci_run_id
+  };
+  const releaseDigest = createMirinReleaseDigest(releaseEvidence);
+  let aegisDecision: "PASS" | "CONDITIONAL" | "FAIL" | "UNVERIFIED" = "UNVERIFIED";
+  let aegisReviewerId: string | null = null;
+  let aegisAttestationVerified = false;
+  if (parsed.data.aegis_attestation) {
+    const verification = verifyAegisAttestation({
+      releaseDigest: parsed.data.aegis_attestation.release_digest,
+      decision: parsed.data.aegis_attestation.decision,
+      reviewerId: parsed.data.aegis_attestation.reviewer_id,
+      issuedAt: parsed.data.aegis_attestation.issued_at,
+      signature: parsed.data.aegis_attestation.signature
+    }, releaseDigest, process.env.AEGIS_PRIME_SHARED_SECRET ?? "");
+    if (!verification.verified) {
+      return res.status(403).json({
+        error: "aegis_attestation_invalid",
+        reason: verification.reason,
+        release_digest: releaseDigest
+      });
+    }
+    aegisDecision = verification.decision;
+    aegisReviewerId = verification.reviewerId;
+    aegisAttestationVerified = true;
+  }
+  const gate = assessMirinReleaseGate({ ...releaseEvidence, aegisDecision });
   await log(req.user!.id, "mirin.release_gate.evaluated", "release_gate", undefined, {
     status: gate.status,
+    release_digest: releaseDigest,
+    release_commit: parsed.data.release_commit,
+    ci_run_id: parsed.data.ci_run_id,
     evidence_count: parsed.data.evidence_digests.length,
-    aegis_decision: parsed.data.aegis_decision
+    aegis_attestation_verified: aegisAttestationVerified,
+    aegis_reviewer_id: aegisReviewerId,
+    aegis_decision: aegisDecision
   });
-  return res.json({ policy_version: "mirin-governance-v2", ...gate });
+  return res.json({
+    policy_version: "mirin-governance-v2",
+    release_digest: releaseDigest,
+    aegis_attestation_verified: aegisAttestationVerified,
+    aegis_reviewer_id: aegisReviewerId,
+    ...gate
+  });
 });
 
 const mirinApprovalRequestSchema = z.object({
@@ -441,6 +611,15 @@ app.post("/api/mirin/approvals", auth, roles("owner", "admin", "editor"), async 
       action_digest: assessment.actionDigest,
       risk_tier: assessment.riskTier
     });
+    if (inserted.rowCount) {
+      await createUserNotification(
+        req.user!.id,
+        "warning",
+        "MIRIN approval requested",
+        parsed.data.action_type + " requires independent review in " + parsed.data.environment + ".",
+        { approval_id: approval.id, environment: parsed.data.environment, risk_tier: assessment.riskTier }
+      );
+    }
     return res.status(inserted.rowCount ? 201 : 200).json({ approval, assessment, execution_authorized: false });
   } catch (error) {
     return res.status(400).json({ error: error instanceof Error ? error.message : "Approval request rejected" });
@@ -726,6 +905,7 @@ const workforceRunRequestSchema = z.object({
   context: z.record(z.string(), z.unknown()).default({}),
   tags: z.array(z.string().trim().min(1).max(80)).max(24).default([]),
   max_agents: z.number().int().min(1).max(5).default(4),
+  priority: z.number().int().min(0).max(100).default(50),
   idempotency_key: z.string().min(8).max(160).regex(/^[a-zA-Z0-9._:-]+$/)
 });
 
@@ -749,6 +929,70 @@ app.post("/api/agents/:slug/enable", auth, roles("owner", "admin"), async (req, 
   }
   await log((req as AuthReq).user!.id, "agent.enabled", "agent", result.rows[0].slug);
   return res.json({ agent: result.rows[0] });
+});
+
+app.post("/api/agents/enable-all-approved", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
+  if (process.env.AI_AGENT_WORKER_ENABLED !== "true") {
+    return res.status(503).json({
+      error: "AI runtime worker is disabled",
+      required: ["Set AI_AGENT_WORKER_ENABLED=true after provider preflight", "Restart Artifact Hub"]
+    });
+  }
+  try {
+    readAgentProviderConfig();
+  } catch (error) {
+    return res.status(503).json({
+      error: error instanceof Error ? error.message : "AI provider is not ready"
+    });
+  }
+  const heartbeat = await pool.query(
+    "SELECT worker_id,status,last_seen_at FROM ai_worker_heartbeats WHERE last_seen_at > now() - interval '45 seconds' AND status IN ('idle','busy') ORDER BY last_seen_at DESC LIMIT 1"
+  );
+  if (!heartbeat.rowCount) {
+    return res.status(503).json({
+      error: "No live AI specialist worker heartbeat",
+      required: ["Start the Artifact Hub worker runtime", "Wait for a fresh heartbeat"]
+    });
+  }
+  const catalogSlugs = AGENT_CATALOG.map((agent) => agent.slug);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const enabled = await client.query(
+      "UPDATE ai_agents SET status='active',is_enabled=true,updated_at=now() WHERE slug=ANY($1::text[]) AND status <> 'archived' RETURNING slug,name,status,is_enabled,version",
+      [catalogSlugs]
+    );
+    const archived = await client.query(
+      "SELECT slug FROM ai_agents WHERE slug=ANY($1::text[]) AND status='archived' ORDER BY slug",
+      [catalogSlugs]
+    );
+    await client.query(
+      "INSERT INTO activity_logs(user_id,action,entity_type,entity_id,details) VALUES($1,'agents.bulk_enabled','agent_registry',NULL,$2)",
+      [req.user!.id, {
+        enabled_count: enabled.rowCount ?? enabled.rows.length,
+        archived_skipped: archived.rows.map((row: { slug: string }) => row.slug),
+        worker_id: heartbeat.rows[0].worker_id,
+        provider_model: process.env.AI_PROVIDER_MODEL ?? "configured"
+      }]
+    );
+    await client.query("COMMIT");
+    return res.json({
+      status: "enabled",
+      enabled_count: enabled.rowCount ?? enabled.rows.length,
+      archived_skipped: archived.rows.map((row: { slug: string }) => row.slug),
+      worker: {
+        worker_id: heartbeat.rows[0].worker_id,
+        status: heartbeat.rows[0].status,
+        last_seen_at: heartbeat.rows[0].last_seen_at
+      }
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Bulk specialist activation failed:", error instanceof Error ? error.message : "unknown error");
+    return res.status(500).json({ error: "Specialist activation transaction failed; no partial activation was committed" });
+  } finally {
+    client.release();
+  }
 });
 
 app.post("/api/agents/:slug/disable", auth, roles("owner", "admin"), async (req: AuthReq, res) => {
@@ -946,7 +1190,8 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
       task,
       context,
       tags: parsed.data.tags,
-      max_agents: parsed.data.max_agents
+      max_agents: parsed.data.max_agents,
+      priority: parsed.data.priority
     }))
     .digest("hex");
 
@@ -1017,8 +1262,8 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
     }
 
     const parent = await client.query(
-      "INSERT INTO ai_workforce_runs(requested_by,idempotency_key,request_hash,task,context,requested_tags,planned_agents,status) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,'queued') RETURNING id,status,planned_agents",
-      [req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context), parsed.data.tags, sequentialPlan.length]
+      "INSERT INTO ai_workforce_runs(requested_by,idempotency_key,request_hash,task,context,requested_tags,planned_agents,priority,status) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,'queued') RETURNING id,status,planned_agents,priority",
+      [req.user!.id, parsed.data.idempotency_key, requestHash, task, JSON.stringify(context), parsed.data.tags, sequentialPlan.length, parsed.data.priority]
     );
     const workforceRunId = parent.rows[0].id as string;
     let previousRunId: string | null = null;
@@ -1030,14 +1275,14 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
         .update(JSON.stringify({ workforce_run_id: workforceRunId, agent_slug: specialist.slug, step_index: step.stepIndex, task }))
         .digest("hex");
       const child = await client.query(
-        "INSERT INTO ai_agent_runs(workforce_run_id,step_index,depends_on_run_id,agent_slug,requested_by,idempotency_key,request_hash,task,context,status,max_attempts) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,'queued',3) RETURNING id,agent_slug,step_index,depends_on_run_id",
+        "INSERT INTO ai_agent_runs(workforce_run_id,step_index,depends_on_run_id,agent_slug,requested_by,idempotency_key,request_hash,task,context,priority,status,max_attempts) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,'queued',3) RETURNING id,agent_slug,step_index,depends_on_run_id",
         [workforceRunId, step.stepIndex, previousRunId, specialist.slug, req.user!.id, stepKey, stepHash, task, JSON.stringify({
           ...context,
           workforce_run_id: workforceRunId,
           requested_tags: parsed.data.tags,
           specialist_step: step.stepIndex + 1,
           specialist_count: sequentialPlan.length
-        })]
+        }), parsed.data.priority]
       );
       previousRunId = child.rows[0].id as string;
     }
@@ -1053,6 +1298,13 @@ app.post("/api/workforce/runs", auth, roles("owner", "admin", "editor"), async (
     );
     await client.query("COMMIT");
     transactionOpen = false;
+    await createUserNotification(
+      req.user!.id,
+      "info",
+      "AI Workforce run queued",
+      sequentialPlan.length + " specialist steps were added to your priority queue.",
+      { workforce_run_id: workforceRunId, specialist_count: sequentialPlan.length, priority: parsed.data.priority }
+    );
     return res.status(202).json({
       workforce_run_id: workforceRunId,
       status: "queued",
@@ -1305,9 +1557,85 @@ app.post("/api/n8n/dispatch", auth, roles("owner", "admin", "editor"), async (re
 
 app.get("/", (_req, res) => res.redirect(process.env.CGN_COMMAND_DECK_URL ?? "http://localhost:3002/"));
 
+app.post(
+  "/api/media/upload/:uploadId",
+  express.raw({
+    type: "application/octet-stream",
+    limit: "100mb",
+    verify: (req, _res, body) => { (req as AuthReq).rawBody = Buffer.from(body); }
+  }),
+  auth,
+  async (req: AuthReq, res) => {
+    const uploadId = String(req.params.uploadId);
+    if (!/^[0-9a-f-]{36}$/i.test(uploadId)) return res.status(400).json({ error: "Invalid upload identifier" });
+    if (!Buffer.isBuffer(req.body) || req.body.length < 100 || req.body.length > 100_000_000) {
+      return res.status(413).json({ error: "Media upload must be between 100 bytes and 100 MB" });
+    }
+    const isPng = req.body.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+    const isMp4 = req.body.length >= 12 && req.body.subarray(4, 8).toString("ascii") === "ftyp";
+    if (!isPng && !isMp4) return res.status(415).json({ error: "Only valid PNG images or MP4 videos are accepted" });
+    try {
+      const configuredRoot = path.resolve(process.env.WORKER_MEDIA_DIR ?? "/data/media");
+      await mkdir(configuredRoot, { recursive: true });
+      const root = await realpath(configuredRoot);
+      const uploadDir = path.join(root, uploadId);
+      await mkdir(uploadDir, { recursive: true });
+      const safeDir = await realpath(uploadDir);
+      if (!safeDir.startsWith(root + path.sep)) return res.status(400).json({ error: "Invalid upload destination" });
+      const extension = isPng ? "png" : "mp4";
+      const contentType = isPng ? "image/png" : "video/mp4";
+      const target = path.join(safeDir, "source." + extension);
+      await writeFile(target, req.body, { flag: "wx" });
+      return res.status(201).json({
+        upload_id: uploadId,
+        source_media_path: isPng ? uploadId + "/source.png" : undefined,
+        source_video_path: isMp4 ? uploadId + "/source.mp4" : undefined,
+        media_url: "/api/v1/media/" + uploadId + "/source." + extension,
+        size_bytes: req.body.length,
+        content_type: contentType
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") return res.status(409).json({ error: "Upload identifier already exists" });
+      console.error("Media upload failed", { uploadId, error });
+      return res.status(500).json({ error: "Could not store uploaded media" });
+    }
+  }
+);
+
+app.get("/api/media/:jobId/:filename", auth, async (req: AuthReq, res) => {
+  const jobId = String(req.params.jobId);
+  const filename = String(req.params.filename);
+  if (!/^[0-9a-f-]{36}$/i.test(jobId) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,120}\.(?:png|mp4)$/i.test(filename)) {
+    return res.status(400).json({ error: "Invalid media identifier" });
+  }
+  const mediaRoot = path.resolve(process.env.WORKER_MEDIA_DIR ?? "/data/media");
+  try {
+    const root = await realpath(mediaRoot);
+    const target = await realpath(path.join(root, jobId, filename));
+    if (!target.startsWith(root + path.sep)) return res.status(404).json({ error: "Media not found" });
+    const info = await stat(target);
+    if (!info.isFile() || info.size < 1 || info.size > 250_000_000) return res.status(404).json({ error: "Media not found" });
+    const contentType = filename.toLowerCase().endsWith(".png") ? "image/png" : "video/mp4";
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Length", String(info.size));
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Disposition", req.query.download === "1" ? `attachment; filename="${filename}"` : `inline; filename="${filename}"`);
+    return res.send(await readFile(target));
+  } catch {
+    return res.status(404).json({ error: "Media not found" });
+  }
+});
+
 const port = Number(process.env.ARTIFACT_PORT ?? 3001);
 initDb().then(() => {
   const stopAgentWorker = startAgentWorker();
+  const notificationCleanupTimer = setInterval(() => {
+    void pool.query("DELETE FROM user_notifications WHERE expires_at <= now()").catch((error: unknown) => {
+      console.error("Expired notification cleanup failed", error);
+    });
+  }, 60 * 60 * 1000);
+  notificationCleanupTimer.unref();
   const server = app.listen(port, "0.0.0.0", () => console.log(`CGN Artifact Hub listening on ${port}`));
   let shuttingDown = false;
   const shutdown = (): void => {
@@ -1315,6 +1643,7 @@ initDb().then(() => {
     shuttingDown = true;
     void (async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      clearInterval(notificationCleanupTimer);
       await stopAgentWorker();
       await pool.end();
     })().catch((error: unknown) => {

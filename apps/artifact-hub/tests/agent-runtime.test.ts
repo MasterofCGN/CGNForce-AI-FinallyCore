@@ -65,6 +65,104 @@ describe("AI agent runtime boundary", () => {
     expect(config.modelOverrides?.["qa-sdet"]).toBe("model-qa");
   });
 
+  it("requires all fallback provider settings and explicit data approval", () => {
+    const base = {
+      NODE_ENV: "production",
+      AI_PROVIDER_BASE_URL: "https://provider.example.test/v1",
+      AI_PROVIDER_API_KEY: "123456789012345678901234",
+      AI_PROVIDER_MODEL: "model-primary",
+      AI_PROVIDER_DATA_APPROVED: "true"
+    };
+    expect(() => readAgentProviderConfig({
+      ...base,
+      AI_PROVIDER_FALLBACK_BASE_URL: "https://backup.example.test/v1"
+    })).toThrow("must be configured together");
+    expect(() => readAgentProviderConfig({
+      ...base,
+      AI_PROVIDER_FALLBACK_BASE_URL: "https://backup.example.test/v1",
+      AI_PROVIDER_FALLBACK_API_KEY: "123456789012345678901234",
+      AI_PROVIDER_FALLBACK_MODEL: "model-backup"
+    })).toThrow("AI_PROVIDER_FALLBACK_DATA_APPROVED must be true");
+  });
+
+  it("accepts a separately approved HTTPS fallback provider", () => {
+    const config = readAgentProviderConfig({
+      NODE_ENV: "production",
+      AI_PROVIDER_BASE_URL: "https://provider.example.test/v1",
+      AI_PROVIDER_API_KEY: "123456789012345678901234",
+      AI_PROVIDER_MODEL: "model-primary",
+      AI_PROVIDER_DATA_APPROVED: "true",
+      AI_PROVIDER_FALLBACK_BASE_URL: "https://backup.example.test/v1",
+      AI_PROVIDER_FALLBACK_API_KEY: "abcdefghijklmnopqrstuvwx",
+      AI_PROVIDER_FALLBACK_MODEL: "model-backup",
+      AI_PROVIDER_FALLBACK_DATA_APPROVED: "true"
+    });
+    expect(config.fallback).toEqual({
+      baseUrl: "https://backup.example.test/v1",
+      apiKey: "abcdefghijklmnopqrstuvwx",
+      model: "model-backup"
+    });
+  });
+
+  it("fails over only after retryable primary provider failures", async () => {
+    let callCount = 0;
+    const fetcher = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => {
+      callCount += 1;
+      if (callCount === 1) return new Response("unavailable", { status: 503 });
+      return new Response(JSON.stringify({
+        model: "model-backup",
+        choices: [{ message: { content: "Fallback provider response." } }],
+        usage: { prompt_tokens: 20, completion_tokens: 8 }
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    const result = await invokeAgent(
+      profile,
+      "Review fallback provider reliability and routing",
+      { project: "CGNForce" },
+      {
+        baseUrl: "https://primary.example.test/v1",
+        apiKey: "123456789012345678901234",
+        model: "model-primary",
+        timeoutMs: 90000,
+        maxOutputTokens: 2048,
+        fallback: {
+          baseUrl: "https://backup.example.test/v1",
+          apiKey: "abcdefghijklmnopqrstuvwx",
+          model: "model-backup"
+        }
+      },
+      fetcher
+    );
+    expect(result.model).toBe("model-backup");
+    expect(result.content).toBe("Fallback provider response.");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[0][0].toString()).toBe("https://primary.example.test/v1/chat/completions");
+    expect(fetcher.mock.calls[1][0].toString()).toBe("https://backup.example.test/v1/chat/completions");
+  });
+
+  it("does not fail over for non-retryable primary provider errors", async () => {
+    const fetcher = vi.fn(async () => new Response("invalid request", { status: 400 }));
+    await expect(invokeAgent(
+      profile,
+      "Review provider validation behavior carefully",
+      {},
+      {
+        baseUrl: "https://primary.example.test/v1",
+        apiKey: "123456789012345678901234",
+        model: "model-primary",
+        timeoutMs: 90000,
+        maxOutputTokens: 2048,
+        fallback: {
+          baseUrl: "https://backup.example.test/v1",
+          apiKey: "abcdefghijklmnopqrstuvwx",
+          model: "model-backup"
+        }
+      },
+      fetcher
+    )).rejects.toMatchObject({ name: "AgentProviderError", retryable: false, statusCode: 400 });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects unknown specialist model override keys", () => {
     expect(() => readAgentProviderConfig({
       NODE_ENV: "production",
