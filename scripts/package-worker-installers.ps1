@@ -18,6 +18,11 @@ foreach ($worker in $workers) {
     Remove-Item (Join-Path $target "tsconfig.json") -Force -ErrorAction SilentlyContinue
   }
   Copy-Item $NodeExe (Join-Path $stage "node.exe") -Force
+  if ($worker.Slug -eq "cgnreel-auto-bot" -or $worker.Slug -eq "feline-universe") {
+    $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction Stop).Source
+    New-Item -ItemType Directory -Force -Path (Join-Path $stage "tools") | Out-Null
+    Copy-Item $ffmpeg (Join-Path $stage "tools\ffmpeg.exe") -Force
+  }
   @{name="cgn-worker-bundle";private=$true;type="module";workspaces=@("packages/shared-types","packages/worker-runtime",$worker.Workspace)} | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $stage "package.json") -Encoding utf8
   Push-Location $stage
   try { npm install --omit=dev --no-audit --no-fund; if ($LASTEXITCODE -ne 0) { throw "npm production install failed: $($worker.Display)" } } finally { Pop-Location }
@@ -33,6 +38,8 @@ $envFile = Join-Path $root ".env"
 if (-not (Test-Path $envFile)) { Write-Host "Copy .env.example to .env and add real credentials."; exit 2 }
 Get-Content $envFile | ForEach-Object { $line=$_.Trim(); if ($line -and -not $line.StartsWith("#") -and $line.Contains("=")) { $p=$line -split "=",2; [Environment]::SetEnvironmentVariable($p[0].Trim(),$p[1].Trim().Trim('"'),"Process") } }
 $port=[int]$env:PORT; if (-not $port) { throw "PORT missing in .env" }
+$ffmpeg = Join-Path $root "tools\ffmpeg.exe"
+if (Test-Path $ffmpeg) { $env:FFMPEG_PATH = $ffmpeg }
 $server=Join-Path $root "__WORKER_PATH__\dist\server.js"
 Set-Location $root
 & (Join-Path $root "node.exe") $server
