@@ -1,21 +1,18 @@
-import { after, before, test } from "node:test";
-import assert from "node:assert/strict";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 
 const secret = "tool-broker-test-secret-with-at-least-32-characters";
 const port = 19000 + Math.floor(Math.random() * 1000);
-let child;
 const base = "http://127.0.0.1:" + port;
+let child;
 
-before(async () => {
+beforeAll(async () => {
   child = spawn(process.execPath, ["src/server.mjs"], {
     cwd: new URL("..", import.meta.url),
     env: { ...process.env, PORT: String(port), CGN_TOOL_BROKER_SECRET: secret },
     stdio: "ignore"
   });
-  child.once("error", (error) => { throw error; });
   let ready = false;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
@@ -24,82 +21,66 @@ before(async () => {
     } catch {}
     await delay(100);
   }
-  assert.equal(ready, true, "Tool Broker should start and expose health endpoint");
-});
+  expect(ready, "Tool Broker should start and expose health endpoint").toBe(true);
+}, 10_000);
 
-after(() => {
+afterAll(() => {
   if (child && !child.killed) child.kill("SIGTERM");
 });
 
-test("rejects requests without internal bearer authentication", async () => {
-  const response = await fetch(base + "/v1/tools/execute", {
+async function execute(tool, input, headers = {}) {
+  return fetch(base + "/v1/tools/execute", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ tool: "sha256.digest", input: { text: "abc" } })
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify({ tool, input })
   });
-  assert.equal(response.status, 401);
-});
+}
 
-test("executes allowlisted text analysis and returns bounded metadata", async () => {
-  const response = await fetch(base + "/v1/tools/execute", {
-    method: "POST",
-    headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
-    body: JSON.stringify({ tool: "text.analyze", input: { text: "hello world\nCGN" } })
+describe("CGN Tool Broker security boundary", () => {
+  it("rejects requests without internal bearer authentication", async () => {
+    const response = await execute("sha256.digest", { text: "abc" });
+    expect(response.status).toBe(401);
   });
-  const result = await response.json();
-  assert.equal(response.status, 200);
-  assert.equal(result.status, "succeeded");
-  assert.equal(result.result.words, 3);
-  assert.equal(result.result.lines, 2);
-  assert.match(result.result.sha256, /^[a-f0-9]{64}$/);
-});
 
-test("rejects arbitrary shell and unregistered tools", async () => {
-  const response = await fetch(base + "/v1/tools/execute", {
-    method: "POST",
-    headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
-    body: JSON.stringify({ tool: "shell.exec", input: { command: "id" } })
+  it("executes allowlisted text analysis and returns bounded metadata", async () => {
+    const response = await execute("text.analyze", { text: "hello world\nCGN" }, { authorization: "Bearer " + secret });
+    const result = await response.json();
+    expect(response.status).toBe(200);
+    expect(result.status).toBe("succeeded");
+    expect(result.result.words).toBe(3);
+    expect(result.result.lines).toBe(2);
+    expect(result.result.sha256).toMatch(/^[a-f0-9]{64}$/);
   });
-  assert.equal(response.status, 400);
-  assert.equal((await response.json()).error, "tool_not_allowlisted");
-});
 
-test("validates JSON without evaluating or executing it", async () => {
-  const valid = await fetch(base + "/v1/tools/execute", {
-    method: "POST",
-    headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
-    body: JSON.stringify({ tool: "json.validate", input: { text: "{\"safe\":true}" } })
+  it("rejects arbitrary shell and unregistered tools", async () => {
+    const response = await execute("shell.exec", { command: "id" }, { authorization: "Bearer " + secret });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe("tool_not_allowlisted");
   });
-  assert.deepEqual((await valid.json()).result, { valid: true, root_type: "object", top_level_keys: 1 });
-  const invalid = await fetch(base + "/v1/tools/execute", {
-    method: "POST",
-    headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
-    body: JSON.stringify({ tool: "json.validate", input: { text: "{broken" } })
-  });
-  assert.equal((await invalid.json()).result.valid, false);
-});
 
-test("URL parser rejects non-HTTP protocols and embedded credentials", async () => {
-  const response = await fetch(base + "/v1/tools/execute", {
-    method: "POST",
-    headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
-    body: JSON.stringify({ tool: "url.parse", input: { url: "file:///etc/passwd" } })
+  it("validates JSON without evaluating or executing it", async () => {
+    const valid = await execute("json.validate", { text: "{\"safe\":true}" }, { authorization: "Bearer " + secret });
+    expect((await valid.json()).result).toEqual({ valid: true, root_type: "object", top_level_keys: 1 });
+    const invalid = await execute("json.validate", { text: "{broken" }, { authorization: "Bearer " + secret });
+    expect((await invalid.json()).result.valid).toBe(false);
   });
-  assert.equal(response.status, 400);
-  assert.equal((await response.json()).error, "only_http_https_urls_without_credentials_are_allowed");
-});
 
-test("enforces request body size and JSON content type", async () => {
-  const type = await fetch(base + "/v1/tools/execute", {
-    method: "POST",
-    headers: { authorization: "Bearer " + secret, "content-type": "text/plain" },
-    body: "not json"
+  it("rejects non-HTTP URL schemes and embedded credentials", async () => {
+    const fileUrl = await execute("url.parse", { url: "file:///etc/passwd" }, { authorization: "Bearer " + secret });
+    expect(fileUrl.status).toBe(400);
+    expect((await fileUrl.json()).error).toBe("only_http_https_urls_without_credentials_are_allowed");
+    const credentialUrl = await execute("url.parse", { url: "https://user:password@example.test/path" }, { authorization: "Bearer " + secret });
+    expect(credentialUrl.status).toBe(400);
   });
-  assert.equal(type.status, 415);
-  const large = await fetch(base + "/v1/tools/execute", {
-    method: "POST",
-    headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
-    body: JSON.stringify({ tool: "text.analyze", input: { text: "x".repeat(70_000) } })
+
+  it("enforces request body size and JSON content type", async () => {
+    const type = await fetch(base + "/v1/tools/execute", {
+      method: "POST",
+      headers: { authorization: "Bearer " + secret, "content-type": "text/plain" },
+      body: "not json"
+    });
+    expect(type.status).toBe(415);
+    const large = await execute("text.analyze", { text: "x".repeat(70_000) }, { authorization: "Bearer " + secret });
+    expect(large.status).toBe(413);
   });
-  assert.equal(large.status, 413);
 });
