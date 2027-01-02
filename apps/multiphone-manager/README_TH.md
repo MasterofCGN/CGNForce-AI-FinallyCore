@@ -14,7 +14,10 @@
 3. ตั้งค่า PowerShell:
 
 ```powershell
-$env:MULTIPHONE_ACCESS_TOKEN = [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))
+$bytes = New-Object byte[] 48
+[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+$env:MULTIPHONE_ACCESS_TOKEN = [Convert]::ToBase64String($bytes)
+$env:MULTIPHONE_ALLOWED_ORIGINS = "http://127.0.0.1:3000,http://localhost:3000,http://127.0.0.1:3030,http://localhost:3030"
 $env:MULTIPHONE_HOST = "127.0.0.1"
 $env:MULTIPHONE_PORT = "3030"
 npm run start --workspace @cgn/multiphone-manager
