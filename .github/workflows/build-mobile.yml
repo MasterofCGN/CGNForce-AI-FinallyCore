@@ -3,6 +3,13 @@ on:
   push:
     tags:
       - "v*"
+  pull_request:
+    paths:
+      - "capacitor.config.json"
+      - "scripts/build-mobile.ps1"
+      - ".github/workflows/build-mobile.yml"
+      - "apps/control-panel/public/**"
+      - "apps/baemoo-ai/public/**"
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
