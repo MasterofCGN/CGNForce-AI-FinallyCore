@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { readFile, realpath, stat } from "node:fs/promises";
+import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
@@ -1370,6 +1370,48 @@ app.post("/api/n8n/dispatch", auth, roles("owner", "admin", "editor"), async (re
 });
 
 app.get("/", (_req, res) => res.redirect(process.env.CGN_COMMAND_DECK_URL ?? "http://localhost:3002/"));
+
+app.post(
+  "/api/media/upload/:uploadId",
+  express.raw({
+    type: "application/octet-stream",
+    limit: "25mb",
+    verify: (req, _res, body) => { (req as AuthReq).rawBody = Buffer.from(body); }
+  }),
+  auth,
+  async (req: AuthReq, res) => {
+    const uploadId = String(req.params.uploadId);
+    if (!/^[0-9a-f-]{36}$/i.test(uploadId)) return res.status(400).json({ error: "Invalid upload identifier" });
+    if (!Buffer.isBuffer(req.body) || req.body.length < 100 || req.body.length > 25_000_000) {
+      return res.status(413).json({ error: "PNG upload must be between 100 bytes and 25 MB" });
+    }
+    if (req.body.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
+      return res.status(415).json({ error: "Only valid PNG images are accepted" });
+    }
+    try {
+      const configuredRoot = path.resolve(process.env.WORKER_MEDIA_DIR ?? "/data/media");
+      await mkdir(configuredRoot, { recursive: true });
+      const root = await realpath(configuredRoot);
+      const uploadDir = path.join(root, uploadId);
+      await mkdir(uploadDir, { recursive: true });
+      const safeDir = await realpath(uploadDir);
+      if (!safeDir.startsWith(root + path.sep)) return res.status(400).json({ error: "Invalid upload destination" });
+      const target = path.join(safeDir, "source.png");
+      await writeFile(target, req.body, { flag: "wx" });
+      return res.status(201).json({
+        upload_id: uploadId,
+        source_media_path: uploadId + "/source.png",
+        media_url: "/api/v1/media/" + uploadId + "/source.png",
+        size_bytes: req.body.length,
+        content_type: "image/png"
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") return res.status(409).json({ error: "Upload identifier already exists" });
+      req.log?.error?.({ err: error, uploadId }, "Media upload failed");
+      return res.status(500).json({ error: "Could not store uploaded media" });
+    }
+  }
+);
 
 app.get("/api/media/:jobId/:filename", auth, async (req: AuthReq, res) => {
   const jobId = String(req.params.jobId);
