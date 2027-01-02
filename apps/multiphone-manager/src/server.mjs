@@ -100,7 +100,7 @@ const server = http.createServer(async (req, res) => {
       const loadAverage = os.loadavg();
       return json(res, 200, {
         observedAt: new Date().toISOString(),
-        host: { hostname: os.hostname(), platform: os.platform(), architecture: os.arch(), release: os.release(), uptimeSeconds: os.uptime(), processUptimeSeconds: process.uptime(), cpuCount: cpus.length, cpuModel: cpus[0]?.model || "Unknown", loadAverage: loadAverage.every(Number.isFinite) ? loadAverage : null },
+        host: { hostname: os.hostname(), platform: os.platform(), architecture: os.arch(), release: os.release(), uptimeSeconds: os.uptime(), processUptimeSeconds: process.uptime(), cpuCount: cpus.length, cpuModel: cpus[0]?.model || "Unknown", loadAverage: os.platform() === "win32" ? null : loadAverage.every(Number.isFinite) ? loadAverage : null },
         memory: { totalBytes: totalMemoryBytes, freeBytes: freeMemoryBytes, usedBytes: totalMemoryBytes - freeMemoryBytes, usedPercent: Math.round((totalMemoryBytes - freeMemoryBytes) / totalMemoryBytes * 1000) / 10 },
         disk,
         services: { adb: adbPath, scrcpy: scrcpyPath, activeMirrors: mirrors.size, maxMirrors }
