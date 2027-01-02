@@ -15,10 +15,11 @@ def validate_archive(archive_path: Path) -> list[tarfile.TarInfo]:
         members = archive.getmembers()
     if not members:
         raise ValueError("n8n backup archive is empty")
+    seen: dict[str, bool] = {}
     for member in members:
         name = member.name
         path = PurePosixPath(name)
-        if not name or "\x00" in name or "\\" in name or path.is_absolute():
+        if not name or "\\x00" in name or "\\\\" in name or path.is_absolute():
             raise ValueError(f"unsafe archive path: {name!r}")
         if ".." in path.parts:
             raise ValueError(f"unsafe archive path: {name!r}")
@@ -26,6 +27,22 @@ def validate_archive(archive_path: Path) -> list[tarfile.TarInfo]:
             raise ValueError(f"unsupported archive entry type: {name!r}")
         if member.size < 0:
             raise ValueError(f"invalid archive entry size: {name!r}")
+        if not path.parts and not member.isdir():
+            raise ValueError(f"archive root must be a directory: {name!r}")
+        if path.parts and ":" in path.parts[0]:
+            raise ValueError(f"unsafe archive drive path: {name!r}")
+        normalized = PurePosixPath(*path.parts).as_posix() if path.parts else "."
+        if normalized in seen:
+            raise ValueError(f"duplicate archive path: {name!r}")
+        for parent in PurePosixPath(normalized).parents:
+            parent_name = parent.as_posix()
+            if parent_name in seen and not seen[parent_name]:
+                raise ValueError(f"archive file is used as a parent directory: {parent_name!r}")
+        if not member.isdir() and any(
+            existing.startswith(normalized.rstrip("/") + "/") for existing in seen
+        ):
+            raise ValueError(f"archive file conflicts with an existing child: {name!r}")
+        seen[normalized] = member.isdir()
     if not any(member.isreg() for member in members):
         raise ValueError("n8n backup archive contains no regular files")
     return members
