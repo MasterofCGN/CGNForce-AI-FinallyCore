@@ -1201,6 +1201,13 @@
       return;
     }
     const input = event.currentTarget;
+    const jobType = $("#job-type").value.trim();
+    if (jobType !== "ai_image.edit" && jobType !== "pet_transform.image") {
+      status.textContent = "เลือก Image Edit หรือ PetTransform ก่อนอัปโหลดภาพต้นฉบับ";
+      status.className = "form-message error";
+      input.value = "";
+      return;
+    }
     input.disabled = true;
     status.textContent = "กำลังอัปโหลดภาพต้นฉบับอย่างปลอดภัย…";
     status.className = "form-message";
@@ -1210,10 +1217,6 @@
         headers: { "content-type": "application/octet-stream" },
         body: file
       });
-      const jobType = $("#job-type").value.trim();
-      if (jobType !== "ai_image.edit" && jobType !== "pet_transform.image") {
-        throw new Error("ไฟล์ถูกจัดเก็บแล้ว แต่ Job ปัจจุบันไม่ใช่ Image Edit หรือ PetTransform");
-      }
       let payload;
       try {
         payload = JSON.parse($("#job-payload").value || "{}");
