@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 
 const PORT = Number(process.env.PORT ?? 8090);
@@ -143,7 +143,9 @@ const server = createServer(async (request, response) => {
   if (request.method !== "POST" || request.url !== "/v1/tools/execute") {
     return json(response, 404, { error: "not_found", request_id: requestId });
   }
-  if (request.headers.authorization !== "Bearer " + SECRET) {
+  const suppliedToken = Buffer.from(String(request.headers.authorization ?? "").replace(/^Bearer /, ""));
+  const expectedToken = Buffer.from(SECRET);
+  if (!String(request.headers.authorization ?? "").startsWith("Bearer ") || suppliedToken.length !== expectedToken.length || !timingSafeEqual(suppliedToken, expectedToken)) {
     return json(response, 401, { error: "unauthorized", request_id: requestId });
   }
   const callerId = String(request.headers["x-cgn-caller-id"] ?? request.socket.remoteAddress ?? "unknown").slice(0, 80);
