@@ -541,6 +541,10 @@
       $("#workforce-agent-count").textContent = runtime.active_agents + " ACTIVE · " +
         state.workforceAgents.length + " / " + runtime.total_agents + " ROLES";
       $("#workforce-submit").disabled = !state.workforceIdentity.can_run;
+      const enableAllButton = $("#workforce-enable-all");
+      if (enableAllButton) {
+        enableAllButton.hidden = !state.workforceIdentity.can_manage || state.workforceAgents.every((agent) => agent.status === "archived" || (agent.status === "active" && agent.is_enabled === true));
+      }
       $("#workforce-form-message").textContent = state.workforceIdentity.can_run
         ? ""
         : "บัญชีนี้ดูสถานะได้ แต่ไม่มีสิทธิ์ส่งงาน (ต้องเป็น owner/admin/editor)";
@@ -738,6 +742,26 @@
       await loadWorkforce();
     } catch (error) {
       showToast(error.message, "error");
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function enableAllWorkforceAgents() {
+    if (!state.workforceIdentity || !state.workforceIdentity.can_manage) {
+      showToast("ต้องมีสิทธิ์ owner/admin เพื่อเปิด Specialist ทั้งหมด", "error");
+      return;
+    }
+    const confirmed = window.confirm("เปิดใช้งาน Specialist ทั้งหมดใน Registry หรือไม่? ระบบจะตรวจ Provider, data approval และ Worker heartbeat ก่อนเปลี่ยนสถานะ");
+    if (!confirmed) return;
+    const button = $("#workforce-enable-all");
+    if (button) button.disabled = true;
+    try {
+      const result = await api("/api/v1/agents/enable-all-approved", { method: "POST", body: "{}" });
+      showToast("เปิดใช้งาน Specialist สำเร็จ " + result.enabled_count + " รายการ");
+      await loadWorkforce();
+    } catch (error) {
+      showToast(error.message || "เปิด Specialist ทั้งหมดไม่สำเร็จ", "error");
+    } finally {
       if (button) button.disabled = false;
     }
   }
@@ -1235,6 +1259,7 @@
       if (approvalButton) void decideMirinApproval(approvalButton);
       const agentToggle = event.target.closest("[data-agent-toggle]");
       if (agentToggle) void toggleWorkforceAgent(agentToggle.dataset.agentToggle, agentToggle.dataset.enabled === "true");
+      if (event.target.closest("#workforce-enable-all")) void enableAllWorkforceAgents();
     });
 
     $("[data-connection-step]").forEach((input) => {
