@@ -50,6 +50,21 @@ jobs:
           node --check apps/baemoo-ai/public/baemoo.js
           node --check apps/multiphone-manager/src/server.mjs
           node --check apps/tool-broker/src/server.mjs
+      - name: Verify Android Capacitor package contract
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("capacitor.config.json").read_text(encoding="utf-8"))
+          assert config.get("appId") == "com.masterofcgn.cgnforce", "Unexpected Android application ID"
+          assert config.get("server", {}).get("hostname") == "localhost", "Android hostname must be localhost"
+          assert config.get("server", {}).get("androidScheme") == "https", "Android origin must use HTTPS"
+          assert config.get("android", {}).get("allowMixedContent") is False, "Mixed content must remain disabled"
+          web_root = Path(config["webDir"])
+          assert (web_root / "index.html").is_file(), "Control Deck web entry point is missing"
+          assert (web_root / "baemoo-ai" / "index.html").is_file(), "BaeMoo companion app is missing"
+          print("Android Capacitor package contract passed")
+          PY
       - name: Test MultiPhone Manager
         run: npm run test --workspace @cgn/multiphone-manager
       - name: Test isolated Tool Broker
