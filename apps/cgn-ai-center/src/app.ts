@@ -601,6 +601,84 @@ export function createApp(options: AppOptions): FastifyInstance {
     });
   });
 
+  app.post<{ Params: { id: string } }>(
+    "/api/v1/jobs/:id/retry",
+    { preHandler: requireWriteAuth },
+    async (request, reply) => {
+      const jobId = request.params.id;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
+        return reply.code(400).send({ error: "Invalid job ID" });
+      }
+      const { data: current, error: lookupError } = await options.supabase
+        .from("jobs")
+        .select("id,project_id,job_type,idempotency_key,status,payload,callback_url,retry_count,projects(slug)")
+        .eq("id", jobId)
+        .maybeSingle();
+      if (lookupError) {
+        request.log.error({ err: lookupError, jobId }, "Could not load job for retry");
+        return reply.code(500).send({ error: "Could not load job for retry" });
+      }
+      if (!current) return reply.code(404).send({ error: "Job not found" });
+      if (current.status !== "failed" && current.status !== "dead_letter") {
+        return reply.code(409).send({ error: "Only failed or dead-letter jobs can be retried" });
+      }
+      const projectRelation = current.projects;
+      const projectSlug = Array.isArray(projectRelation) ? projectRelation[0]?.slug : projectRelation?.slug;
+      if (!projectSlug) return reply.code(409).send({ error: "Job project is unavailable; retry is blocked" });
+      const nextRetryCount = Number(current.retry_count || 0) + 1;
+      const { data: queued, error: updateError } = await options.supabase
+        .from("jobs")
+        .update({ status: "queued", retry_count: nextRetryCount, error_message: null, result: null })
+        .eq("id", jobId)
+        .in("status", ["failed", "dead_letter"])
+        .select("id,status,retry_count")
+        .maybeSingle();
+      if (updateError) {
+        request.log.error({ err: updateError, jobId }, "Could not queue job retry");
+        return reply.code(500).send({ error: "Could not queue job retry" });
+      }
+      if (!queued) return reply.code(409).send({ error: "Job status changed; refresh before retrying" });
+      const webhookPayload = JSON.stringify({
+        job_id: current.id,
+        project_id: current.project_id,
+        project_slug: projectSlug,
+        job_type: current.job_type,
+        idempotency_key: current.idempotency_key,
+        payload: current.payload,
+        callback_url: current.callback_url,
+        retry_count: nextRetryCount
+      });
+      try {
+        const response = await fetch(options.n8nWebhookUrl, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-cgn-signature": signPayload(webhookPayload, options.n8nWebhookSecret) },
+          body: webhookPayload,
+          signal: AbortSignal.timeout(15000),
+          redirect: "error"
+        });
+        if (!response.ok) throw new Error("n8n returned HTTP " + response.status);
+      } catch (error) {
+        const message = error instanceof Error ? error.message.slice(0, 500) : "n8n dispatch failed";
+        const { error: rollbackError } = await options.supabase.from("jobs")
+          .update({ status: "failed", error_message: "Retry dispatch failed: " + message })
+          .eq("id", jobId).eq("status", "queued");
+        if (rollbackError) request.log.error({ err: rollbackError, jobId }, "Could not restore failed job after retry dispatch failure");
+        request.log.error({ err: error, jobId }, "Could not dispatch retried job");
+        return reply.code(502).send({ error: "Retry dispatch failed; job remains failed and can be retried again" });
+      }
+      const { error: auditError } = await options.supabase.from("audit_logs").insert({
+        project_id: current.project_id,
+        actor: request.cgnUser?.id || "operator",
+        action: "job.retry_requested",
+        entity_type: "job",
+        entity_id: jobId,
+        details: { retry_count: nextRetryCount, previous_status: current.status }
+      });
+      if (auditError) request.log.error({ err: auditError, jobId }, "Could not write retry audit log");
+      return reply.code(202).send({ job_id: jobId, status: "queued", retry_count: nextRetryCount });
+    }
+  );
+
   app.get<{ Params: { id: string } }>(
     "/api/v1/jobs/:id",
     { preHandler: requireBearerAuth },
