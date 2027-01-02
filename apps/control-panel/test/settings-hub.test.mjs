@@ -168,7 +168,7 @@ describe("AI Workforce priority scheduler", () => {
 
   it("includes priority in idempotency and claims work by priority with safe row locking", () => {
     expect(artifactServer).toContain("priority: parsed.data.priority");
-    expect(artifactWorker).toContain("ORDER BY run.priority DESC,run.created_at,run.step_index");
+    expect(artifactWorker).toContain("LEAST(100,run.priority + floor(EXTRACT(EPOCH FROM (now()-run.created_at))/300)::integer) DESC");
     expect(artifactWorker).toContain("FOR UPDATE OF run SKIP LOCKED");
   });
 
@@ -196,5 +196,20 @@ describe("MIRIN priority queue status", () => {
     expect(artifactHub).toContain("highest_queued_priority");
     expect(javascript).toContain('[queue.high_priority_queued ?? 0, "High priority"]');
     expect(javascript).toContain('[queue.highest_queued_priority ?? "—", "Highest priority"]');
+  });
+});
+
+
+describe("priority aging and queue starvation telemetry", () => {
+  it("ages waiting work by one priority point every five minutes, capped at 100", () => {
+    expect(artifactWorker).toContain("LEAST(100,run.priority + floor(EXTRACT(EPOCH FROM (now()-run.created_at))/300)::integer)");
+    expect(artifactWorker).toContain("FOR UPDATE OF run SKIP LOCKED");
+  });
+
+  it("reports queued work older than fifteen minutes and the oldest queue age", () => {
+    expect(artifactHub).toContain("queued_over_15m");
+    expect(artifactHub).toContain("oldest_queued_age_seconds");
+    expect(javascript).toContain("runtime.queue?.queued_over_15m");
+    expect(javascript).toContain(' [queue.queued_over_15m ?? 0, "Queued >15m"]'.trim());
   });
 });
